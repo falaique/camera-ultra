@@ -277,8 +277,12 @@ if ($UploadRelease -and $RepoOwner) {
     }
   }
   if ($assetPaths.Count -gt 0) {
-    $relExists = & $gh release view $latestVersion --repo "$RepoOwner/$RepoName" 2>$null
-    if ($LASTEXITCODE -ne 0) {
+    $prevEap = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+    & $gh release view $latestVersion --repo "$RepoOwner/$RepoName" *> $null
+    $relCode = $LASTEXITCODE
+    $ErrorActionPreference = $prevEap
+    if ($relCode -ne 0) {
       & $gh release create $latestVersion @assetPaths --repo "$RepoOwner/$RepoName" --title "Camera Ultra | Mod - S25 Ultra camera ($latestVersion)" --notes "Build $latestVersion (assinado com clone.jks). Veja o CHANGELOG_AUDITAVEL.md para detalhes."
     } else {
       & $gh release upload $latestVersion @assetPaths --repo "$RepoOwner/$RepoName" --clobber

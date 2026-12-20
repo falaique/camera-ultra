@@ -1,6 +1,6 @@
 {
-    "generatedAt":  "2026-12-20T13:00:42-03:00",
-    "latestVersion":  "v0.12-dualrear-a14",
+    "generatedAt":  "2026-12-20T13:04:45-03:00",
+    "latestVersion":  "v0.12-dualrear-a15",
     "repoOwner":  "falaique",
     "repoName":  "camera-ultra",
     "repoUrl":  "https://github.com/falaique/camera-ultra",
@@ -12,7 +12,7 @@
                           "size":  "70,72 MB",
                           "bytes":  74154113,
                           "url":  "https://github.com/falaique/camera-ultra/releases/latest/download/camera_ultra_atual.apk",
-                          "description":  "Build principal mais recente (v0.12-dualrear-a14) — Gravação Dupla 2 traseiras, 4K30, SEF e flip corrigidos."
+                          "description":  "Build principal mais recente (v0.12-dualrear-a15) — Gravação Dupla 2 traseiras, 4K30, SEF e flip corrigidos."
                       },
                       {
                           "name":  "assistente_ultra.apk",
@@ -39,9 +39,9 @@
                      "path":  "./CHANGELOG_AUDITAVEL.md",
                      "icon":  "📝",
                      "category":  "Raiz / Histórico",
-                     "tag":  "v0.12-dualrear-a14",
+                     "tag":  "v0.12-dualrear-a15",
                      "tagColor":  "amber",
-                     "size":  "23,1 KB",
+                     "size":  "24,0 KB",
                      "description":  "Histórico cronológico versionado com arquivos tocados, chaves debug.clone.* e evidências reais no S25 Ultra."
                  },
                  {
@@ -471,8 +471,8 @@
                                           "path":  "./03_scripts_build/publicar.ps1",
                                           "icon":  "⚙️",
                                           "category":  "Script Build",
-                                          "size":  "11,9 KB",
-                                          "description":  "Script Build — publicar.ps1 (11,9 KB)"
+                                          "size":  "12,0 KB",
+                                          "description":  "Script Build — publicar.ps1 (12,0 KB)"
                                       }
                                   ]
                  },
