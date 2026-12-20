@@ -6,6 +6,13 @@
 
 ---
 
+## v0.13-simul-a19b — 20/12/2026 14:31 *(VERIFICADO NO APARELHO — APK atual instalado)*
+- **APK:** `04_apks_e_chave/camera_ultra_simul_a19b.apk` (= `camera_ultra_atual_instalado.apk`).
+- **Problema do a19:** as metades apareciam esticadas. A margem de `setPaddingOfSplitPreview` só encolhe a área de desenho; o recorte da imagem continua calculado para a metade inteira (720x2560 no lado a lado), então o quadro era espremido.
+- **Correção (`Fx.simulResize`, Java):** a própria janela de prévia (a `SurfaceView` 1440x2560 onde o `SecMultiProcessor` desenha, pai `FrameLayout`) muda de tamanho e fica centralizada: **lado a lado = 1440x1280** (cada metade 720x1280 = 9:16) e **empilhada = 720x2560**. Assim cada metade tem a proporção do quadro e o campo de visão inteiro aparece, sem esticar e sem cortar. A margem do a19 fica desligada quando `debug.clone.simulsize=1` (padrão). Ao sair do modo, a prévia volta ao tamanho original.
+- **Verificado no S25 Ultra (14:24–14:31):** log `simul: previa SurfaceView 1440x2560 -> 1440x1280` e `-> 720x2560` ao tocar "Alternar divisão". Prints temporários (apagados): proporções corretas nas duas divisões. Gravação com a prévia redimensionada: `20261220_HORA_A.mp4` e `_B.mp4` gerados normalmente.
+- **Observação:** essa gravação ficou ~5 min ligada por engano do teste automático (o toque de parar não pegou), 1,36 GB cada arquivo.
+- **Não verificado:** a volta da prévia ao tamanho original ao sair da Gravação Simultânea.
 ## v0.13-simul-a19 — 20/12/2026 14:20 *(VERIFICADO NO APARELHO — APK atual instalado)*
 - **APK:** `04_apks_e_chave/camera_ultra_simul_a19.apk` (= `camera_ultra_atual_instalado.apk`, assinado com clone.jks).
 - **Pedido:** unir as duas Gravações Duplas num modo só, "Gravação Simultânea": sem PiP, sem arquivo único (sempre 2 arquivos), só divisão lado a lado/empilhada mostrando os dois quadros inteiros, e sem o botão de Gravação Dupla na barra do Vídeo.

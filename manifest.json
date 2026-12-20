@@ -1,6 +1,6 @@
 {
-    "generatedAt":  "2026-12-20T14:21:08-03:00",
-    "latestVersion":  "v0.13-simul-a19",
+    "generatedAt":  "2026-12-20T14:32:06-03:00",
+    "latestVersion":  "v0.13-simul-a19b",
     "repoOwner":  "falaique",
     "repoName":  "camera-ultra",
     "repoUrl":  "https://github.com/falaique/camera-ultra",
@@ -12,7 +12,7 @@
                           "size":  "70,72 MB",
                           "bytes":  74154113,
                           "url":  "https://github.com/falaique/camera-ultra/releases/latest/download/camera_ultra_atual.apk",
-                          "description":  "Build principal mais recente (v0.13-simul-a19) — Gravação Dupla 2 traseiras, 4K30, SEF e flip corrigidos."
+                          "description":  "Build principal mais recente (v0.13-simul-a19b) — Gravação Dupla 2 traseiras, 4K30, SEF e flip corrigidos."
                       },
                       {
                           "name":  "assistente_ultra.apk",
@@ -39,9 +39,9 @@
                      "path":  "./CHANGELOG_AUDITAVEL.md",
                      "icon":  "📝",
                      "category":  "Raiz / Histórico",
-                     "tag":  "v0.13-simul-a19",
+                     "tag":  "v0.13-simul-a19b",
                      "tagColor":  "amber",
-                     "size":  "35,4 KB",
+                     "size":  "36,9 KB",
                      "description":  "Histórico cronológico versionado com arquivos tocados, chaves debug.clone.* e evidências reais no S25 Ultra."
                  },
                  {
@@ -161,8 +161,8 @@
                                           "path":  "./02_codigo_fonte/jv/cam/src/br/clone/Fx.java",
                                           "icon":  "⚡",
                                           "category":  "Código Java",
-                                          "size":  "202,1 KB",
-                                          "description":  "Código Java — cam/src/br/clone/Fx.java (202,1 KB)"
+                                          "size":  "205,8 KB",
+                                          "description":  "Código Java — cam/src/br/clone/Fx.java (205,8 KB)"
                                       },
                                       {
                                           "name":  "cam/src/br/clone/Ocultos.java",

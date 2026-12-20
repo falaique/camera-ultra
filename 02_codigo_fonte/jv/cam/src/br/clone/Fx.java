@@ -1897,7 +1897,7 @@ public final class Fx {
   public static float[] simulPad(Object proc, int id, float l, float t, float r, float b) {
     float[] o = { l, t, r, b };
     try {
-      if (Caps.appMode != 42 || prop("debug.clone.simul", 1f) == 0f || prop("debug.clone.simulfit", 1f) == 0f) return o;
+      if (Caps.appMode != 42 || prop("debug.clone.simul", 1f) == 0f || prop("debug.clone.simulfit", 1f) == 0f || prop("debug.clone.simulsize", 1f) != 0f) return o;
       int v = simulLastView;
       float k = prop("debug.clone.simulpad", 0.25f);
       if (v == 2) { o[1] = Math.min(t + k, 0.49f); o[3] = Math.min(b + k, 0.49f); }
@@ -1905,10 +1905,70 @@ public final class Fx {
     } catch (Throwable e) { }
     return o;
   }
+  // a19b: a margem (setPaddingOfSplitPreview) nao muda o recorte, so encolhe a area de desenho -> imagem esticada.
+  // Agora a propria janela de previa (a SurfaceView onde o SecMultiProcessor desenha) muda de tamanho para cada
+  // metade ficar exatamente 9:16: lado a lado = largura total x (largura/2*16/9); empilhada = (altura/2*9/16) x altura
+  // total. Centralizada na area original. Chave debug.clone.simulsize (1 padrao).
+  private static android.view.View simulSv;
+  private static int[] simulSvOrig;   // largura, altura, margem esquerda, margem de cima (LayoutParams originais)
+  private static String simulSvLog = "";
+
+  private static void svFind(android.view.View v, java.util.List<android.view.View> out) {
+    if (v instanceof android.view.SurfaceView || v instanceof android.view.TextureView) out.add(v);
+    if (v instanceof android.view.ViewGroup) {
+      android.view.ViewGroup g = (android.view.ViewGroup) v;
+      for (int i = 0; i < g.getChildCount(); i++) svFind(g.getChildAt(i), out);
+    }
+  }
+
+  static void simulResize(final android.app.Activity a, final int mode) {
+    a.runOnUiThread(new Runnable() { public void run() {
+      try {
+        java.util.ArrayList<android.view.View> l = new java.util.ArrayList<android.view.View>();
+        svFind(a.getWindow().getDecorView(), l);
+        android.view.View best = null; long area = 0;
+        StringBuilder sb = new StringBuilder();
+        for (android.view.View v : l) {
+          sb.append(v.getClass().getName()).append(' ').append(v.getWidth()).append('x').append(v.getHeight())
+            .append(v.getVisibility() == 0 ? "" : " oculto").append("; ");
+          long ar = (long) v.getWidth() * v.getHeight();
+          if (v.getVisibility() == 0 && ar > area) { area = ar; best = v; }
+        }
+        if (!sb.toString().equals(simulSvLog)) { simulSvLog = sb.toString(); log("simul: superficies " + sb); }
+        if (best == null) return;
+        android.view.ViewGroup.LayoutParams lp = best.getLayoutParams();
+        android.view.ViewGroup.MarginLayoutParams mp = lp instanceof android.view.ViewGroup.MarginLayoutParams ? (android.view.ViewGroup.MarginLayoutParams) lp : null;
+        if (simulSv != best || simulSvOrig == null) {
+          simulSv = best;
+          simulSvOrig = new int[] { best.getWidth(), best.getHeight(), mp == null ? 0 : mp.leftMargin, mp == null ? 0 : mp.topMargin, lp.width, lp.height };
+        }
+        int W = simulSvOrig[0], H = simulSvOrig[1];
+        int w, h;
+        if (mode < 0) { w = simulSvOrig[4]; h = simulSvOrig[5]; }
+        else if (mode == 2) { w = W; h = Math.min(H, Math.round(W / 2f * 16f / 9f)); }
+        else { h = H; w = Math.min(W, Math.round(H / 2f * 9f / 16f)); }
+        lp.width = w; lp.height = h;
+        if (mp != null) {
+          mp.leftMargin = simulSvOrig[2] + (mode < 0 ? 0 : (W - w) / 2);
+          mp.topMargin = simulSvOrig[3] + (mode < 0 ? 0 : (H - h) / 2);
+        }
+        best.setLayoutParams(lp);
+        log("simul: previa " + best.getClass().getSimpleName() + " " + W + "x" + H + " -> " + (mode < 0 ? "original" : w + "x" + h)
+            + " (pai " + (best.getParent() == null ? "-" : best.getParent().getClass().getSimpleName()) + ", margens " + (mp != null) + ")");
+      } catch (Throwable t) { log("simul: erro redimensionar " + t); }
+    }});
+  }
+
   /** Logo depois do changeViewMode: aplica o encaixe nas duas metades (ids 0 e 1). */
   public static void simulPadNow(Object proc) {
     try {
       if (proc == null || Caps.appMode != 42 || prop("debug.clone.simul", 1f) == 0f) return;
+      if (prop("debug.clone.simulsize", 1f) != 0f && lastCam instanceof android.app.Activity) {
+        simulProc = new java.lang.ref.WeakReference<Object>(proc);
+        simulResize((android.app.Activity) lastCam, simulLastView);
+        simulBtnHook();
+        return;
+      }
       java.lang.reflect.Method m = proc.getClass().getMethod("setPaddingOfSplitPreview", int.class, float.class, float.class, float.class, float.class);
       simulProc = new java.lang.ref.WeakReference<Object>(proc);
       for (int id = 0; id < 2; id++) m.invoke(proc, id, 0f, 0f, 0f, 0f);
@@ -1956,7 +2016,11 @@ public final class Fx {
     final String orig = a.getResources().getString(0x7f130837);
     a.runOnUiThread(new Runnable() { public void run() {
       try {
-        if (Caps.appMode != 42 || lastCam != a || prop("debug.clone.simul", 1f) == 0f) { simulBtnLoop = false; return; }
+        if (Caps.appMode != 42 || lastCam != a || prop("debug.clone.simul", 1f) == 0f) {
+          simulBtnLoop = false;
+          if (simulSv != null && simulSvOrig != null && lastCam == a) { simulResize(a, -1); }
+          simulSv = null; simulSvOrig = null; return;
+        }
         android.view.View v = findDesc(a.getWindow().getDecorView(), orig, SIMUL_DESC);
         if (v != null && v.getTag(0x7f130837) == null) {
           v.setTag(0x7f130837, Boolean.TRUE);
