@@ -6,6 +6,21 @@
 
 ---
 
+## v0.13-simul-a19m — 20/12/2026 16:48 *(INSTALADO — NAO VERIFICADO NA TELA; APK atual instalado)*
+- **APK:** `04_apks_e_chave/camera_ultra_simul_a19m.apk` (= `camera_ultra_atual_instalado.apk`).
+- **Fonte:** `02_codigo_fonte/jv/cam/src/br/clone/Fx.java` (inclui as mudancas de a19e a19k feitas pelo outro agente, sem alterar a logica deles, mais as abaixo).
+- **Alteracoes desta versao:**
+  - Barra inferior de controles desligada na Gravacao Simultanea (`Fx.qsItems` nao filtra mais os itens do modo; icone "Controles rapidos" escondido por `Fx.simulHideDesc` no laco de 700 ms).
+  - Barra superior: itens do modo video (lanterna, estabilizacao, LOG, HLG) incluidos quando existem na lista do video (`Fx.qsVideoItems`, `Fx.qsVideoBar`). Chave para desligar: `debug.clone.simul=0`.
+  - Botao "Gravar como arquivo unico/separado" escondido (`SIMUL_BAR`); arquivos separados forcados a cada atualizacao (`simulEnsure(DUAL_RECORDING_V2_SAVE_OPTION_MULTI_FILE)`).
+  - Restauracao ao sair do modo: tamanho e margem originais aplicados de forma imediata, sem animacao.
+  - Rotacao: mudanca de tamanho da previa animada (ValueAnimator, `debug.clone.simulanim`, padrao 280 ms). Efeito NAO verificado.
+  - Overlay cinza de rotacao (a19k) removido.
+  - Restaurado o botao "Gravacao Dupla" na barra do video (`simulvideo` em OFF_CMD), que a a19l tinha liberado sem querer.
+- **Verificacao:** compilado e instalado (16:48). **Nao verificado na tela** pelo agente. Observado pelo usuario antes desta versao: lanterna/estabilizacao/LOG aparecem mas nao respondem; estabilizacao mostra Super e Trava (deveriam sair); flash desabilitado; resolucao e EV sumiram (EV nao aparece); modo foto ficou com preview diferente depois de sair do modo (hipotese: restauracao da previa, corrigida nesta versao).
+- **Pendente:** (1) ler o estado do video e ligar a Gravacao Simultanea a ele (log, flash, EV, resolucao); (2) limitar estabilizacao a Desligado/Suave; (3) animacao de rotacao: esticar a previa para 9:16 cheio, voltar ao tamanho normal e so entao adaptar o formato (blur nativo PREVIEW_CHANGE ainda nao usado).
+- **Chaves:** `debug.clone.simulanim` (duracao da animacao, ms); `debug.clone.simul` (0 desliga o modo).
+
 ## v0.13-simul-a19d — 20/12/2026 15:00 *(PAISAGEM VERIFICADA; RETRATO NÃO VERIFICADO — APK atual instalado)*
 - **APK:** `04_apks_e_chave/camera_ultra_simul_a19d.apk` (= `camera_ultra_atual_instalado.apk`).
 - **Problema (relato do usuário 14:43):** a prévia ainda parecia esticada. O usuário também lembrou que a tela gira com o celular.

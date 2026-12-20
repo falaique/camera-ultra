@@ -1041,9 +1041,10 @@ public final class Fx {
     { "tom", "SELFIE_TONE_V3_NATURAL", "SELFIE_TONE_V2_NATURAL", "SELFIE_TONE_ORIGINAL" },
     { "enquadra", "VIDEO_AUTO_FRAMING_DISABLED" },
     { "movimento", "MOTION_PHOTO_OFF" },
-    { "simulvideo", "DUAL_RECORDING_IN_VIDEO_MODE_OFF" }, // a19: Gravacao Dupla saiu da barra do Video
+    { "simulvideo", "DUAL_RECORDING_IN_VIDEO_MODE_OFF" },
   };
   private static String qsLast = "";
+  private static java.util.List<Object> qsVideoBar;
   /** s9/v.h(List): tira da barra/painel os icones ocultos. */
   public static java.util.List qsFilter(java.util.List l) {
     try {
@@ -1051,29 +1052,43 @@ public final class Fx {
       java.util.HashSet<String> hide = new java.util.HashSet<String>();
       for (String[] g : QS_HIDE) if (!Ocultos.on(g[0])) for (int i = 1; i < g.length; i++) hide.add(g[i]);
       for (String h : RATIO_BAR) hide.add(h);
-      if (prop("debug.clone.simul", 1f) != 0f) for (String h : SIMUL_BAR) hide.add(h);
+      boolean simul = prop("debug.clone.simul", 1f) != 0f && Caps.appMode == 42;
+      boolean videoBar = l.toString().contains("BACK_CAMCORDER_RESOLUTION_MENU") && !l.toString().contains("DUAL_RECORDING_V2_RESOLUTION_MENU");
+      if (simul) for (String h : SIMUL_BAR) hide.add(h);
+      if (videoBar && !simul) qsVideoBar = new java.util.ArrayList<Object>(l);
+      java.util.List<Object> src = l;
+      if (simul && qsVideoBar != null) src = qsVideoBar;
       StringBuilder all = new StringBuilder(), cut = new StringBuilder();
-      java.util.ArrayList<Object> out = new java.util.ArrayList<Object>(l.size());
-      for (Object o : l) {
+      java.util.ArrayList<Object> out = new java.util.ArrayList<Object>(src.size());
+      for (Object o : src) {
         String n = String.valueOf(o);
         all.append(n).append(' ');
-        if (hide.contains(n)) { cut.append(n).append(' '); continue; }
+        if (hide.contains(n) || (simul && n.startsWith("DUAL_RECORDING") && !n.contains("INDICATOR")) || (simul && n.contains("CAMCORDER_RESOLUTION_MENU"))) { cut.append(n).append(' '); continue; }
         out.add(o);
       }
       String sig = all.toString();
       if (!sig.equals(qsLast)) { qsLast = sig; log("ocultos: barra " + sig + (cut.length() > 0 ? "| tirados: " + cut : "")); }
-      return cut.length() > 0 ? out : l;
+      return out;
     } catch (Throwable t) { log("ocultos: erro barra " + t); return l; }
+  }
+  private static java.util.ArrayList<Object> qsVideoItems;
+  private static String qsItemName(Object o) {
+    if (o instanceof Enum) return ((Enum) o).name();
+    try {
+      Object a = dfield(o, "a");
+      return a == null ? String.valueOf(o) : String.valueOf(a);
+    } catch (Exception e) { return String.valueOf(o); }
   }
   private static final java.util.HashSet<String> qsSeen = new java.util.HashSet<String>();
   /** s9/i1.b(ArrayList de l8/p): TODAS as listas de icones (barra, painel de baixo, indicadores) passam aqui. */
   public static java.util.ArrayList qsItems(java.util.ArrayList l) {
     try {
       if (l == null || l.isEmpty()) return l;
+      boolean simul = prop("debug.clone.simul", 1f) != 0f && Caps.appMode == 42;
+      if (!simul && l.toString().contains("HLG_INDICATOR_MENU") && !l.toString().contains("DUAL_RECORDING_V2")) qsVideoItems = new java.util.ArrayList<Object>(l);
       java.util.HashSet<String> hide = new java.util.HashSet<String>();
       for (String[] g : QS_HIDE) if (!Ocultos.on(g[0])) for (int i = 1; i < g.length; i++) hide.add(g[i]);
       for (String h : RATIO_BAR) hide.add(h);
-      if (prop("debug.clone.simul", 1f) != 0f) for (String h : SIMUL_BAR) hide.add(h);
       java.util.ArrayList<Object> out = null;
       StringBuilder all = new StringBuilder(), cut = new StringBuilder();
       for (int i = 0; i < l.size(); i++) {
@@ -1089,9 +1104,20 @@ public final class Fx {
         }
         if (out != null) out.add(o);
       }
+      java.util.ArrayList<Object> res = out != null ? out : new java.util.ArrayList<Object>(l);
+      if (simul && qsVideoItems != null) {
+        java.util.HashSet<String> have = new java.util.HashSet<String>();
+        for (Object o : res) have.add(qsItemName(o));
+        for (Object o : qsVideoItems) {
+          String n = qsItemName(o);
+          if (have.contains(n) || n.contains("CAMCORDER") || n.startsWith("DUAL_RECORDING") || n.startsWith("FRONT_CAMCORDER") || hide.contains(n)) continue;
+          res.add(o);
+          have.add(n);
+        }
+      }
       String sig = all.toString();
       if (qsSeen.add(sig)) log("ocultos: lista " + sig + (cut.length() > 0 ? "| tirados: " + cut : ""));
-      return out != null ? out : l;
+      return res;
     } catch (Throwable t) { log("ocultos: erro lista " + t); return l; }
   }
   private static final java.util.HashSet<String> modeSeen = new java.util.HashSet<String>();
@@ -1861,31 +1887,42 @@ public final class Fx {
   private static volatile int simulLastView = -1;
   private static volatile long simulFixT = 0;
 
-  private static int simulOrient() {
+  /** a19j: orientacao fisica pelo acelerometro. Retrato (9:16) -> lado a lado; paisagem (16:9) -> empilhado. */
+  private static volatile Boolean simulPortraitAccel;
+  private static volatile Boolean simulLastPortrait;
+  private static volatile boolean simulAccelInit;
+  private static void simulAccelInit(android.content.Context c) {
+    if (simulAccelInit) return;
+    simulAccelInit = true;
     try {
-      android.content.Context c = Raw.app();
-      return c.getSharedPreferences("clone_simul", 0).getInt("orient2", 2);
-    } catch (Throwable t) { return 0; }
-  }
-  private static void simulSetOrient(int o) {
-    try { Raw.app().getSharedPreferences("clone_simul", 0).edit().putInt("orient2", o).apply(); } catch (Throwable t) { }
+      android.hardware.SensorManager sm = (android.hardware.SensorManager) c.getSystemService(android.content.Context.SENSOR_SERVICE);
+      if (sm == null) return;
+      android.hardware.Sensor s = sm.getDefaultSensor(android.hardware.Sensor.TYPE_ACCELEROMETER);
+      if (s == null) return;
+      sm.registerListener(new android.hardware.SensorEventListener() {
+        public void onSensorChanged(android.hardware.SensorEvent e) {
+          float ax = Math.abs(e.values[0]), ay = Math.abs(e.values[1]);
+          if (ax + ay < 3f) return; // aparelho deitado: usar rotacao da tela
+          boolean p = ay >= ax;
+          Boolean old = simulPortraitAccel;
+          if (old != null && old.booleanValue() != p) { }
+          simulPortraitAccel = p;
+        }
+        public void onAccuracyChanged(android.hardware.Sensor sensor, int accuracy) { }
+      }, s, android.hardware.SensorManager.SENSOR_DELAY_UI);
+    } catch (Throwable t) { log("simul: acelerometro indisponivel " + t); }
   }
 
   public static int dualViewMode(int h) {
     try {
       if (Caps.appMode != 42 || prop("debug.clone.simul", 1f) == 0f) { simulLastView = -1; return h; }
-      int o = simulOrient();
-      int r = h;
-      if (h == 1) {
-        // pedido de PiP: se ja estava em divisao, foi o botao de tipo -> alterna a divisao
-        if (simulLastView == 0 || simulLastView == 2) { o = (o == 2) ? 0 : 2; simulSetOrient(o); }
-        r = o;
-        simulFix();
-      } else if (h == 0) {
-        r = o;
-      }
-      log("simul: changeViewMode " + h + " -> " + r + " (" + (r == 2 ? "lado a lado" : r == 0 ? "empilhada" : "outro") + ")");
+      // divisao nao e mais escolhida pelo usuario. O modo 2 do SecMultiProcessor da:
+      //   retrato  -> lado a lado (9:16 cada)
+      //   paisagem -> empilhado  (16:9 cada)
+      int r = 2;
       simulLastView = r;
+      simulFix();
+      log("simul: viewMode fixo " + h + " -> 2 (" + (simulPortraitAccel == null ? "?" : simulPortraitAccel ? "retrato" : "paisagem") + ")");
       return r;
     } catch (Throwable t) { log("simul: erro viewMode " + t); return h; }
   }
@@ -1905,6 +1942,30 @@ public final class Fx {
     } catch (Throwable e) { }
     return o;
   }
+  // a19d: corrige a posicao das metades no buffer quando ele muda de tamanho.
+  // Modo 2 (empilhado): id0 em cima (pos=0.0), id1 embaixo (pos=0.5).
+  // Modo 0 (lado a lado): id0 esquerda (pos=0.0), id1 direita (pos=0.5).
+  public static void simulIn(Object tex, int id) {
+    if (tex != null) log("simul: entrada id" + id + " tex=" + System.identityHashCode(tex));
+  }
+  // a19i: o app cria as SurfaceTexture de entrada com setDefaultBufferSize baseado no estado atual.
+  // Na primeira entrada o tamanho e o correto; ao reentrar, depois de mexermos na previa, ele pode
+  // recalcular com outra proporcao. Fixa o primeiro tamanho visto para todas as entradas seguintes.
+  private static int[] simulTexOrig;
+  public static void simulTexFixed(Object tex, int w, int h) {
+    try {
+      if (Caps.appMode != 42 || prop("debug.clone.simul", 1f) == 0f || prop("debug.clone.simultex", 0f) == 0f) return;
+      if (simulTexOrig == null) {
+        simulTexOrig = new int[] { w, h };
+        log("simul: tex original " + w + "x" + h);
+      } else if (simulTexOrig[0] != w || simulTexOrig[1] != h) {
+        tex.getClass().getMethod("setDefaultBufferSize", int.class, int.class).invoke(tex, simulTexOrig[0], simulTexOrig[1]);
+        log("simul: tex corrigida " + w + "x" + h + " -> " + simulTexOrig[0] + "x" + simulTexOrig[1]);
+      }
+    } catch (Throwable t) { log("simul: erro tex " + t); }
+  }
+  // a19j: nao interfere na posicao: o botao de setas do app troca video 1 e video 2 de lugar.
+  public static float simulPos(Object proc, int id, float pos) { return pos; }
   // a19b: a margem (setPaddingOfSplitPreview) nao muda o recorte, so encolhe a area de desenho -> imagem esticada.
   // Agora a propria janela de previa (a SurfaceView onde o SecMultiProcessor desenha) muda de tamanho para cada
   // metade ficar exatamente 9:16: lado a lado = largura total x (largura/2*16/9); empilhada = (altura/2*9/16) x altura
@@ -1913,6 +1974,7 @@ public final class Fx {
   private static int[] simulSvOrig;   // largura, altura, margem esquerda, margem de cima (LayoutParams originais)
   private static String simulSvLog = "";
   private static int[] simulBufOrig;
+  private static android.animation.ValueAnimator simulAnim;
   private static String simulGeoKey;
   private static final int[] simulSvSet = { Integer.MIN_VALUE, Integer.MIN_VALUE };
 
@@ -1948,8 +2010,23 @@ public final class Fx {
       }
       if (!sb.toString().equals(simulSvLog)) { simulSvLog = sb.toString(); log("simul: superficies " + sb); }
       if (best == null) return;
+      simulAccelInit(a);
       int rot = a.getWindowManager().getDefaultDisplay().getRotation();
-      boolean portrait = rot == android.view.Surface.ROTATION_0 || rot == android.view.Surface.ROTATION_180;
+      boolean displayPortrait = rot == android.view.Surface.ROTATION_0 || rot == android.view.Surface.ROTATION_180;
+      boolean portrait = displayPortrait;
+      boolean disagree = false;
+      Boolean acc = simulPortraitAccel;
+      if (acc != null && prop("debug.clone.simulaccel", 1f) != 0f) {
+        portrait = acc.booleanValue();
+        disagree = portrait != displayPortrait;
+      }
+      Boolean lastP = simulLastPortrait;
+      boolean rotChanged = mode >= 0 && lastP != null && lastP.booleanValue() != portrait;
+      simulLastPortrait = portrait;
+      if (mode >= 0 && (disagree || rotChanged)) {
+        // cobre a tela; so aplica a geometria no tick seguinte, quando acelerometro e tela concordarem
+        return;
+      }
       android.view.ViewGroup.LayoutParams lp = best.getLayoutParams();
       android.view.ViewGroup.MarginLayoutParams mp = lp instanceof android.view.ViewGroup.MarginLayoutParams ? (android.view.ViewGroup.MarginLayoutParams) lp : null;
       // o app mexeu na previa (girou a tela, trocou de modo) ou e outra superficie: o tamanho atual vira a "original"
@@ -1965,7 +2042,11 @@ public final class Fx {
       int W = simulSvOrig[0], H = simulSvOrig[1];
       // buffer
       android.view.SurfaceHolder sh = best instanceof android.view.SurfaceView ? ((android.view.SurfaceView) best).getHolder() : null;
-      boolean useBuf = sh != null && prop("debug.clone.simulbuf", 1f) != 0f;
+      // a19h: a19b/a19c foram verificados em retrato com o buffer original 1920x1080 (so a view mudava).
+      // O a19d passou a trocar o buffer para corrigir paisagem e desde entao o retrato distorce.
+      // Por padrao so troca o buffer em paisagem; em retrato mantem o original.
+      boolean useBuf = sh != null && prop("debug.clone.simulbuf", 1f) != 0f
+          && (!portrait || prop("debug.clone.simulbufport", 0f) != 0f);
       if (useBuf && simulBufOrig == null) {
         android.graphics.Rect fr = sh.getSurfaceFrame();
         if (fr != null && fr.width() > 0) simulBufOrig = new int[] { fr.width(), fr.height() };
@@ -1983,29 +2064,59 @@ public final class Fx {
       }
       String key = rot + "/" + mode + "/" + w + "x" + h + "/" + W + "x" + H;
       boolean same = !appChanged && key.equals(simulGeoKey);
-      if (!same) {
+      if (!same && mode < 0) {
+        if (simulAnim != null) simulAnim.cancel();
         lp.width = w; lp.height = h;
         simulSvSet[0] = w; simulSvSet[1] = h;
-        if (mp != null) {
-          mp.leftMargin = simulSvOrig[2] + (mode < 0 ? 0 : (W - w) / 2);
-          mp.topMargin = simulSvOrig[3] + (mode < 0 ? 0 : (H - h) / 2);
-        }
+        if (mp != null) { mp.leftMargin = simulSvOrig[2]; mp.topMargin = simulSvOrig[3]; }
         best.setLayoutParams(lp);
+        simulGeoKey = null;
+        log("simul: previa restaurada " + (lp.width) + "x" + (lp.height));
+      } else if (!same) {
+        final android.view.View fv = best;
+        final android.view.ViewGroup.LayoutParams flp = lp;
+        final android.view.ViewGroup.MarginLayoutParams fmp = mp;
+        final int fw0 = lp.width, fh0 = lp.height;
+        final int fl0 = mp == null ? 0 : mp.leftMargin, ft0 = mp == null ? 0 : mp.topMargin;
+        final int fl1 = simulSvOrig[2] + (mode < 0 ? 0 : (W - w) / 2), ft1 = simulSvOrig[3] + (mode < 0 ? 0 : (H - h) / 2);
+        final int fw1 = w, fh1 = h;
+        simulSvSet[0] = w; simulSvSet[1] = h;
         simulGeoKey = mode < 0 ? null : key;
+        if (simulAnim != null) simulAnim.cancel();
+        simulAnim = android.animation.ValueAnimator.ofFloat(0f, 1f);
+        simulAnim.setDuration((long) prop("debug.clone.simulanim", 280f));
+        simulAnim.addUpdateListener(new android.animation.ValueAnimator.AnimatorUpdateListener() {
+          public void onAnimationUpdate(android.animation.ValueAnimator an) {
+            float f = ((Float) an.getAnimatedValue()).floatValue();
+            flp.width = Math.round(fw0 + (fw1 - fw0) * f);
+            flp.height = Math.round(fh0 + (fh1 - fh0) * f);
+            if (fmp != null) {
+              fmp.leftMargin = Math.round(fl0 + (fl1 - fl0) * f);
+              fmp.topMargin = Math.round(ft0 + (ft1 - ft0) * f);
+            }
+            fv.setLayoutParams(flp);
+          }
+        });
+        simulAnim.start();
         log("simul: previa " + (portrait ? "retrato" : "paisagem") + " rot=" + rot + " area " + W + "x" + H + " -> "
             + (mode < 0 ? "original" : w + "x" + h) + " (divisao " + (mode == 2 ? "2" : mode == 0 ? "0" : "-") + ")");
+        // a19e: o compositor pode continuar com a geometria da entrada anterior mesmo quando o buffer ja
+        // estava no tamanho certo (ex.: sair e reentrar no modo). Forca o reenvio tambem aqui.
+        if (mode >= 0) simulOutResend(bw, bh);
       }
-      if (useBuf) {
-        if (mode < 0) simulBufRestore(best);
-        else {
-          android.graphics.Rect fr = sh.getSurfaceFrame();
-          if (fr == null || fr.width() != bw || fr.height() != bh) {
-            sh.setFixedSize(bw, bh);
-            log("simul: buffer " + (fr == null ? "?" : fr.width() + "x" + fr.height()) + " -> " + bw + "x" + bh);
-            simulOutResend(bw, bh);
-          }
+      if (!useBuf) {
+        // voltou para retrato com o buffer ainda modificado pela paisagem: devolve ao original
+        if (simulBufOrig != null) simulBufRestore(best);
+      } else if (mode < 0) simulBufRestore(best);
+      else {
+        android.graphics.Rect fr = sh.getSurfaceFrame();
+        if (fr == null || fr.width() != bw || fr.height() != bh) {
+          sh.setFixedSize(bw, bh);
+          log("simul: buffer " + (fr == null ? "?" : fr.width() + "x" + fr.height()) + " -> " + bw + "x" + bh);
+          simulOutResend(bw, bh);
         }
       }
+      simulDiag();
     } catch (Throwable t) { log("simul: erro redimensionar " + t); }
   }
 
@@ -2038,6 +2149,29 @@ public final class Fx {
     }}, "simulOut").start();
   }
 
+  // diagnostico temporario: geometria interna do SecMultiProcessor
+  private static void simulDiag() {
+    try {
+      Object p = simulProc == null ? null : simulProc.get();
+      if (p == null && simulOutProc != null) p = simulOutProc.get();
+      if (p == null) return;
+      Class<?> c = p.getClass();
+      java.lang.reflect.Method mw = c.getDeclaredMethod("native_getPreviewWindowWidth");
+      java.lang.reflect.Method mh = c.getDeclaredMethod("native_getPreviewWindowHeight");
+      mw.setAccessible(true); mh.setAccessible(true);
+      Object w = mw.invoke(p), h = mh.invoke(p);
+      StringBuilder sb = new StringBuilder();
+      for (int i = 0; i < 2; i++) {
+        try {
+          java.lang.reflect.Method mp = c.getMethod("getPositionOfSplitPreview", int.class);
+          java.lang.reflect.Method mr = c.getMethod("getPaddingOfSplitPreview", int.class);
+          sb.append(" id").append(i).append(" pos=").append(mp.invoke(p, i)).append(" pad=").append(mr.invoke(p, i)).append(';');
+        } catch (Throwable t) { sb.append(" id").append(i).append(" erro=").append(t); }
+      }
+      log("simul: diag janelaInterna=" + w + "x" + h + sb);
+    } catch (Throwable t) { log("simul: diag erro " + t); }
+  }
+
   private static void simulBufRestore(android.view.View v) {
     try {
       if (simulBufOrig != null && v instanceof android.view.SurfaceView) {
@@ -2066,85 +2200,21 @@ public final class Fx {
     } catch (Throwable e) { log("simul: erro encaixe " + e); }
   }
 
-  // O botao "Trocar lentes visualizadas" (lugar do trocar camera frontal/traseira) passa a alternar a divisao
-  // lado a lado <-> empilhada. O botao "Tipo de exibicao" sai dos controles rapidos. Chave debug.clone.simulbtn.
+  // a19j: o botao de setas volta a ser o do app (trocar lentes / trocar a posicao dos videos).
+  // Nao ha mais botao de alternar divisao nem icone proprio. Este laco so mantem a geometria.
   private static volatile java.lang.ref.WeakReference<Object> simulProc = new java.lang.ref.WeakReference<Object>(null);
   private static volatile boolean simulBtnLoop = false;
-  private static final String SIMUL_DESC = "Alternar divisão";
 
-  private static android.view.View findDesc(android.view.View v, String a, String b) {
-    CharSequence d = v.getContentDescription();
-    if (d != null && (a.contentEquals(d) || b.contentEquals(d))) return v;
+  private static void simulHideDesc(android.view.View v, String d) {
+    if (v == null) return;
+    if (d.equals(String.valueOf(v.getContentDescription()))) {
+      if (v.getVisibility() != android.view.View.GONE) v.setVisibility(android.view.View.GONE);
+      return;
+    }
     if (v instanceof android.view.ViewGroup) {
       android.view.ViewGroup g = (android.view.ViewGroup) v;
-      for (int i = 0; i < g.getChildCount(); i++) { android.view.View r = findDesc(g.getChildAt(i), a, b); if (r != null) return r; }
+      for (int i = 0; i < g.getChildCount(); i++) simulHideDesc(g.getChildAt(i), d);
     }
-    return null;
-  }
-
-  private static void simulToggle() {
-    try {
-      Object proc = simulProc.get();
-      int o = (simulOrient() == 2) ? 0 : 2;
-      simulSetOrient(o);
-      simulLastView = o;
-      // icone muda na hora do toque (mostra a proxima divisao), sem esperar a checagem periodica
-      SplitIcon ic = simulIcon;
-      if (ic != null) { ic.mode = (o == 2) ? 0 : 2; ic.invalidateSelf(); }
-      if (proc != null) {
-        proc.getClass().getMethod("changeViewMode", int.class).invoke(proc, o);
-        simulPadNow(proc);
-      }
-      log("simul: botao -> divisao " + (o == 2 ? "lado a lado" : "empilhada"));
-    } catch (Throwable t) { log("simul: erro alternar " + t); }
-  }
-
-  /** Icone proprio do botao "Alternar divisao": um quadro arredondado com a linha da divisao que sera aplicada no
-   *  toque (linha vertical = lado a lado, horizontal = empilhada). */
-  static final class SplitIcon extends android.graphics.drawable.Drawable {
-    final android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-    final android.graphics.Paint bg = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-    final float d; volatile int mode;
-    SplitIcon(float density) { d = density; p.setColor(0xFFFFFFFF); p.setStyle(android.graphics.Paint.Style.STROKE); p.setStrokeWidth(2.2f * density); p.setStrokeCap(android.graphics.Paint.Cap.ROUND); }
-    public void draw(android.graphics.Canvas c) {
-      android.graphics.Rect b = getBounds();
-      float m = Math.min(b.width(), b.height()), s = m * 0.13f, cx = b.exactCenterX(), cy = b.exactCenterY();
-      // circulo de fundo como o dos outros botoes da barra
-      bg.setColor(0x66303030); c.drawCircle(cx, cy, m * 0.35f, bg);
-      // o quadro tem a proporcao da divisao alvo (lado a lado ~1:1, empilhada alta)
-      float hw = mode == 2 ? s : s * 0.55f, hh = s;
-      android.graphics.RectF r = new android.graphics.RectF(cx - hw, cy - hh, cx + hw, cy + hh);
-      c.drawRoundRect(r, 3.5f * d, 3.5f * d, p);
-      if (mode == 2) c.drawLine(cx, r.top, cx, r.bottom, p); else c.drawLine(r.left, cy, r.right, cy, p);
-    }
-    public void setAlpha(int a) { p.setAlpha(a); }
-    public void setColorFilter(android.graphics.ColorFilter cf) { p.setColorFilter(cf); }
-    public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
-  }
-  private static SplitIcon simulIcon;
-
-  private static android.widget.ImageView firstImage(android.view.View v) {
-    if (v instanceof android.widget.ImageView) return (android.widget.ImageView) v;
-    if (v instanceof android.view.ViewGroup) {
-      android.view.ViewGroup g = (android.view.ViewGroup) v;
-      for (int i = 0; i < g.getChildCount(); i++) { android.widget.ImageView r = firstImage(g.getChildAt(i)); if (r != null) return r; }
-    }
-    return null;
-  }
-
-  private static void simulIconApply(android.app.Activity a, android.view.View v) {
-    try {
-      if (prop("debug.clone.simulicon", 1f) == 0f) return;
-      android.widget.ImageView iv = firstImage(v);
-      if (iv == null) return;
-      if (simulIcon == null) simulIcon = new SplitIcon(a.getResources().getDisplayMetrics().density);
-      // mostra a divisao que o toque vai aplicar (a outra)
-      int next = simulOrient() == 2 ? 0 : 2;
-      boolean changed = simulIcon.mode != next;
-      simulIcon.mode = next;
-      if (iv.getDrawable() != simulIcon) { iv.setImageDrawable(simulIcon); log("simul: icone de divisao aplicado em " + iv.getClass().getSimpleName()); }
-      else if (changed) simulIcon.invalidateSelf();
-    } catch (Throwable t) { log("simul: erro icone " + t); }
   }
 
   private static void simulBtnHook() {
@@ -2153,33 +2223,20 @@ public final class Fx {
     if (!(cam instanceof android.app.Activity)) return;
     simulBtnLoop = true;
     final android.app.Activity a = (android.app.Activity) cam;
-    final String orig = a.getResources().getString(0x7f130837);
+    simulAccelInit(a);
     a.runOnUiThread(new Runnable() { public void run() {
       try {
         if (Caps.appMode != 42 || lastCam != a || prop("debug.clone.simul", 1f) == 0f) {
           simulBtnLoop = false;
+          simulLastPortrait = null;
           if (simulSv != null && simulSvOrig != null && lastCam == a) { simulResize(a, -1); }
           simulSv = null; simulSvOrig = null; return;
         }
-        android.view.View v = findDesc(a.getWindow().getDecorView(), orig, SIMUL_DESC);
-        if (v != null && v.getTag(0x7f130837) == null) {
-          v.setTag(0x7f130837, Boolean.TRUE);
-          v.setContentDescription(SIMUL_DESC);
-          v.setOnTouchListener(new android.view.View.OnTouchListener() {
-            public boolean onTouch(android.view.View vv, android.view.MotionEvent e) {
-              if (Caps.appMode != 42) return false;
-              if (e.getActionMasked() == android.view.MotionEvent.ACTION_UP) simulToggle();
-              return true;
-            }
-          });
-          log("simul: botao de trocar lentes agora alterna a divisao");
-        } else if (v != null && !SIMUL_DESC.contentEquals(v.getContentDescription() == null ? "" : v.getContentDescription())) {
-          v.setContentDescription(SIMUL_DESC);
-        }
-        if (v != null) simulIconApply(a, v);
+        simulHideDesc(a.getWindow().getDecorView(), "Controles r\u00e1pidos");
+        simulEnsure("DUAL_RECORDING_V2_SAVE_OPTION_MULTI_FILE");
         if (prop("debug.clone.simulsize", 1f) != 0f) simulResizeUi(a, simulLastView);
         a.getWindow().getDecorView().postDelayed(this, 700);
-      } catch (Throwable t) { simulBtnLoop = false; log("simul: erro botao " + t); }
+      } catch (Throwable t) { simulBtnLoop = false; log("simul: erro lint " + t); }
     }});
   }
 
