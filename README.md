@@ -26,6 +26,7 @@ Pasta autossuficiente com **toda a documentação, fontes Java/Smali, scripts de
 4. **Smali + Java:** Antes de editar qualquer `.smali`, copiar para `<arquivo>.antes_<tema>.smali`. Preferir lógica nova em Java (`02_codigo_fonte/jv/`) e gancho mínimo (`invoke-static`) no smali.
 5. **Verificação:** Após cada build, instalar, abrir e checar `logcat` por `FATAL EXCEPTION|VerifyError`. Só declarar "funciona" com evidência real do aparelho.
 6. **Privacidade:** Não instalar/tocar na tela com o usuário usando a câmera; apagar capturas temporárias após inspecionar. Vídeos de teste ficam em `DCIM/Camera`.
+7. **Publicação automática no GitHub (`git commit` + `push`):** Após qualquer modificação no projeto, atualizar `CHANGELOG_AUDITAVEL.md` e rodar `03_scripts_build\publicar.ps1` (ou com `-UploadRelease` quando houver novo APK). Site: `https://falaique.github.io/camera-ultra/` | Repo: `https://github.com/falaique/camera-ultra`.
 
 ---
 

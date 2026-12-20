@@ -6,6 +6,8 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+$env:PATH = "C:\Program Files\Git\cmd;C:\Program Files\GitHub CLI;" + $env:PATH
+$env:GIT_TERMINAL_PROMPT = "0"
 
 function Resolve-Exe($name, $fallbacks) {
   $cmd = Get-Command $name -ErrorAction SilentlyContinue
@@ -46,6 +48,8 @@ function Copy-Rel($relPath) {
 # 1. Raiz
 Copy-Rel "README.md"
 Copy-Rel "CHANGELOG_AUDITAVEL.md"
+Copy-Rel "AGENTS.md"
+Copy-Rel "CLAUDE.md"
 if (Test-Path (Join-Path $srcRoot "index.html")) {
   Copy-Rel "index.html"
 }
@@ -159,8 +163,10 @@ function Get-Icon($name) {
 }
 
 # 11. Downloads (GitHub Releases)
+$latestApkFile = Get-ChildItem -Path (Join-Path $srcRoot "04_apks_e_chave") -File -Filter "camera_ultra_dualrear_*.apk" | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+$latestApkName = if ($latestApkFile) { $latestApkFile.Name } else { "camera_ultra_atual_instalado.apk" }
 $apkDefs = @(
-  @{ releaseName = "camera_ultra_atual.apk"; srcName = "camera_ultra_dualrear_a12.apk"; label = "Câmera Ultra (Atual)"; desc = "Build principal mais recente ($latestVersion) — Gravação Dupla 2 traseiras, 4K30, SEF e flip corrigidos." },
+  @{ releaseName = "camera_ultra_atual.apk"; srcName = $latestApkName; label = "Câmera Ultra (Atual)"; desc = "Build principal mais recente ($latestVersion) — Gravação Dupla 2 traseiras, 4K30, SEF e flip corrigidos." },
   @{ releaseName = "assistente_ultra.apk"; srcName = "assistente_ultra.apk"; label = "Assistente Ultra"; desc = "App companheiro (br.camera.ultraassistant) assinado com a mesma chave." },
   @{ releaseName = "camera_ultra_estavel_sq1088.apk"; srcName = "camera_ultra_estavel_sq1088.apk"; label = "Câmera Ultra Baseline (sq1088)"; desc = "Versão estável de referência (fallback seguro)." }
 )
@@ -273,7 +279,7 @@ if ($UploadRelease -and $RepoOwner) {
   if ($assetPaths.Count -gt 0) {
     $relExists = & $gh release view $latestVersion --repo "$RepoOwner/$RepoName" 2>$null
     if ($LASTEXITCODE -ne 0) {
-      & $gh release create $latestVersion @assetPaths --repo "$RepoOwner/$RepoName" --title "Câmera Ultra $latestVersion" --notes "Build $latestVersion (assinado com clone.jks). Veja o CHANGELOG_AUDITAVEL.md para detalhes."
+      & $gh release create $latestVersion @assetPaths --repo "$RepoOwner/$RepoName" --title "Camera Ultra | Mod - S25 Ultra camera ($latestVersion)" --notes "Build $latestVersion (assinado com clone.jks). Veja o CHANGELOG_AUDITAVEL.md para detalhes."
     } else {
       & $gh release upload $latestVersion @assetPaths --repo "$RepoOwner/$RepoName" --clobber
     }

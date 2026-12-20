@@ -1607,6 +1607,7 @@ public final class Fx {
     dualRearAttached = false;
     dualAttachedPrev = null;
     dualAttachedRec = null;
+    dual3aLastEv = Integer.MIN_VALUE; dual3aLastAfTrig = -1; dual3aLastLog = ""; dual3aLoggedErr = false;
   }
   public static java.util.List dualOpenList(java.util.List list) {
     try {
@@ -1717,9 +1718,127 @@ public final class Fx {
     }
     return res;
   }
+  private static final java.util.HashMap<String, android.graphics.Rect> physRectCache =
+      new java.util.HashMap<String, android.graphics.Rect>();
+  private static volatile int dual3aLastEv = Integer.MIN_VALUE;
+  private static volatile int dual3aLastAfTrig = -1;
+  private static volatile String dual3aLastLog = "";
+  private static volatile boolean dual3aLoggedErr = false;
+
+  public static java.util.Set dualPhysReqIds(Object camDev, java.util.Set orig) {
+    try {
+      if (Caps.appMode != 42 || prop("debug.clone.dual3a", 1f) == 0f) return orig;
+      if (!(camDev instanceof com.samsung.android.camera.core2.CamDevice)) return orig;
+      if (!"0".equals(((com.samsung.android.camera.core2.CamDevice) camDev).m())) return orig;
+      if (isDualRear()) {
+        java.util.HashSet<String> set = new java.util.HashSet<String>();
+        set.add(getDualPhys());
+        set.add(getDualPhysB());
+        if (!set.toString().equals(dual3aLastLog)) { dual3aLastLog = set.toString(); log("dual3a: createCaptureRequest physicalIds=" + set); }
+        return set;
+      }
+      if (prop("debug.clone.dualphys", 1f) != 0f) {
+        String pA = getDualPhys();
+        if ("F".equals(pA)) pA = getDualPhysB();
+        if (!"5".equals(pA) && !"F".equals(pA)) return java.util.Collections.singleton(pA);
+      }
+    } catch (Throwable t) {
+      log("dual3a: dualPhysReqIds erro " + t);
+    }
+    return orig;
+  }
+
+  private static android.graphics.Rect physActiveRect(String pid) {
+    synchronized (physRectCache) {
+      android.graphics.Rect r = physRectCache.get(pid);
+      if (r != null) return r;
+      try {
+        android.content.Context c = Raw.app();
+        if (c != null) {
+          android.hardware.camera2.CameraManager cm = (android.hardware.camera2.CameraManager) c.getSystemService("camera");
+          if (cm != null) {
+            r = cm.getCameraCharacteristics(pid).get(android.hardware.camera2.CameraCharacteristics.SENSOR_INFO_ACTIVE_ARRAY_SIZE);
+          }
+        }
+      } catch (Throwable ignored) {}
+      if (r == null) r = new android.graphics.Rect(0, 0, 4080, 3060);
+      physRectCache.put(pid, r);
+      return r;
+    }
+  }
+
+  private static android.hardware.camera2.params.MeteringRectangle[] scaleRegions(
+      android.hardware.camera2.params.MeteringRectangle[] src, android.graphics.Rect from, android.graphics.Rect to) {
+    if (src == null || src.length == 0 || from.equals(to)) return src;
+    int fw = Math.max(1, from.width()), fh = Math.max(1, from.height());
+    int tw = Math.max(1, to.width()), th = Math.max(1, to.height());
+    android.hardware.camera2.params.MeteringRectangle[] out =
+        new android.hardware.camera2.params.MeteringRectangle[src.length];
+    for (int i = 0; i < src.length; i++) {
+      android.hardware.camera2.params.MeteringRectangle m = src[i];
+      if (m == null || m.getMeteringWeight() == 0) { out[i] = m; continue; }
+      int x = Math.max(0, Math.min(tw - 1, (int) ((long) m.getX() * tw / fw)));
+      int y = Math.max(0, Math.min(th - 1, (int) ((long) m.getY() * th / fh)));
+      int w = Math.max(1, Math.min(tw - x, (int) ((long) m.getWidth() * tw / fw)));
+      int h = Math.max(1, Math.min(th - y, (int) ((long) m.getHeight() * th / fh)));
+      out[i] = new android.hardware.camera2.params.MeteringRectangle(x, y, w, h, m.getMeteringWeight());
+    }
+    return out;
+  }
+
+  private static void applyDual3a(CaptureRequest.Builder b) {
+    if (Caps.appMode != 42 || b == null || prop("debug.clone.dual3a", 1f) == 0f) return;
+    boolean dual = isDualRear();
+    String pA = getDualPhys();
+    if ("F".equals(pA)) pA = getDualPhysB();
+    if ("F".equals(pA)) return;
+    if (!dual && "5".equals(pA)) return;
+    try {
+      android.graphics.Rect r0 = physActiveRect("0");
+      android.graphics.Rect rA = physActiveRect(pA);
+      Integer afMode = b.get(CaptureRequest.CONTROL_AF_MODE);
+      if (afMode != null) b.setPhysicalCameraKey(CaptureRequest.CONTROL_AF_MODE, afMode, pA);
+      android.hardware.camera2.params.MeteringRectangle[] afReg = b.get(CaptureRequest.CONTROL_AF_REGIONS);
+      if (afReg != null) b.setPhysicalCameraKey(CaptureRequest.CONTROL_AF_REGIONS, scaleRegions(afReg, r0, rA), pA);
+      Integer afTrig = b.get(CaptureRequest.CONTROL_AF_TRIGGER);
+      if (afTrig != null) b.setPhysicalCameraKey(CaptureRequest.CONTROL_AF_TRIGGER, afTrig, pA);
+      Integer aeMode = b.get(CaptureRequest.CONTROL_AE_MODE);
+      if (aeMode != null) b.setPhysicalCameraKey(CaptureRequest.CONTROL_AE_MODE, aeMode, pA);
+      android.hardware.camera2.params.MeteringRectangle[] aeReg = b.get(CaptureRequest.CONTROL_AE_REGIONS);
+      if (aeReg != null) b.setPhysicalCameraKey(CaptureRequest.CONTROL_AE_REGIONS, scaleRegions(aeReg, r0, rA), pA);
+      Integer aeEv = b.get(CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION);
+      if (aeEv != null) b.setPhysicalCameraKey(CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION, aeEv, pA);
+      Boolean aeLock = b.get(CaptureRequest.CONTROL_AE_LOCK);
+      if (aeLock != null) b.setPhysicalCameraKey(CaptureRequest.CONTROL_AE_LOCK, aeLock, pA);
+      Integer aeTrig = b.get(CaptureRequest.CONTROL_AE_PRECAPTURE_TRIGGER);
+      if (aeTrig != null) b.setPhysicalCameraKey(CaptureRequest.CONTROL_AE_PRECAPTURE_TRIGGER, aeTrig, pA);
+      if (dual) {
+        String pB = getDualPhysB();
+        android.util.Range<Integer> fps30 = new android.util.Range<Integer>(30, 30);
+        b.setPhysicalCameraKey(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, fps30, pA);
+        b.setPhysicalCameraKey(CaptureRequest.CONTROL_ZOOM_RATIO, Float.valueOf(1.0f), pA);
+        b.setPhysicalCameraKey(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, fps30, pB);
+        b.setPhysicalCameraKey(CaptureRequest.CONTROL_ZOOM_RATIO, Float.valueOf(1.0f), pB);
+        b.setPhysicalCameraKey(CaptureRequest.CONTROL_AF_MODE, Integer.valueOf(CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO), pB);
+        b.setPhysicalCameraKey(CaptureRequest.CONTROL_AE_MODE, Integer.valueOf(CaptureRequest.CONTROL_AE_MODE_ON), pB);
+      }
+      int evNow = aeEv != null ? aeEv.intValue() : 0;
+      int trigNow = afTrig != null ? afTrig.intValue() : 0;
+      if (evNow != dual3aLastEv || trigNow != dual3aLastAfTrig) {
+        dual3aLastEv = evNow;
+        dual3aLastAfTrig = trigNow;
+        String rStr = (afReg != null && afReg.length > 0 && afReg[0] != null) ? afReg[0].toString() : "null";
+        log("dual3a: espelhado pA=" + pA + " afMode=" + afMode + " ev=" + evNow + " trig=" + trigNow + " reg=" + rStr);
+      }
+    } catch (IllegalArgumentException iae) { if (!dual3aLoggedErr) { dual3aLoggedErr = true; log("dual3a: IAE " + iae); }
+    } catch (Throwable t) {
+      log("dual3a: erro " + t);
+    }
+  }
   public static void dualRearBuild(CaptureRequest.Builder b) {
     try {
       dualAddedTargets.remove();
+      applyDual3a(b);
       if (!isDualRear() || !dualRearAttached || b == null) return;
       android.view.Surface sp = dualAttachedPrev;
       android.view.Surface addedP = null;

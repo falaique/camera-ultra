@@ -1,6 +1,6 @@
 {
-    "generatedAt":  "2026-12-20T12:32:48-03:00",
-    "latestVersion":  "v0.12-dualrear-a13",
+    "generatedAt":  "2026-12-20T13:00:42-03:00",
+    "latestVersion":  "v0.12-dualrear-a14",
     "repoOwner":  "falaique",
     "repoName":  "camera-ultra",
     "repoUrl":  "https://github.com/falaique/camera-ultra",
@@ -9,10 +9,10 @@
                       {
                           "name":  "camera_ultra_atual.apk",
                           "label":  "Câmera Ultra (Atual)",
-                          "size":  "70,70 MB",
-                          "bytes":  74137729,
+                          "size":  "70,72 MB",
+                          "bytes":  74154113,
                           "url":  "https://github.com/falaique/camera-ultra/releases/latest/download/camera_ultra_atual.apk",
-                          "description":  "Build principal mais recente (v0.12-dualrear-a13) — Gravação Dupla 2 traseiras, 4K30, SEF e flip corrigidos."
+                          "description":  "Build principal mais recente (v0.12-dualrear-a14) — Gravação Dupla 2 traseiras, 4K30, SEF e flip corrigidos."
                       },
                       {
                           "name":  "assistente_ultra.apk",
@@ -39,9 +39,9 @@
                      "path":  "./CHANGELOG_AUDITAVEL.md",
                      "icon":  "📝",
                      "category":  "Raiz / Histórico",
-                     "tag":  "v0.12-dualrear-a13",
+                     "tag":  "v0.12-dualrear-a14",
                      "tagColor":  "amber",
-                     "size":  "21,9 KB",
+                     "size":  "23,1 KB",
                      "description":  "Histórico cronológico versionado com arquivos tocados, chaves debug.clone.* e evidências reais no S25 Ultra."
                  },
                  {
@@ -53,7 +53,7 @@
                      "category":  "Raiz / Guia",
                      "tag":  "regras",
                      "tagColor":  "moss",
-                     "size":  "3,6 KB",
+                     "size":  "4,0 KB",
                      "description":  "Guia principal, estrutura da pasta e regras inegociáveis do projeto."
                  },
                  {
@@ -225,8 +225,8 @@
                                           "path":  "./02_codigo_fonte/jv/Fx.java",
                                           "icon":  "⚡",
                                           "category":  "Código Java",
-                                          "size":  "170,9 KB",
-                                          "description":  "Código Java — Fx.java (170,9 KB)"
+                                          "size":  "177,5 KB",
+                                          "description":  "Código Java — Fx.java (177,5 KB)"
                                       },
                                       {
                                           "name":  "PassiveCamDevice.java",
@@ -471,8 +471,8 @@
                                           "path":  "./03_scripts_build/publicar.ps1",
                                           "icon":  "⚙️",
                                           "category":  "Script Build",
-                                          "size":  "11,4 KB",
-                                          "description":  "Script Build — publicar.ps1 (11,4 KB)"
+                                          "size":  "11,9 KB",
+                                          "description":  "Script Build — publicar.ps1 (11,9 KB)"
                                       }
                                   ]
                  },
