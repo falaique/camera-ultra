@@ -1208,6 +1208,31 @@ public final class Fx {
       if (!smoothReopen(cam)) { lastCam = cam; reopenLater(0); }
     } }, ms);
   }
+  private static void clearMakerBuilders(Object eng) {
+    try {
+      Object mh = eng.getClass().getField("b").get(eng);
+      java.util.ArrayList<Object> mks = new java.util.ArrayList<Object>();
+      Object fc = dfield(mh, "c");
+      if (fc instanceof java.util.Map) mks.addAll(((java.util.Map<?, ?>) fc).values());
+      Object fb = dfield(mh, "b");
+      if (fb instanceof java.util.Map) mks.addAll(((java.util.Map<?, ?>) fb).values());
+      Object ff = dfield(mh, "f");
+      if (ff != null) mks.add(ff);
+      int n = 0;
+      for (Object mk : mks) {
+        if (mk == null) continue;
+        for (String fn : new String[] { "mPreviewRequestBuilderMap", "mPictureRequestBuilderMap", "mRecordRequestBuilderMap" }) {
+          try {
+            Object mo = dfield(mk, fn);
+            if (mo instanceof java.util.Map) { ((java.util.Map<?, ?>) mo).clear(); n++; }
+          } catch (Throwable ignored) {}
+        }
+      }
+      log("dualrear: builders de makers limpos (n=" + n + ")");
+    } catch (Throwable t) {
+      log("dualrear: clearMakerBuilders erro " + t);
+    }
+  }
   private static boolean smoothReopen(final Object cam) {
     try {
       android.app.Activity a = (android.app.Activity) cam;
@@ -1222,7 +1247,21 @@ public final class Fx {
       Object cb = java.lang.reflect.Proxy.newProxyInstance(r1.getClassLoader(), new Class<?>[] { r1 }, new java.lang.reflect.InvocationHandler() {
         public Object invoke(Object p, java.lang.reflect.Method m, Object[] args) {
           String n = m.getName();
-          if (n.equals("c")) { reconnect(cam, st, eng); return null; }
+          if (n.equals("c")) {
+            if (dualReopenPending) {
+              dualReopenPending = false; lastCam = cam;
+              try {
+                clearMakerBuilders(eng);
+                Object cur = st.getClass().getMethod("h").invoke(st);
+                eng.getClass().getMethod("E0", Class.forName("l9.x")).invoke(eng, cur);
+                log("dualrear: transicao -> switchCamera nativo (sem Reapply)");
+              } catch (Throwable t) {
+                log("dualrear: switchCamera falhou (" + t + ") -> reopenLater(0)");
+                reopenLater(0);
+              }
+            } else reconnect(cam, st, eng);
+            return null;
+          }
           if (n.equals("hashCode")) return Integer.valueOf(System.identityHashCode(p));
           if (n.equals("equals")) return Boolean.valueOf(args != null && p == args[0]);
           if (n.equals("toString")) return "CloneReopen";
@@ -1242,6 +1281,7 @@ public final class Fx {
   }
   private static void reconnect(Object cam, Object st, Object eng) {
     try {
+      clearMakerBuilders(eng);
       if (!((Boolean) cam.getClass().getMethod("h0").invoke(cam)).booleanValue()) { log("estab: reconnect: modo nao ativo"); return; }
       Class<?> ec = eng.getClass();
       Object x = ec.getMethod("E", boolean.class).invoke(eng, false);
@@ -1511,7 +1551,12 @@ public final class Fx {
   private static volatile PassiveCamDevice dualSubDev = null;
   private static volatile android.view.Surface dualSubPrev = null;
   private static volatile android.view.Surface dualSubRec = null;
+  private static volatile int dualLastIntent = -2;
+  private static volatile boolean dualReopenPending = false;
   private static volatile boolean dualRearAttached = false;
+  private static volatile android.view.Surface dualAttachedPrev = null;
+  private static volatile android.view.Surface dualAttachedRec = null;
+  private static final ThreadLocal<android.view.Surface[]> dualAddedTargets = new ThreadLocal<android.view.Surface[]>();
 
   private static String getDualPhys() {
     if (dualPhysCache != null) return dualPhysCache;
@@ -1551,19 +1596,37 @@ public final class Fx {
   /** true quando Gravacao Dupla esta configurada para 2 lentes traseiras (1 CameraDevice "0" + 2 fisicas).
    *  Chave debug.clone.dualrear (padrao 1; 0 volta ao comportamento atual de 1 traseira + Frontal). */
   public static boolean isDualRear() {
-    return Caps.appMode == 42 && prop("debug.clone.dualrear", 1f) != 0f && !"F".equals(getDualPhysB());
+    return Caps.appMode == 42 && prop("debug.clone.dualrear", 1f) != 0f && !"F".equals(getDualPhys()) && !"F".equals(getDualPhysB());
   }
 
   /** u8/a.g(Ll9/x): no modo 2 traseiras, abre apenas a camera 0 (this.e = 1) e arma a barreira para o Maker B. */
+  public static void dualRearResetSession() {
+    dualPendingCam = null;
+    dualPendingSc = null;
+    dualSubPrev = null;
+    dualSubRec = null;
+    dualRearAttached = false;
+    dualAttachedPrev = null;
+    dualAttachedRec = null;
+    dual3aLastEv = Integer.MIN_VALUE; dual3aLastAfTrig = -1; dual3aLastLog = ""; dual3aLoggedErr = false;
+  }
   public static java.util.List dualOpenList(java.util.List list) {
     try {
-      if (!isDualRear() || list == null || list.size() < 2) return list;
+      // Reabertura: o Maker B do par anterior (passivo) nunca recebe o fechamento do device real e fica
+      // CONNECTED -> "invalid state transition CONNECTED -> CONNECTING" -> SHUTDOWN. Fecha-o antes de abrir
+      // (vale tambem quando o novo par tem a frontal e o Maker B volta a usar a camera 1 real).
+      PassiveCamDevice old = dualSubDev;
+      if (old != null && !old.isClosedSent()) {
+        log("dualrear: fechando PassiveCamDevice anterior antes de reabrir");
+        old.notifyClosed();
+      }
       dualPendingCam = null;
       dualPendingSc = null;
       dualSubDev = null;
       dualSubPrev = null;
       dualSubRec = null;
-      dualRearAttached = false;
+      dualRearAttached = false; dualAttachedPrev = null; dualAttachedRec = null;
+      if (!isDualRear() || list == null || list.size() < 2) return list;
       log("dualrear: abrindo somente camera 0 (par p" + getDualPhys() + " + p" + getDualPhysB() + ")");
       return java.util.Collections.singletonList(list.get(0));
     } catch (Throwable t) {
@@ -1580,6 +1643,12 @@ public final class Fx {
       if (c0 instanceof com.samsung.android.camera.core2.CamDevice) {
         if (dualSubDev != null && dualSubDev.getReal0() == c0) {
           return dualSubDev;
+        }
+        // reabertura (troca de par/pause-resume): o Maker B ainda acha que esta CONNECTED porque o passivo
+        // anterior nunca recebeu o fechamento do device real. Fecha-o agora, antes de o Maker B conectar de novo.
+        if (dualSubDev != null && !dualSubDev.isClosedSent()) {
+          log("dualrear: fechando PassiveCamDevice anterior antes de reabrir");
+          dualSubDev.notifyClosed();
         }
         PassiveCamDevice pd = new PassiveCamDevice((com.samsung.android.camera.core2.CamDevice) c0);
         dualSubDev = pd;
@@ -1624,16 +1693,435 @@ public final class Fx {
   }
 
   /** CamDeviceCaptureRequestGroup antes de build(): no modo 2 traseiras, adiciona superficies de B, fixa [30,30] e sem zoom logico. */
+  public static int dualRearFlip(int flip) {
+    if (isDualRear() && flip != 0) {
+      log("dualrear: MediaRecorder.semSetVideoFlip " + flip + " -> 0");
+      return 0;
+    }
+    return flip;
+  }
+
+  private static int mapPhysToSef(String pid) {
+    if ("F".equals(pid)) return 1;
+    if ("2".equals(pid)) return 2;
+    if ("5".equals(pid)) return 3;
+    if ("6".equals(pid)) return 4;
+    if ("7".equals(pid)) return 5;
+    return 3;
+  }
+
+  public static int dualSefLens(int orig) {
+    if (Caps.appMode != 42) return orig;
+    String pid = (orig == 1) ? getDualPhysB() : getDualPhys();
+    int res = mapPhysToSef(pid);
+    if (res != orig) {
+      log("dualrear: SEF lens " + orig + " -> " + res + " (pid=" + pid + ")");
+    }
+    return res;
+  }
+  private static final java.util.HashMap<String, android.graphics.Rect> physRectCache =
+      new java.util.HashMap<String, android.graphics.Rect>();
+  private static volatile int dual3aLastEv = Integer.MIN_VALUE;
+  private static volatile int dual3aLastAfTrig = -1;
+  private static volatile String dual3aLastLog = "";
+  private static volatile boolean dual3aLoggedErr = false;
+
+  public static java.util.Set dualPhysReqIds(Object camDev, java.util.Set orig) {
+    try {
+      if (Caps.appMode != 42 || prop("debug.clone.dual3a", 1f) == 0f) return orig;
+      if (!(camDev instanceof com.samsung.android.camera.core2.CamDevice)) return orig;
+      if (!"0".equals(((com.samsung.android.camera.core2.CamDevice) camDev).m())) return orig;
+      if (isDualRear()) {
+        java.util.HashSet<String> set = new java.util.HashSet<String>();
+        set.add(getDualPhys());
+        set.add(getDualPhysB());
+        if (!set.toString().equals(dual3aLastLog)) { dual3aLastLog = set.toString(); log("dual3a: createCaptureRequest physicalIds=" + set); }
+        return set;
+      }
+      if (prop("debug.clone.dualphys", 1f) != 0f) {
+        String pA = getDualPhys();
+        if ("F".equals(pA)) pA = getDualPhysB();
+        if (!"5".equals(pA) && !"F".equals(pA)) return java.util.Collections.singleton(pA);
+      }
+    } catch (Throwable t) {
+      log("dual3a: dualPhysReqIds erro " + t);
+    }
+    return orig;
+  }
+
+  private static android.graphics.Rect physActiveRect(String pid) {
+    synchronized (physRectCache) {
+      android.graphics.Rect r = physRectCache.get(pid);
+      if (r != null) return r;
+      try {
+        android.content.Context c = Raw.app();
+        if (c != null) {
+          android.hardware.camera2.CameraManager cm = (android.hardware.camera2.CameraManager) c.getSystemService("camera");
+          if (cm != null) {
+            r = cm.getCameraCharacteristics(pid).get(android.hardware.camera2.CameraCharacteristics.SENSOR_INFO_ACTIVE_ARRAY_SIZE);
+          }
+        }
+      } catch (Throwable ignored) {}
+      if (r == null) r = new android.graphics.Rect(0, 0, 4080, 3060);
+      physRectCache.put(pid, r);
+      return r;
+    }
+  }
+
+  private static android.hardware.camera2.params.MeteringRectangle[] scaleRegions(
+      android.hardware.camera2.params.MeteringRectangle[] src, android.graphics.Rect from, android.graphics.Rect to) {
+    if (src == null || src.length == 0 || from.equals(to)) return src;
+    int fw = Math.max(1, from.width()), fh = Math.max(1, from.height());
+    int tw = Math.max(1, to.width()), th = Math.max(1, to.height());
+    android.hardware.camera2.params.MeteringRectangle[] out =
+        new android.hardware.camera2.params.MeteringRectangle[src.length];
+    for (int i = 0; i < src.length; i++) {
+      android.hardware.camera2.params.MeteringRectangle m = src[i];
+      if (m == null || m.getMeteringWeight() == 0) { out[i] = m; continue; }
+      int x = Math.max(0, Math.min(tw - 1, (int) ((long) m.getX() * tw / fw)));
+      int y = Math.max(0, Math.min(th - 1, (int) ((long) m.getY() * th / fh)));
+      int w = Math.max(1, Math.min(tw - x, (int) ((long) m.getWidth() * tw / fw)));
+      int h = Math.max(1, Math.min(th - y, (int) ((long) m.getHeight() * th / fh)));
+      out[i] = new android.hardware.camera2.params.MeteringRectangle(x, y, w, h, m.getMeteringWeight());
+    }
+    return out;
+  }
+
+  private static void applyDual3a(CaptureRequest.Builder b) {
+    if (Caps.appMode != 42 || b == null || prop("debug.clone.dual3a", 1f) == 0f) return;
+    boolean dual = isDualRear();
+    String pA = getDualPhys();
+    if ("F".equals(pA)) pA = getDualPhysB();
+    if ("F".equals(pA)) return;
+    if (!dual && "5".equals(pA)) return;
+    try {
+      if (dual && prop("debug.clone.dualsel", 0f) != 0f) { dualSelApply(b, pA, getDualPhysB()); return; }
+      android.graphics.Rect r0 = physActiveRect("0");
+      android.graphics.Rect rA = physActiveRect(pA);
+      Integer afMode = b.get(CaptureRequest.CONTROL_AF_MODE);
+      if (afMode != null) b.setPhysicalCameraKey(CaptureRequest.CONTROL_AF_MODE, afMode, pA);
+      android.hardware.camera2.params.MeteringRectangle[] afReg = b.get(CaptureRequest.CONTROL_AF_REGIONS);
+      if (afReg != null) b.setPhysicalCameraKey(CaptureRequest.CONTROL_AF_REGIONS, scaleRegions(afReg, r0, rA), pA);
+      Integer afTrig = b.get(CaptureRequest.CONTROL_AF_TRIGGER);
+      if (afTrig != null) b.setPhysicalCameraKey(CaptureRequest.CONTROL_AF_TRIGGER, afTrig, pA);
+      Integer aeMode = b.get(CaptureRequest.CONTROL_AE_MODE);
+      if (aeMode != null) b.setPhysicalCameraKey(CaptureRequest.CONTROL_AE_MODE, aeMode, pA);
+      android.hardware.camera2.params.MeteringRectangle[] aeReg = b.get(CaptureRequest.CONTROL_AE_REGIONS);
+      if (aeReg != null) b.setPhysicalCameraKey(CaptureRequest.CONTROL_AE_REGIONS, scaleRegions(aeReg, r0, rA), pA);
+      Integer aeEv = b.get(CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION);
+      if (aeEv != null) b.setPhysicalCameraKey(CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION, aeEv, pA);
+      Boolean aeLock = b.get(CaptureRequest.CONTROL_AE_LOCK);
+      if (aeLock != null) b.setPhysicalCameraKey(CaptureRequest.CONTROL_AE_LOCK, aeLock, pA);
+      Integer aeTrig = b.get(CaptureRequest.CONTROL_AE_PRECAPTURE_TRIGGER);
+      if (aeTrig != null) b.setPhysicalCameraKey(CaptureRequest.CONTROL_AE_PRECAPTURE_TRIGGER, aeTrig, pA);
+      if (dual) {
+        String pB = getDualPhysB();
+        android.util.Range<Integer> fps30 = new android.util.Range<Integer>(30, 30);
+        b.setPhysicalCameraKey(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, fps30, pA);
+        b.setPhysicalCameraKey(CaptureRequest.CONTROL_ZOOM_RATIO, Float.valueOf(1.0f), pA);
+        b.setPhysicalCameraKey(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, fps30, pB);
+        b.setPhysicalCameraKey(CaptureRequest.CONTROL_ZOOM_RATIO, Float.valueOf(1.0f), pB);
+        b.setPhysicalCameraKey(CaptureRequest.CONTROL_AF_MODE, Integer.valueOf(CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO), pB);
+        b.setPhysicalCameraKey(CaptureRequest.CONTROL_AE_MODE, Integer.valueOf(CaptureRequest.CONTROL_AE_MODE_ON), pB);
+        // a17b: o gatilho de AF do toque (START) tambem chegava na lente da PiP e travava o foco dela
+        // (af=FOCUSED_LOCKED preso perto). A PiP nunca recebe START: recebe CANCEL, que destrava o
+        // foco continuo; e nunca herda o cadeado de AE nem o precapture. Chave debug.clone.dualpipaf (1 padrao).
+        if (prop("debug.clone.dualpipaf", 1f) != 0f) {
+          int tB = (afTrig != null && afTrig.intValue() != CaptureRequest.CONTROL_AF_TRIGGER_IDLE)
+              ? CaptureRequest.CONTROL_AF_TRIGGER_CANCEL : CaptureRequest.CONTROL_AF_TRIGGER_IDLE;
+          b.setPhysicalCameraKey(CaptureRequest.CONTROL_AF_TRIGGER, Integer.valueOf(tB), pB);
+          b.setPhysicalCameraKey(CaptureRequest.CONTROL_AE_LOCK, Boolean.FALSE, pB);
+          b.setPhysicalCameraKey(CaptureRequest.CONTROL_AE_PRECAPTURE_TRIGGER, Integer.valueOf(CaptureRequest.CONTROL_AE_PRECAPTURE_TRIGGER_IDLE), pB);
+          b.setPhysicalCameraKey(CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION, Integer.valueOf(0), pB);
+        }
+      }
+      int evNow = aeEv != null ? aeEv.intValue() : 0;
+      int trigNow = afTrig != null ? afTrig.intValue() : 0;
+      if (evNow != dual3aLastEv || trigNow != dual3aLastAfTrig) {
+        dual3aLastEv = evNow;
+        dual3aLastAfTrig = trigNow;
+        String rStr = (afReg != null && afReg.length > 0 && afReg[0] != null) ? afReg[0].toString() : "null";
+        log("dual3a: espelhado pA=" + pA + " afMode=" + afMode + " ev=" + evNow + " trig=" + trigNow + " reg=" + rStr);
+      }
+    } catch (IllegalArgumentException iae) { if (!dual3aLoggedErr) { dual3aLoggedErr = true; log("dual3a: IAE " + iae); }
+    } catch (Throwable t) {
+      log("dual3a: erro " + t);
+    }
+  }
+  // ---- a18: foco/exposicao/trava separados por lente na Gravacao Dupla com 2 traseiras ----
+  // Um botao na tela escolhe qual lente o toque controla (0 = tela cheia/pA, 1 = PiP/pB). A lente escolhida
+  // segue o que o app pede (toque, cadeado, barra de EV); a outra fica congelada no ultimo estado dela
+  // (mesmo modo de AF sem gatilho, mesmas regioes, mesmo EV, mesma trava). Logo depois da troca, a lente nova
+  // continua no proprio estado salvo ate o usuario mexer (tocar/travar/EV), porque a interface do app ainda
+  // mostra o estado da lente anterior. Chave debug.clone.dualsel (1 padrao; 0 volta ao a17b).
+  static final class Lens3a {
+    Integer afMode; android.hardware.camera2.params.MeteringRectangle[] afReg, aeReg; Integer ev; Boolean aeLock;
+  }
+  private static volatile int dualSel = 0;
+  private static final Lens3a[] dualSt = new Lens3a[2];
+  private static final String[] dualStIds = new String[2];
+  private static volatile String dualBaseKey = null;   // null = lente escolhida segue o app; "PENDENTE" = capturar base
+  private static volatile String dualSelLog = "";
+  private static final java.util.concurrent.ConcurrentHashMap<String, Float> dualFd = new java.util.concurrent.ConcurrentHashMap<String, Float>();
+  private static volatile long dualTrigT = 0;
+  private static final String[] dualHoldLog = new String[2];
+
+  private static String rk(android.hardware.camera2.params.MeteringRectangle[] m) {
+    if (m == null) return "-";
+    StringBuilder sb = new StringBuilder();
+    for (android.hardware.camera2.params.MeteringRectangle x : m) sb.append(x).append(';');
+    return sb.toString();
+  }
+
+  static String lensName(String pid) {
+    if ("2".equals(pid)) return "0.6x";
+    if ("5".equals(pid)) return "1x";
+    if ("6".equals(pid)) return "3x";
+    if ("7".equals(pid)) return "5x";
+    return "p" + pid;
+  }
+
+  private static void dualSelApply(CaptureRequest.Builder b, String pA, String pB) {
+    String[] ids = { pA, pB };
+    synchronized (dualSt) {
+      if (!pA.equals(dualStIds[0]) || !pB.equals(dualStIds[1])) {
+        dualStIds[0] = pA; dualStIds[1] = pB; dualSt[0] = null; dualSt[1] = null; dualSel = 0; dualBaseKey = null;
+        log("dual3a: par de lentes " + lensName(pA) + " + " + lensName(pB) + ", toque controla " + lensName(pA));
+      }
+    }
+    dualBtnEnsure();
+    android.graphics.Rect r0 = physActiveRect("0");
+    Integer afMode = b.get(CaptureRequest.CONTROL_AF_MODE);
+    android.hardware.camera2.params.MeteringRectangle[] afReg = b.get(CaptureRequest.CONTROL_AF_REGIONS);
+    android.hardware.camera2.params.MeteringRectangle[] aeReg = b.get(CaptureRequest.CONTROL_AE_REGIONS);
+    Integer afTrig = b.get(CaptureRequest.CONTROL_AF_TRIGGER);
+    Integer aeEv = b.get(CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION);
+    Boolean aeLock = b.get(CaptureRequest.CONTROL_AE_LOCK);
+    Integer aeTrig = b.get(CaptureRequest.CONTROL_AE_PRECAPTURE_TRIGGER);
+    boolean trig = afTrig != null && afTrig.intValue() != CaptureRequest.CONTROL_AF_TRIGGER_IDLE;
+    String key = afMode + "|" + rk(afReg) + "|" + rk(aeReg) + "|" + aeEv + "|" + aeLock + "|" + (trig ? afTrig : 0);
+    String base = dualBaseKey;
+    boolean follow;
+    if ("PENDENTE".equals(base)) { dualBaseKey = key; follow = false; }
+    else if (base == null) follow = true;
+    else if (base.equals(key)) follow = false;
+    else { dualBaseKey = null; follow = true; log("dual3a: " + lensName(ids[dualSel]) + " passou a seguir o toque/trava/EV"); }
+    int sel = dualSel;
+    android.util.Range<Integer> fps30 = new android.util.Range<Integer>(30, 30);
+    android.hardware.camera2.params.MeteringRectangle[] none = { new android.hardware.camera2.params.MeteringRectangle(0, 0, 0, 0, 0) };
+    for (int i = 0; i < 2; i++) {
+      String id = ids[i];
+      android.graphics.Rect ri = physActiveRect(id);
+      b.setPhysicalCameraKey(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, fps30, id);
+      b.setPhysicalCameraKey(CaptureRequest.CONTROL_ZOOM_RATIO, Float.valueOf(1.0f), id);
+      b.setPhysicalCameraKey(CaptureRequest.CONTROL_AE_MODE, Integer.valueOf(CaptureRequest.CONTROL_AE_MODE_ON), id);
+      if (i == sel && follow) {
+        Lens3a s = new Lens3a();
+        s.afMode = afMode; s.afReg = afReg; s.aeReg = aeReg; s.ev = aeEv; s.aeLock = aeLock;
+        dualSt[i] = s;
+        if (afMode != null) b.setPhysicalCameraKey(CaptureRequest.CONTROL_AF_MODE, afMode, id);
+        if (afReg != null) b.setPhysicalCameraKey(CaptureRequest.CONTROL_AF_REGIONS, scaleRegions(afReg, r0, ri), id);
+        b.setPhysicalCameraKey(CaptureRequest.CONTROL_AF_TRIGGER, Integer.valueOf(afTrig != null ? afTrig.intValue() : 0), id);
+        if (aeReg != null) b.setPhysicalCameraKey(CaptureRequest.CONTROL_AE_REGIONS, scaleRegions(aeReg, r0, ri), id);
+        b.setPhysicalCameraKey(CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION, Integer.valueOf(aeEv != null ? aeEv.intValue() : 0), id);
+        b.setPhysicalCameraKey(CaptureRequest.CONTROL_AE_LOCK, aeLock != null ? aeLock : Boolean.FALSE, id);
+        b.setPhysicalCameraKey(CaptureRequest.CONTROL_AE_PRECAPTURE_TRIGGER, Integer.valueOf(aeTrig != null ? aeTrig.intValue() : 0), id);
+      } else {
+        Lens3a s = dualSt[i];
+        int am = (s != null && s.afMode != null) ? s.afMode.intValue() : CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO;
+        // a18b: o HAL aplica o gatilho de AF da requisicao logica em TODAS as lentes (o AF_TRIGGER fisico e ignorado).
+        // Para a lente nao escolhida nao refocar: AF desligado na ultima distancia medida dela. Se ela estava
+        // no foco continuo, fica desligada so ~1,5 s depois de cada gatilho; se estava tocada/travada, fica sempre.
+        Float fd = dualFd.get(id);
+        boolean cont = am == CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO || am == CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE;
+        if (trig) dualTrigT = System.currentTimeMillis();
+        boolean hold = fd != null && prop("debug.clone.dualfreeze", 2f) >= 1f
+            && (!cont || System.currentTimeMillis() - dualTrigT < 1500);
+        if (hold) {
+          am = CaptureRequest.CONTROL_AF_MODE_OFF;
+          b.setPhysicalCameraKey(CaptureRequest.LENS_FOCUS_DISTANCE, fd, id);
+          // a lente "principal" do HAL (pA) segue a requisicao logica, nao as chaves fisicas
+          if (i == 0 && prop("debug.clone.dualfreeze", 2f) >= 2f) {
+            b.set(CaptureRequest.CONTROL_AF_MODE, Integer.valueOf(CaptureRequest.CONTROL_AF_MODE_OFF));
+            b.set(CaptureRequest.LENS_FOCUS_DISTANCE, fd);
+          }
+        }
+        String hk = id + ":" + hold;
+        if (!hk.equals(dualHoldLog[i])) { dualHoldLog[i] = hk; log("dual3a: " + lensName(id) + (hold ? " congelada em " + fd + "D" : " livre (modo " + am + ")")); }
+        b.setPhysicalCameraKey(CaptureRequest.CONTROL_AF_MODE, Integer.valueOf(am), id);
+        b.setPhysicalCameraKey(CaptureRequest.CONTROL_AF_REGIONS, (s != null && s.afReg != null) ? scaleRegions(s.afReg, r0, ri) : none, id);
+        b.setPhysicalCameraKey(CaptureRequest.CONTROL_AF_TRIGGER, Integer.valueOf(CaptureRequest.CONTROL_AF_TRIGGER_IDLE), id);
+        b.setPhysicalCameraKey(CaptureRequest.CONTROL_AE_REGIONS, (s != null && s.aeReg != null) ? scaleRegions(s.aeReg, r0, ri) : none, id);
+        b.setPhysicalCameraKey(CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION, Integer.valueOf((s != null && s.ev != null) ? s.ev.intValue() : 0), id);
+        b.setPhysicalCameraKey(CaptureRequest.CONTROL_AE_LOCK, (s != null && s.aeLock != null) ? s.aeLock : Boolean.FALSE, id);
+        b.setPhysicalCameraKey(CaptureRequest.CONTROL_AE_PRECAPTURE_TRIGGER, Integer.valueOf(CaptureRequest.CONTROL_AE_PRECAPTURE_TRIGGER_IDLE), id);
+      }
+    }
+    String lg = "sel=" + lensName(ids[sel]) + " segue=" + follow + " afMode=" + afMode + " ev=" + aeEv + " trava=" + aeLock + " trig=" + (trig ? afTrig : 0)
+        + " reg=" + ((afReg != null && afReg.length > 0) ? afReg[0] : "null");
+    if (!lg.equals(dualSelLog)) { dualSelLog = lg; log("dual3a: " + lg); }
+  }
+
+  public static void dualSelToggle() {
+    synchronized (dualSt) {
+      dualSel = 1 - dualSel;
+      dualBaseKey = "PENDENTE";
+    }
+    log("dual3a: botao -> toque controla agora " + lensName(dualStIds[dualSel]) + (dualSel == 1 ? " (PiP)" : " (tela cheia)"));
+  }
+
+  private static volatile android.widget.TextView dualBtn;
+  private static volatile boolean dualBtnPosting = false;
+
+  private static void dualBtnLabel(android.widget.TextView t) {
+    String id = dualStIds[dualSel];
+    t.setText("AF/AE  " + lensName(id == null ? "" : id) + (dualSel == 1 ? "  (PiP)" : ""));
+    t.setTextColor(dualSel == 1 ? 0xFFFFD400 : 0xFFFFFFFF);
+  }
+
+  private static void dualBtnEnsure() {
+    if (prop("debug.clone.dualselbtn", 1f) == 0f) return;
+    final Object cam = lastCam;
+    if (!(cam instanceof android.app.Activity)) return;
+    android.widget.TextView cur = dualBtn;
+    if ((cur != null && cur.isAttachedToWindow() && cur.getContext() == cam) || dualBtnPosting) return;
+    dualBtnPosting = true;
+    final android.app.Activity a = (android.app.Activity) cam;
+    a.runOnUiThread(new Runnable() { public void run() {
+      try {
+        android.widget.TextView old = dualBtn;
+        if (old != null && old.getParent() instanceof android.view.ViewGroup) ((android.view.ViewGroup) old.getParent()).removeView(old);
+        final android.widget.TextView t = new android.widget.TextView(a);
+        float d = a.getResources().getDisplayMetrics().density;
+        int sh = a.getResources().getDisplayMetrics().heightPixels;
+        t.setTextSize(14f);
+        t.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        t.setPadding((int) (14 * d), (int) (8 * d), (int) (14 * d), (int) (8 * d));
+        android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
+        bg.setColor(0x99000000); bg.setCornerRadius(20 * d);
+        t.setBackground(bg);
+        dualBtnLabel(t);
+        t.setOnClickListener(new android.view.View.OnClickListener() { public void onClick(android.view.View v) {
+          dualSelToggle(); dualBtnLabel(t);
+        }});
+        android.widget.FrameLayout.LayoutParams lp = new android.widget.FrameLayout.LayoutParams(-2, -2,
+            android.view.Gravity.TOP | android.view.Gravity.END);
+        lp.topMargin = (int) (sh * prop("debug.clone.dualselbtny", 0.20f));
+        lp.rightMargin = (int) (16 * d);
+        ((android.view.ViewGroup) a.getWindow().getDecorView()).addView(t, lp);
+        dualBtn = t;
+        log("dual3a: botao AF/AE criado");
+        t.postDelayed(new Runnable() { public void run() {
+          if (Caps.appMode != 42 || !isDualRear() || lastCam != a || prop("debug.clone.dualsel", 0f) == 0f) {
+            if (t.getParent() instanceof android.view.ViewGroup) ((android.view.ViewGroup) t.getParent()).removeView(t);
+            if (dualBtn == t) dualBtn = null;
+            log("dual3a: botao AF/AE removido");
+            return;
+          }
+          dualBtnLabel(t);
+          t.postDelayed(this, 500);
+        }}, 500);
+      } catch (Throwable e) { log("dual3a: erro botao " + e); }
+      finally { dualBtnPosting = false; }
+    }});
+  }
+
+  /** Gancho em fd/g.q1() (modo Gravacao Dupla): o app desliga a interface de AE/AF do toque (supportUiSet=[NONE]),
+   *  entao tocar na tela nao fazia nada. Devolve o mesmo conjunto do modo Video (circulo, cadeado, barra de EV).
+   *  Chave debug.clone.dual3aui (1 padrao; 0 volta ao NONE do app). */
+  @SuppressWarnings({"rawtypes", "unchecked"})
+  public static java.util.EnumSet dualAeAfUi(java.util.EnumSet orig) {
+    try {
+      if (prop("debug.clone.dual3aui", 1f) == 0f || prop("debug.clone.dual3a", 1f) == 0f) return orig;
+      Class c = Class.forName("l9.x1");
+      java.util.EnumSet r = java.util.EnumSet.of(Enum.valueOf(c, "CIRCLE"), Enum.valueOf(c, "LOCK_BUTTON"), Enum.valueOf(c, "EV_SLIDER"));
+      log("dual3a: interface de toque AE/AF ligada na Gravacao Dupla " + orig + " -> " + r);
+      return r;
+    } catch (Throwable t) { log("dual3a: erro interface " + t); return orig; }
+  }
+
+  // ---- Prova do AF/AE por lente fisica (chamado em CamDevicePrevCaptureCallback.onCaptureCompleted) ----
+  // Loga, so quando muda, o estado de AF, a distancia de foco (dioptrias) e a exposicao de cada lente fisica da
+  // Gravacao Dupla. Serve para ver se o toque na tela move o foco/exposicao da lente principal (pA).
+  private static final java.util.HashMap<String, String> dual3aResLast = new java.util.HashMap<String, String>();
+  private static long dual3aResT = 0;
+  public static void dual3aResult(android.hardware.camera2.TotalCaptureResult r) {
+    try {
+      if (r == null || Caps.appMode != 42 || prop("debug.clone.dual3a", 1f) == 0f) return;
+      try {
+        java.util.Map<String, android.hardware.camera2.CaptureResult> pm0 = r.getPhysicalCameraResults();
+        if (pm0 != null) for (java.util.Map.Entry<String, android.hardware.camera2.CaptureResult> e : pm0.entrySet()) {
+          Float f = e.getValue().get(android.hardware.camera2.CaptureResult.LENS_FOCUS_DISTANCE);
+          Integer m = e.getValue().get(android.hardware.camera2.CaptureResult.CONTROL_AF_MODE);
+          // so guarda a distancia enquanto a lente esta com AF ligado (congelada, o valor nao muda mesmo)
+          if (f != null && (m == null || m.intValue() != 0)) dualFd.put(e.getKey(), f);
+        }
+      } catch (Throwable ignored) {}
+      long now = System.currentTimeMillis();
+      if (now - dual3aResT < 150) return;
+      dual3aResT = now;
+      java.util.Map<String, android.hardware.camera2.CaptureResult> pm = r.getPhysicalCameraResults();
+      if (pm == null || pm.isEmpty()) return;
+      String pA = getDualPhys(); if ("F".equals(pA)) pA = getDualPhysB();
+      for (java.util.Map.Entry<String, android.hardware.camera2.CaptureResult> e : pm.entrySet()) {
+        android.hardware.camera2.CaptureResult c = e.getValue();
+        Integer af = c.get(android.hardware.camera2.CaptureResult.CONTROL_AF_STATE);
+        Float fd = c.get(android.hardware.camera2.CaptureResult.LENS_FOCUS_DISTANCE);
+        Integer ae = c.get(android.hardware.camera2.CaptureResult.CONTROL_AE_STATE);
+        Long ex = c.get(android.hardware.camera2.CaptureResult.SENSOR_EXPOSURE_TIME);
+        Integer iso = c.get(android.hardware.camera2.CaptureResult.SENSOR_SENSITIVITY);
+        android.hardware.camera2.params.MeteringRectangle[] rg = c.get(android.hardware.camera2.CaptureResult.CONTROL_AF_REGIONS);
+        // agrupa para so logar mudancas reais: foco em passos de 0,25 dioptria, exposicao em passos de ~1/3 EV
+        String fdq = fd == null ? "?" : String.valueOf(Math.round(fd * 4f) / 4f);
+        String exq = (ex == null || iso == null) ? "?" : String.valueOf(Math.round(3.0 * Math.log((double) ex * iso) / Math.log(2)));
+        String rq = (rg == null || rg.length == 0 || rg[0] == null) ? "-" : (rg[0].getX() + "," + rg[0].getY() + " " + rg[0].getWidth() + "x" + rg[0].getHeight());
+        String key = af + "|" + fdq + "|" + ae + "|" + exq + "|" + rq;
+        String id = e.getKey();
+        if (key.equals(dual3aResLast.get(id))) continue;
+        dual3aResLast.put(id, key);
+        log("dual3a: resultado p" + id + (id.equals(pA) ? " (principal)" : "") + " af=" + af + " foco=" + fdq + "D ae=" + ae
+            + " exp=" + (ex == null ? "?" : (ex / 1000) + "us") + " iso=" + iso + " regiaoAF=" + rq);
+      }
+    } catch (Throwable t) { }
+  }
+
   public static void dualRearBuild(CaptureRequest.Builder b) {
     try {
+      dualAddedTargets.remove();
+      applyDual3a(b);
       if (!isDualRear() || !dualRearAttached || b == null) return;
-      android.view.Surface sp = dualSubPrev;
-      if (sp != null) b.addTarget(sp);
-      // Etapa A (previa): nao adicionar dualSubRec (MediaRecorder ocioso) ainda; reservado para Etapa B (gravacao).
+      android.view.Surface sp = dualAttachedPrev;
+      android.view.Surface addedP = null;
+      android.view.Surface addedR = null;
+      if (sp != null) { b.addTarget(sp); addedP = sp; }
+      Integer intent = b.get(CaptureRequest.CONTROL_CAPTURE_INTENT);
+      boolean rec = intent != null && intent.intValue() == CaptureRequest.CONTROL_CAPTURE_INTENT_VIDEO_RECORD;
+      android.view.Surface sr = dualAttachedRec;
+      if (rec && sr != null && prop("debug.clone.dualrecb", 1f) != 0f) { b.addTarget(sr); addedR = sr; }
+      if (addedP != null || addedR != null) {
+        dualAddedTargets.set(new android.view.Surface[] { addedP, addedR });
+      }
+      if (intent == null || intent.intValue() != dualLastIntent) {
+        dualLastIntent = intent == null ? -1 : intent.intValue();
+        log("dualrear: requisicao intent=" + dualLastIntent + (addedR != null ? " -> +B_rec" : ""));
+      }
       b.set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, new android.util.Range<Integer>(30, 30));
       b.set(CaptureRequest.CONTROL_ZOOM_RATIO, Float.valueOf(1.0f));
     } catch (Throwable t) {
       log("dualrear: dualRearBuild erro " + t);
+    }
+  }
+
+  public static void dualRearAfterBuild(CaptureRequest.Builder b) {
+    try {
+      android.view.Surface[] arr = dualAddedTargets.get();
+      if (arr == null) return;
+      dualAddedTargets.remove();
+      if (b == null) return;
+      if (arr[0] != null) b.removeTarget(arr[0]);
+      if (arr[1] != null) b.removeTarget(arr[1]);
+    } catch (Throwable t) {
+      log("dualrear: dualRearAfterBuild erro " + t);
     }
   }
 
@@ -1650,7 +2138,7 @@ public final class Fx {
         if (dualSubPrev == null) {
           dualPendingCam = dev;
           dualPendingSc = sc;
-          dualRearAttached = false;
+          dualRearAttached = false; dualAttachedPrev = null; dualAttachedRec = null;
           log("dualrear: adiando createCaptureSession ate Maker B registrar superficies");
           return null;
         }
@@ -1717,7 +2205,7 @@ public final class Fx {
         android.hardware.camera2.params.SessionConfiguration nsc =
             new android.hardware.camera2.params.SessionConfiguration(sc.getSessionType(), merged, sc.getExecutor(), wrapCb);
         if (sc.getSessionParameters() != null) nsc.setSessionParameters(sc.getSessionParameters());
-        dualRearAttached = true;
+        dualAttachedPrev = dualSubPrev; dualAttachedRec = dualSubRec; dualRearAttached = true;
         log(sb.toString());
         return nsc;
       }
@@ -1752,6 +2240,40 @@ public final class Fx {
 
   /** Intercepta o clique em Selec. lentes na Gravacao Dupla (evita BACK_WIDE_AND_FRONT = 2+1 / erro 2).
    *  Permite escolher qualquer par: Lente 1 (UW/W/T3/T5) + Lente 2 (Frontal ou outra traseira diferente). */
+  private static volatile long dualSwitchTs = 0L;
+  private static final String[] UI_LENS_IDS = { "2", "5", "6", "7", "F" };
+  private static final String[] UI_LENS_SHORT = { "0,6x", "1x", "3x", "5x", "Frontal" };
+
+  private static String lensShortLabel(String id) {
+    for (int i = 0; i < UI_LENS_IDS.length; i++) {
+      if (UI_LENS_IDS[i].equals(id)) return UI_LENS_SHORT[i];
+    }
+    return "1x";
+  }
+
+  private static void applyDualChoice(android.app.AlertDialog dlg, android.widget.TextView tvSub, String pA, String pB) {
+    if (System.currentTimeMillis() - dualSwitchTs < 1000L) return;
+    String oldA = getDualPhys(), oldB = getDualPhysB();
+    if (pA.equals(oldA) && pB.equals(oldB)) {
+      try { if (dlg.isShowing()) dlg.dismiss(); } catch (Throwable ignored) {}
+      return;
+    }
+    dualSwitchTs = System.currentTimeMillis();
+    boolean wasDualRear = isDualRear();
+    setDualPairPrefs(pA, pB);
+    boolean topoChanged = (wasDualRear != isDualRear());
+    tvSub.setText("Trocando para " + lensShortLabel(pA) + " + " + lensShortLabel(pB) + "...");
+    log("dualrear: par escolhido -> pA=" + pA + " (" + lensShortLabel(pA) + ") + pB=" + pB + " (" + lensShortLabel(pB) + ") topoChanged=" + topoChanged);
+    try { if (dlg.isShowing()) dlg.dismiss(); } catch (Throwable ignored) {}
+    dualReopenPending = topoChanged;
+    if (!smoothReopen(lastCam)) { dualReopenPending = false; reopenLater(40); }
+    else if (topoChanged) {
+      new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(new Runnable() { public void run() {
+        if (dualReopenPending) { dualReopenPending = false; log("dualrear: transicao sem retorno -> reabrindo"); reopenLater(0); }
+      } }, 900L);
+    }
+  }
+
   public static boolean dualBlockLens(final android.view.View v) {
     try {
       if (prop("debug.clone.dualrec", 1f) == 0f) return false;
@@ -1762,6 +2284,10 @@ public final class Fx {
               "Gravação Dupla: apenas Traseira 1x + Frontal (dualphys=0)",
               android.widget.Toast.LENGTH_SHORT).show();
         }
+        return true;
+      }
+      if (System.currentTimeMillis() - dualSwitchTs < 1000L) {
+        log("dualrear: troca em andamento, ignorando toque");
         return true;
       }
       android.content.Context ctx = (v != null) ? v.getContext() : null;
@@ -1777,64 +2303,106 @@ public final class Fx {
       final android.app.Activity fAct = act;
       lastCam = fAct;
       final boolean rearEnabled = prop("debug.clone.dualrear", 1f) != 0f;
-      String curA = getDualPhys(), curB = rearEnabled ? getDualPhysB() : "F";
-      int idxA = 1, idxB = 0;
-      for (int i = 0; i < DUAL_PHYS_IDS.length; i++) if (DUAL_PHYS_IDS[i].equals(curA)) idxA = i;
-      for (int i = 0; i < DUAL_SUB_IDS.length; i++) if (DUAL_SUB_IDS[i].equals(curB)) idxB = i;
-      final int[] sel = { idxA, idxB };
+      final String curA = getDualPhys();
+      final String curB = rearEnabled ? getDualPhysB() : "F";
+      final float d = fAct.getResources().getDisplayMetrics().density;
 
-      android.widget.LinearLayout box = new android.widget.LinearLayout(fAct);
-      box.setOrientation(android.widget.LinearLayout.VERTICAL);
-      float d = fAct.getResources().getDisplayMetrics().density;
-      int pad = (int) (20 * d);
-      box.setPadding(pad, pad / 2, pad, pad / 2);
+      android.widget.LinearLayout root = new android.widget.LinearLayout(fAct);
+      root.setOrientation(android.widget.LinearLayout.VERTICAL);
+      int pad = (int) (18 * d);
+      root.setPadding(pad, (int) (16 * d), pad, (int) (16 * d));
+      android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
+      bg.setColor(0xFF1E1E1E);
+      bg.setCornerRadius(20 * d);
+      root.setBackground(bg);
 
-      android.widget.TextView t1 = new android.widget.TextView(fAct);
-      t1.setText("Lente 1 (Principal):");
-      t1.setTextSize(15);
-      box.addView(t1);
-      final android.widget.Spinner sp1 = new android.widget.Spinner(fAct);
-      sp1.setAdapter(new android.widget.ArrayAdapter<String>(fAct, android.R.layout.simple_spinner_dropdown_item, DUAL_PHYS_LABELS));
-      sp1.setSelection(sel[0]);
-      box.addView(sp1);
+      android.widget.LinearLayout hdr = new android.widget.LinearLayout(fAct);
+      hdr.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+      hdr.setGravity(android.view.Gravity.CENTER_VERTICAL);
 
-      final android.widget.Spinner sp2 = new android.widget.Spinner(fAct);
-      if (rearEnabled) {
-        android.widget.TextView t2 = new android.widget.TextView(fAct);
-        t2.setText("Lente 2 (Secundária):");
-        t2.setTextSize(15);
-        t2.setPadding(0, (int) (14 * d), 0, 0);
-        box.addView(t2);
-        sp2.setAdapter(new android.widget.ArrayAdapter<String>(fAct, android.R.layout.simple_spinner_dropdown_item, DUAL_SUB_LABELS));
-        sp2.setSelection(sel[1]);
-        box.addView(sp2);
+      android.widget.LinearLayout titles = new android.widget.LinearLayout(fAct);
+      titles.setOrientation(android.widget.LinearLayout.VERTICAL);
+      titles.setLayoutParams(new android.widget.LinearLayout.LayoutParams(0, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+
+      android.widget.TextView tvTitle = new android.widget.TextView(fAct);
+      tvTitle.setText("Lentes da Gravação Dupla");
+      tvTitle.setTextColor(0xFFFFFFFF);
+      tvTitle.setTextSize(17);
+      tvTitle.setTypeface(null, android.graphics.Typeface.BOLD);
+      titles.addView(tvTitle);
+
+      final android.widget.TextView tvSub = new android.widget.TextView(fAct);
+      tvSub.setText("Atual: " + lensShortLabel(curA) + " + " + lensShortLabel(curB));
+      tvSub.setTextColor(0xFFFFD500);
+      tvSub.setTextSize(13);
+      tvSub.setPadding(0, (int) (2 * d), 0, 0);
+      titles.addView(tvSub);
+      hdr.addView(titles);
+
+root.addView(hdr);
+
+      final android.app.AlertDialog dlg = new android.app.AlertDialog.Builder(fAct, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+          .setView(root)
+          .create();
+      if (dlg.getWindow() != null) {
+        dlg.getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0x00000000));
       }
 
-      android.app.AlertDialog.Builder b =
-          new android.app.AlertDialog.Builder(fAct, android.R.style.Theme_DeviceDefault_Dialog_Alert);
-      b.setTitle("Selecionar lentes (Gravação Dupla)");
-      b.setView(box);
-      b.setNegativeButton("Cancelar", null);
-      b.setPositiveButton("Aplicar", new android.content.DialogInterface.OnClickListener() {
-        public void onClick(android.content.DialogInterface dlg, int w) {
-          String pA = DUAL_PHYS_IDS[sp1.getSelectedItemPosition()];
-          String lA = DUAL_PHYS_LABELS[sp1.getSelectedItemPosition()];
-          String pB = rearEnabled ? DUAL_SUB_IDS[sp2.getSelectedItemPosition()] : "F";
-          String lB = rearEnabled ? DUAL_SUB_LABELS[sp2.getSelectedItemPosition()] : "Frontal";
-          if (pA.equals(pB)) {
-            android.widget.Toast.makeText(fAct, "Escolha duas lentes diferentes", android.widget.Toast.LENGTH_SHORT).show();
-            return;
+      final String[] pair = { curA, curB };
+for (int row = 0; row < 2; row++) {
+        final boolean isMain = (row == 0);
+        android.widget.TextView lbl = new android.widget.TextView(fAct);
+        lbl.setText(isMain ? "Principal (Tela cheia)" : "Janela (PiP)");
+        lbl.setTextColor(0xFFCCCCCC);
+        lbl.setTextSize(13);
+        lbl.setPadding(0, (int) (14 * d), 0, (int) (6 * d));
+        root.addView(lbl);
+
+        android.widget.LinearLayout rowLay = new android.widget.LinearLayout(fAct);
+        rowLay.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+        int cnt = isMain ? 4 : UI_LENS_IDS.length;
+        for (int i = 0; i < cnt; i++) {
+          final String lid = UI_LENS_IDS[i];
+          final String ltxt = UI_LENS_SHORT[i];
+          boolean selected = isMain ? lid.equals(curA) : lid.equals(curB);
+          boolean sameAsOther = isMain ? lid.equals(curB) : lid.equals(curA);
+          boolean disabled = sameAsOther || (!rearEnabled && !isMain && !"F".equals(lid));
+
+          android.widget.TextView chip = new android.widget.TextView(fAct);
+          chip.setText(ltxt);
+          chip.setGravity(android.view.Gravity.CENTER);
+          chip.setTextSize(12);
+          chip.setTypeface(null, selected ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL);
+          chip.setTextColor(selected ? 0xFF000000 : 0xFFFFFFFF);
+          android.graphics.drawable.GradientDrawable cbg = new android.graphics.drawable.GradientDrawable();
+          cbg.setColor(selected ? 0xFFFFD500 : 0xFF333333);
+          cbg.setCornerRadius(14 * d);
+          chip.setBackground(cbg);
+          chip.setPadding((int) (4 * d), (int) (9 * d), (int) (4 * d), (int) (9 * d));
+          android.widget.LinearLayout.LayoutParams lp = new android.widget.LinearLayout.LayoutParams(0, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+          if (i > 0) lp.leftMargin = (int) (6 * d);
+          chip.setLayoutParams(lp);
+          if (disabled) {
+            chip.setEnabled(false);
+            chip.setAlpha(0.35f);
+          } else {
+            chip.setOnClickListener(new android.view.View.OnClickListener() {
+              public void onClick(android.view.View view) {
+                if (System.currentTimeMillis() - dualSwitchTs < 1000L) return;
+                if (isMain) applyDualChoice(dlg, tvSub, lid, pair[1]); else applyDualChoice(dlg, tvSub, pair[0], lid);
+              }
+            });
           }
-          setDualPairPrefs(pA, pB);
-          log("dualrear: par escolhido -> pA=" + pA + " (" + lA + ") + pB=" + pB + " (" + lB + ")");
-          android.widget.Toast.makeText(fAct, lA + " + " + lB, android.widget.Toast.LENGTH_SHORT).show();
-          reopenLater(80);
+          rowLay.addView(chip);
         }
-      });
-      b.show();
+        root.addView(rowLay);
+      }
+
+      dlg.show();
       log("dualrear: seletor aberto (atual pA=" + curA + " pB=" + curB + ")");
       return true;
     } catch (Throwable t) {
+      dualSwitchTs = 0L;
       log("dualphys: dualBlockLens erro " + t);
       return true;
     }

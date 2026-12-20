@@ -19,8 +19,10 @@ if ($LASTEXITCODE) { throw "javac stubs falhou" }
 $src = @(Get-ChildItem "$w\src" -Recurse -Filter *.java | % { $_.FullName })
 & javac --release 17 -nowarn -cp "$jar;$o\stubcls" -d "$o\cls" @src
 if ($LASTEXITCODE) { throw "javac falhou" }
-$cls = @(Get-ChildItem "$o\cls" -Recurse -Filter *.class | % { $_.FullName })
-& $d8 --release --min-api 34 --lib $jar --classpath "$o\stubcls" --output "$o\dex" @cls
+# empacota as classes num jar: com muitas classes internas a lista de arquivos estourava a linha de comando do d8
+& jar cf "$o\cls.jar" -C "$o\cls" .
+if ($LASTEXITCODE) { throw "jar falhou" }
+& $d8 --release --min-api 34 --lib $jar --classpath "$o\stubcls" --output "$o\dex" "$o\cls.jar"
 if ($LASTEXITCODE) { throw "d8 falhou" }
 # apktool precisa de um apk: embrulha o classes.dex num zip
 Compress-Archive -Path "$o\dex\classes.dex" -DestinationPath "$o\x.zip" -Force

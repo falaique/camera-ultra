@@ -53,9 +53,17 @@ public final class PassiveCamDevice extends CamDevice {
     if (cb != null) mainH.post(new Runnable() { public void run() { try { cb.onConfigureFailed(); } catch (Throwable ignored) {} } });
   }
 
+  private volatile boolean closedSent = false;
+  public boolean isClosedSent() { return closedSent; }
+
+  /** Sincrono (como o device real faz antes da reabertura): se for postado na thread principal, a reabertura
+   *  roda antes e o Maker B fica preso em CONNECTED -> "invalid state transition CONNECTED -> CONNECTING" -> SHUTDOWN. */
   public void notifyClosed() {
     final SessionStateCallback cb = sessCb;
-    if (cb != null) mainH.post(new Runnable() { public void run() { try { cb.onDeviceClosed(); } catch (Throwable ignored) {} } });
+    if (cb == null || closedSent) return;
+    closedSent = true;
+    try { cb.onDeviceClosed(); Log.i("CloneFix", "dualrear: PassiveCamDevice onDeviceClosed entregue"); }
+    catch (Throwable t) { Log.e("CloneFix", "dualrear: PassiveCamDevice onDeviceClosed erro " + t); }
   }
 
   @Override public void f(SessionConfig cfg) { captureSession(cfg); }
@@ -64,6 +72,7 @@ public final class PassiveCamDevice extends CamDevice {
   private void captureSession(SessionConfig cfg) {
     try {
       if (cfg != null) {
+        this.closedSent = false;
         this.sessCb = cfg.m;
         Surface prev = (cfg.a != null && cfg.a.a != null) ? cfg.a.a.b : null;
         Surface rec = (cfg.a != null && cfg.a.b != null) ? cfg.a.b.b : null;
