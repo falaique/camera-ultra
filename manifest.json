@@ -1,17 +1,17 @@
 {
-    "generatedAt":  "2026-12-20T12:16:53-03:00",
+    "generatedAt":  "2026-12-20T12:20:11-03:00",
     "latestVersion":  "v0.12-dualrear-a12",
-    "repoOwner":  "",
+    "repoOwner":  "falaique",
     "repoName":  "camera-ultra",
-    "repoUrl":  "",
-    "pagesUrl":  "",
+    "repoUrl":  "https://github.com/falaique/camera-ultra",
+    "pagesUrl":  "https://falaique.github.io/camera-ultra/",
     "downloads":  [
                       {
                           "name":  "camera_ultra_atual.apk",
                           "label":  "Câmera Ultra (Atual)",
                           "size":  "70,70 MB",
                           "bytes":  74137729,
-                          "url":  "",
+                          "url":  "https://github.com/falaique/camera-ultra/releases/latest/download/camera_ultra_atual.apk",
                           "description":  "Build principal mais recente (v0.12-dualrear-a12) — Gravação Dupla 2 traseiras, 4K30, SEF e flip corrigidos."
                       },
                       {
@@ -19,7 +19,7 @@
                           "label":  "Assistente Ultra",
                           "size":  "13,40 MB",
                           "bytes":  14049469,
-                          "url":  "",
+                          "url":  "https://github.com/falaique/camera-ultra/releases/latest/download/assistente_ultra.apk",
                           "description":  "App companheiro (br.camera.ultraassistant) assinado com a mesma chave."
                       },
                       {
@@ -27,7 +27,7 @@
                           "label":  "Câmera Ultra Baseline (sq1088)",
                           "size":  "70,64 MB",
                           "bytes":  74072193,
-                          "url":  "",
+                          "url":  "https://github.com/falaique/camera-ultra/releases/latest/download/camera_ultra_estavel_sq1088.apk",
                           "description":  "Versão estável de referência (fallback seguro)."
                       }
                   ],
@@ -41,7 +41,7 @@
                      "category":  "Raiz / Histórico",
                      "tag":  "v0.12-dualrear-a12",
                      "tagColor":  "amber",
-                     "size":  "20,5 KB",
+                     "size":  "21,0 KB",
                      "description":  "Histórico cronológico versionado com arquivos tocados, chaves debug.clone.* e evidências reais no S25 Ultra."
                  },
                  {
@@ -53,7 +53,7 @@
                      "category":  "Raiz / Guia",
                      "tag":  "regras",
                      "tagColor":  "moss",
-                     "size":  "3,5 KB",
+                     "size":  "3,6 KB",
                      "description":  "Guia principal, estrutura da pasta e regras inegociáveis do projeto."
                  },
                  {

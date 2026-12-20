@@ -38,4 +38,4 @@ Pasta autossuficiente com **toda a documentação, fontes Java/Smali, scripts de
 2. **Para recompilar do zero em outro PC:**
    - Descompactar `04_apks_e_chave/camera_ultra_atual_instalado.apk` e `assistente_ultra.apk` com `apktool d -f`.
    - Compilar `02_codigo_fonte/jv/compile.ps1` e rodar `03_scripts_build/build_agy.ps1` (ajustando o caminho do `apktool.jar` e da keystore `clone.jks`).
-   - Ao final de cada entrega, atualizar `CHANGELOG_AUDITAVEL.md` e `CONTINUAR.md` (sobrescrita completa).
+   - Ao final de cada entrega, atualizar `CHANGELOG_AUDITAVEL.md` e rodar `03_scripts_build\publicar.ps1` (para atualizar o site no GitHub Pages; use `-UploadRelease` quando houver novo APK).
