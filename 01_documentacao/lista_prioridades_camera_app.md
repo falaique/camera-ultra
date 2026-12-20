@@ -18,6 +18,7 @@
   - A partir de 15x o zoom trava no preview. Mesmo que dê mais zoom, ele mostra somente até 15x na tela; quando atinge 30x ele liga a visualização em miniatura e essa mostra onde está o zoom, mas ainda assim sem reproduzir o recorte de zoom em tela cheia.
 - **Ícone de Estabilização:**
   - Corrigir o ícone de estabilização: mesmo quando está desligada, fica mostrando estabilização digital ligada em amarelo e não o boneco cortado.
+- Fundir modo video duplo com modo video normal, porque quando eu fundir o modo video pro dentro do modo video eu quero poder gravar com 2 cameras ao mesmo tempo e também controlar os parametros delas com as funções do pro. quando ativado modo gravação dupla, os controles do modo pro também precisam duplicar lente 1 lente 2 para comandar as coisas separadamente.
 
 ---
 

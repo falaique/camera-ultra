@@ -1,6 +1,6 @@
 {
-    "generatedAt":  "2026-12-20T13:58:49-03:00",
-    "latestVersion":  "v0.12-dualrear-a18c",
+    "generatedAt":  "2026-12-20T14:21:08-03:00",
+    "latestVersion":  "v0.13-simul-a19",
     "repoOwner":  "falaique",
     "repoName":  "camera-ultra",
     "repoUrl":  "https://github.com/falaique/camera-ultra",
@@ -12,7 +12,7 @@
                           "size":  "70,72 MB",
                           "bytes":  74154113,
                           "url":  "https://github.com/falaique/camera-ultra/releases/latest/download/camera_ultra_atual.apk",
-                          "description":  "Build principal mais recente (v0.12-dualrear-a18c) — Gravação Dupla 2 traseiras, 4K30, SEF e flip corrigidos."
+                          "description":  "Build principal mais recente (v0.13-simul-a19) — Gravação Dupla 2 traseiras, 4K30, SEF e flip corrigidos."
                       },
                       {
                           "name":  "assistente_ultra.apk",
@@ -39,9 +39,9 @@
                      "path":  "./CHANGELOG_AUDITAVEL.md",
                      "icon":  "📝",
                      "category":  "Raiz / Histórico",
-                     "tag":  "v0.12-dualrear-a18c",
+                     "tag":  "v0.13-simul-a19",
                      "tagColor":  "amber",
-                     "size":  "32,8 KB",
+                     "size":  "35,4 KB",
                      "description":  "Histórico cronológico versionado com arquivos tocados, chaves debug.clone.* e evidências reais no S25 Ultra."
                  },
                  {
@@ -53,7 +53,7 @@
                      "category":  "Raiz / Guia",
                      "tag":  "regras",
                      "tagColor":  "moss",
-                     "size":  "4,7 KB",
+                     "size":  "4,6 KB",
                      "description":  "Guia principal, estrutura da pasta e regras inegociáveis do projeto."
                  },
                  {
@@ -134,8 +134,8 @@
                                           "path":  "./01_documentacao/lista_prioridades_camera_app.md",
                                           "icon":  "📄",
                                           "category":  "Documentação",
-                                          "size":  "15,4 KB",
-                                          "description":  "Documentação — lista_prioridades_camera_app.md (15,4 KB)"
+                                          "size":  "15,8 KB",
+                                          "description":  "Documentação — lista_prioridades_camera_app.md (15,8 KB)"
                                       },
                                       {
                                           "name":  "S25U_Lentes_SuperBinning.md",
@@ -161,8 +161,8 @@
                                           "path":  "./02_codigo_fonte/jv/cam/src/br/clone/Fx.java",
                                           "icon":  "⚡",
                                           "category":  "Código Java",
-                                          "size":  "193,7 KB",
-                                          "description":  "Código Java — cam/src/br/clone/Fx.java (193,7 KB)"
+                                          "size":  "202,1 KB",
+                                          "description":  "Código Java — cam/src/br/clone/Fx.java (202,1 KB)"
                                       },
                                       {
                                           "name":  "cam/src/br/clone/Ocultos.java",

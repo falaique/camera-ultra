@@ -1026,6 +1026,8 @@ public final class Fx {
   };
   /** Proporcao do video (16:9, 1:1, Full) saiu da barra de baixo: fica na linha Proporcao do painel "Tamanho do video". */
   private static final String[] RATIO_BAR = { "BACK_CAMCORDER_RATIO_MENU", "BACK_CAMCORDER_RATIO_TOGGLE_MENU", "FRONT_CAMCORDER_RATIO_MENU", "FRONT_CAMCORDER_RATIO_TOGGLE_MENU" };
+  /** Gravacao Simultanea: sem opcao de salvar (sempre 2 arquivos) e sem a Gravacao Dupla da barra do Video. */
+  private static final String[] SIMUL_BAR = { "DUAL_RECORDING_V2_SAVE_OPTION_MENU", "INDICATOR_DUAL_RECORDING_V2_SAVE_OPTION", "DUAL_RECORDING_IN_VIDEO_MODE_MENU", "INDICATOR_DUAL_RECORDING_IN_VIDEO_MODE", "DUAL_RECORDING_V2_TYPE_TOGGLE_MENU" };
   private static final String[][] MODE_HIDE = {
     { "retrato", "SHOOTING_MODE_LIVE_FOCUS", "SHOOTING_MODE_PORTRAIT" },
     { "vretrato", "SHOOTING_MODE_LIVE_FOCUS_VIDEO", "SHOOTING_MODE_PORTRAIT_VIDEO" },
@@ -1039,6 +1041,7 @@ public final class Fx {
     { "tom", "SELFIE_TONE_V3_NATURAL", "SELFIE_TONE_V2_NATURAL", "SELFIE_TONE_ORIGINAL" },
     { "enquadra", "VIDEO_AUTO_FRAMING_DISABLED" },
     { "movimento", "MOTION_PHOTO_OFF" },
+    { "simulvideo", "DUAL_RECORDING_IN_VIDEO_MODE_OFF" }, // a19: Gravacao Dupla saiu da barra do Video
   };
   private static String qsLast = "";
   /** s9/v.h(List): tira da barra/painel os icones ocultos. */
@@ -1048,6 +1051,7 @@ public final class Fx {
       java.util.HashSet<String> hide = new java.util.HashSet<String>();
       for (String[] g : QS_HIDE) if (!Ocultos.on(g[0])) for (int i = 1; i < g.length; i++) hide.add(g[i]);
       for (String h : RATIO_BAR) hide.add(h);
+      if (prop("debug.clone.simul", 1f) != 0f) for (String h : SIMUL_BAR) hide.add(h);
       StringBuilder all = new StringBuilder(), cut = new StringBuilder();
       java.util.ArrayList<Object> out = new java.util.ArrayList<Object>(l.size());
       for (Object o : l) {
@@ -1069,6 +1073,7 @@ public final class Fx {
       java.util.HashSet<String> hide = new java.util.HashSet<String>();
       for (String[] g : QS_HIDE) if (!Ocultos.on(g[0])) for (int i = 1; i < g.length; i++) hide.add(g[i]);
       for (String h : RATIO_BAR) hide.add(h);
+      if (prop("debug.clone.simul", 1f) != 0f) for (String h : SIMUL_BAR) hide.add(h);
       java.util.ArrayList<Object> out = null;
       StringBuilder all = new StringBuilder(), cut = new StringBuilder();
       for (int i = 0; i < l.size(); i++) {
@@ -1848,6 +1853,162 @@ public final class Fx {
       log("dual3a: erro " + t);
     }
   }
+  // ---- a19: Gravacao Simultanea (modo dedicado unico) ----
+  // Sem PiP e sem arquivo unico: o tipo fica sempre em divisao e o salvamento sempre em arquivos separados.
+  // O botao de tipo (que alternava PiP/divisao) passa a alternar a divisao entre empilhada (modo 0 do
+  // SecMultiProcessor) e lado a lado (modo 2). Gancho antes dos SecMultiProcessor.changeViewMode em p8/r0 e x8/p.
+  // Chave debug.clone.simul (1 padrao; 0 volta ao comportamento do app).
+  private static volatile int simulLastView = -1;
+  private static volatile long simulFixT = 0;
+
+  private static int simulOrient() {
+    try {
+      android.content.Context c = Raw.app();
+      return c.getSharedPreferences("clone_simul", 0).getInt("orient2", 2);
+    } catch (Throwable t) { return 0; }
+  }
+  private static void simulSetOrient(int o) {
+    try { Raw.app().getSharedPreferences("clone_simul", 0).edit().putInt("orient2", o).apply(); } catch (Throwable t) { }
+  }
+
+  public static int dualViewMode(int h) {
+    try {
+      if (Caps.appMode != 42 || prop("debug.clone.simul", 1f) == 0f) { simulLastView = -1; return h; }
+      int o = simulOrient();
+      int r = h;
+      if (h == 1) {
+        // pedido de PiP: se ja estava em divisao, foi o botao de tipo -> alterna a divisao
+        if (simulLastView == 0 || simulLastView == 2) { o = (o == 2) ? 0 : 2; simulSetOrient(o); }
+        r = o;
+        simulFix();
+      } else if (h == 0) {
+        r = o;
+      }
+      log("simul: changeViewMode " + h + " -> " + r + " (" + (r == 2 ? "lado a lado" : r == 0 ? "empilhada" : "outro") + ")");
+      simulLastView = r;
+      return r;
+    } catch (Throwable t) { log("simul: erro viewMode " + t); return h; }
+  }
+
+  /** Gancho no inicio de SecMultiProcessor.setPaddingOfSplitPreview: na divisao, encolhe cada metade para a
+   *  proporcao do quadro (9:16 em pe) e assim as duas imagens aparecem inteiras, sem corte. A janela de previa e
+   *  9:16: lado a lado cada metade e 9:32 -> 25% em cima e embaixo; empilhada cada metade e 9:8 -> 25% dos lados.
+   *  Chave debug.clone.simulfit (1 padrao). */
+  public static float[] simulPad(Object proc, int id, float l, float t, float r, float b) {
+    float[] o = { l, t, r, b };
+    try {
+      if (Caps.appMode != 42 || prop("debug.clone.simul", 1f) == 0f || prop("debug.clone.simulfit", 1f) == 0f) return o;
+      int v = simulLastView;
+      float k = prop("debug.clone.simulpad", 0.25f);
+      if (v == 2) { o[1] = Math.min(t + k, 0.49f); o[3] = Math.min(b + k, 0.49f); }
+      else if (v == 0) { o[0] = Math.min(l + k, 0.49f); o[2] = Math.min(r + k, 0.49f); }
+    } catch (Throwable e) { }
+    return o;
+  }
+  /** Logo depois do changeViewMode: aplica o encaixe nas duas metades (ids 0 e 1). */
+  public static void simulPadNow(Object proc) {
+    try {
+      if (proc == null || Caps.appMode != 42 || prop("debug.clone.simul", 1f) == 0f) return;
+      java.lang.reflect.Method m = proc.getClass().getMethod("setPaddingOfSplitPreview", int.class, float.class, float.class, float.class, float.class);
+      simulProc = new java.lang.ref.WeakReference<Object>(proc);
+      for (int id = 0; id < 2; id++) m.invoke(proc, id, 0f, 0f, 0f, 0f);
+      simulBtnHook();
+      log("simul: encaixe aplicado (divisao " + (simulLastView == 2 ? "lado a lado" : "empilhada") + ")");
+    } catch (Throwable e) { log("simul: erro encaixe " + e); }
+  }
+
+  // O botao "Trocar lentes visualizadas" (lugar do trocar camera frontal/traseira) passa a alternar a divisao
+  // lado a lado <-> empilhada. O botao "Tipo de exibicao" sai dos controles rapidos. Chave debug.clone.simulbtn.
+  private static volatile java.lang.ref.WeakReference<Object> simulProc = new java.lang.ref.WeakReference<Object>(null);
+  private static volatile boolean simulBtnLoop = false;
+  private static final String SIMUL_DESC = "Alternar divisão";
+
+  private static android.view.View findDesc(android.view.View v, String a, String b) {
+    CharSequence d = v.getContentDescription();
+    if (d != null && (a.contentEquals(d) || b.contentEquals(d))) return v;
+    if (v instanceof android.view.ViewGroup) {
+      android.view.ViewGroup g = (android.view.ViewGroup) v;
+      for (int i = 0; i < g.getChildCount(); i++) { android.view.View r = findDesc(g.getChildAt(i), a, b); if (r != null) return r; }
+    }
+    return null;
+  }
+
+  private static void simulToggle() {
+    try {
+      Object proc = simulProc.get();
+      int o = (simulOrient() == 2) ? 0 : 2;
+      simulSetOrient(o);
+      simulLastView = o;
+      if (proc != null) {
+        proc.getClass().getMethod("changeViewMode", int.class).invoke(proc, o);
+        simulPadNow(proc);
+      }
+      log("simul: botao -> divisao " + (o == 2 ? "lado a lado" : "empilhada"));
+    } catch (Throwable t) { log("simul: erro alternar " + t); }
+  }
+
+  private static void simulBtnHook() {
+    if (simulBtnLoop || prop("debug.clone.simulbtn", 1f) == 0f) return;
+    final Object cam = lastCam;
+    if (!(cam instanceof android.app.Activity)) return;
+    simulBtnLoop = true;
+    final android.app.Activity a = (android.app.Activity) cam;
+    final String orig = a.getResources().getString(0x7f130837);
+    a.runOnUiThread(new Runnable() { public void run() {
+      try {
+        if (Caps.appMode != 42 || lastCam != a || prop("debug.clone.simul", 1f) == 0f) { simulBtnLoop = false; return; }
+        android.view.View v = findDesc(a.getWindow().getDecorView(), orig, SIMUL_DESC);
+        if (v != null && v.getTag(0x7f130837) == null) {
+          v.setTag(0x7f130837, Boolean.TRUE);
+          v.setContentDescription(SIMUL_DESC);
+          v.setOnTouchListener(new android.view.View.OnTouchListener() {
+            public boolean onTouch(android.view.View vv, android.view.MotionEvent e) {
+              if (Caps.appMode != 42) return false;
+              if (e.getActionMasked() == android.view.MotionEvent.ACTION_UP) simulToggle();
+              return true;
+            }
+          });
+          log("simul: botao de trocar lentes agora alterna a divisao");
+        } else if (v != null && !SIMUL_DESC.contentEquals(v.getContentDescription() == null ? "" : v.getContentDescription())) {
+          v.setContentDescription(SIMUL_DESC);
+        }
+        a.getWindow().getDecorView().postDelayed(this, 700);
+      } catch (Throwable t) { simulBtnLoop = false; log("simul: erro botao " + t); }
+    }});
+  }
+
+  /** Devolve o tipo para divisao e o salvamento para arquivos separados (comandos do proprio app). */
+  private static void simulFix() {
+    long now = System.currentTimeMillis();
+    if (now - simulFixT < 800) return;
+    simulFixT = now;
+    new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(new Runnable() { public void run() {
+      simulEnsure("DUAL_RECORDING_V2_TYPE_SPLIT");
+      simulEnsure("DUAL_RECORDING_V2_SAVE_OPTION_MULTI_FILE");
+    }}, 150);
+  }
+
+  /** Se a configuracao do comando nao estiver no valor dele, executa o comando como o painel faz. */
+  @SuppressWarnings({"rawtypes", "unchecked"})
+  private static void simulEnsure(String cmdName) {
+    try {
+      Object st = stRef.get();
+      Object cam = lastCam;
+      if (st == null || cam == null) { log("simul: sem estado para " + cmdName); return; }
+      Class r = Class.forName("d8.r"), j0 = Class.forName("l9.j0"), d9j = Class.forName("d9.j");
+      Object cmd = Enum.valueOf(j0, cmdName);
+      Object f = r.getMethod("c", j0).invoke(null, cmd);
+      int v = ((Integer) r.getMethod("d", j0).invoke(null, cmd)).intValue();
+      int cur = f == null ? -999 : sget(st, f);
+      if (cur == v) return;
+      Object l = dfield(cam, "l");
+      Object x = Class.forName("d8.q").getMethod("a", d9j, Object.class, j0)
+          .invoke(null, l, Enum.valueOf(j0, "QUICK_SETTING_MENU"), cmd);
+      Object res = x.getClass().getMethod("a").invoke(x);
+      log("simul: " + f + " " + cur + " -> " + v + " (comando " + cmdName + " = " + res + ")");
+    } catch (Throwable t) { log("simul: erro comando " + cmdName + " " + t); }
+  }
+
   // ---- a18: foco/exposicao/trava separados por lente na Gravacao Dupla com 2 traseiras ----
   // Um botao na tela escolhe qual lente o toque controla (0 = tela cheia/pA, 1 = PiP/pB). A lente escolhida
   // segue o que o app pede (toque, cadeado, barra de EV); a outra fica congelada no ultimo estado dela

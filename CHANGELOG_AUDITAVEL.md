@@ -6,6 +6,18 @@
 
 ---
 
+## v0.13-simul-a19 — 20/12/2026 14:20 *(VERIFICADO NO APARELHO — APK atual instalado)*
+- **APK:** `04_apks_e_chave/camera_ultra_simul_a19.apk` (= `camera_ultra_atual_instalado.apk`, assinado com clone.jks).
+- **Pedido:** unir as duas Gravações Duplas num modo só, "Gravação Simultânea": sem PiP, sem arquivo único (sempre 2 arquivos), só divisão lado a lado/empilhada mostrando os dois quadros inteiros, e sem o botão de Gravação Dupla na barra do Vídeo.
+- **Alterações:**
+  - **Nome:** `res/values-pt-rBR` e `values-pt-rPT`, `SM_DUAL_RECORDING(_V2)` = "Gravação simultânea" (+ descrição). Backups `strings_values-pt-r*.antes_simul.xml`.
+  - **Sem PiP:** gancho `Fx.dualViewMode` antes dos 2 `SecMultiProcessor.changeViewMode` (`p8/r0.smali` e `x8/p.smali`; backups `*.antes_simul.smali`). Pedido de PiP (modo 1) vira divisão; o tipo volta para `DUAL_RECORDING_V2_TYPE_SPLIT` pelo comando do app (`Fx.simulEnsure`).
+  - **Quadros inteiros:** gancho `Fx.simulPad` em `SecMultiProcessor.setPaddingOfSplitPreview` (backup `SecMultiProcessor.antes_simul.smali`) + `Fx.simulPadNow` logo depois do `changeViewMode`: margem de 25% (em cima/embaixo no lado a lado; nos lados no empilhado) para cada metade ficar 9:16, sem corte (`debug.clone.simulfit`, `debug.clone.simulpad`).
+  - **Lado a lado é o padrão** (pref `clone_simul/orient2` = 2). O botão "Trocar lentes visualizadas" (lugar do trocar câmera) virou "Alternar divisão" (`Fx.simulBtnHook`/`simulToggle`, `debug.clone.simulbtn`).
+  - **Barras:** fora `DUAL_RECORDING_V2_SAVE_OPTION_MENU`, `DUAL_RECORDING_V2_TYPE_TOGGLE_MENU`, `DUAL_RECORDING_IN_VIDEO_MODE_MENU` e indicadores (`Fx.SIMUL_BAR`). Na abertura, `DUAL_RECORDING_IN_VIDEO_MODE_OFF` (`OFF_CMD`). Salvamento forçado em `DUAL_RECORDING_V2_SAVE_OPTION_MULTI_FILE`.
+  - **Chave geral:** `debug.clone.simul=0` volta ao comportamento do app.
+- **Verificado no S25 Ultra (14:10–14:19):** nome "GRAVAÇÃO SIMULTÂNEA" no MAIS e no modo. Opção de salvar e Tipo de exibição fora das barras. Log `DualCamera::setPaddingOfSplitPreview (id:0/1)` com 0,25. Prints temporários (apagados): lado a lado e empilhado com os dois quadros inteiros. Gravação de 6 s gerou `20261220_HORA_A.mp4` e `_B.mp4` (136 MB cada). Botão "Alternar divisão": log `simul: botao -> divisao empilhada`. Sem FATAL/VerifyError.
+- **Não feito / limite:** a etiqueta "Gravação dupla" da Galeria vem do próprio app Galeria, a partir das marcas SEF `Dual_Recording_Info` / `Dual_Recording_Group_Id` gravadas no vídeo. Não dá para renomear pelo lado da câmera, só tirar a marca (o que também tira o agrupamento A/B na Galeria). Ícone do botão "Alternar divisão" continua o de trocar lentes.
 ## v0.12-dualrear-a18c — 20/12/2026 13:57 *(COMPILADO — INSTALAÇÃO PENDENTE)*
 - **APK:** `04_apks_e_chave/camera_ultra_dualrear_a18c.apk` (assinado com clone.jks). Mesmo código do a18b, com o botão AF/AE e o foco por lente **desligados por padrão** (`debug.clone.dualsel` passou a valer 0). Com isso a Gravação Dupla volta ao comportamento do a17b: o toque foca e expõe na lente da tela cheia, e o HAL leva a outra lente para a mesma distância.
 - **Para religar o experimento:** `adb shell setprop debug.clone.dualsel 1`.
