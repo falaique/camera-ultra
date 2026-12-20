@@ -6,6 +6,27 @@
 
 ---
 
+## v0.13-simul-a19d — 20/12/2026 15:00 *(PAISAGEM VERIFICADA; RETRATO NÃO VERIFICADO — APK atual instalado)*
+- **APK:** `04_apks_e_chave/camera_ultra_simul_a19d.apk` (= `camera_ultra_atual_instalado.apk`).
+- **Problema (relato do usuário 14:43):** a prévia ainda parecia esticada. O usuário também lembrou que a tela gira com o celular.
+- **Causa medida (dumpsys SurfaceFlinger):**
+  - O compositor (`SecMultiProcessor`) desenha num buffer fixo de 1920x1080 e divide ESSE buffer ao meio.
+  - Em retrato, o SurfaceFlinger gira o buffer 90°; em paisagem, usa sem girar (a Activity gira: `ROTATION_90`, tela 3120x1440).
+  - O a19b/a19c mudava só o tamanho da view, e só pensava em retrato. Em paisagem, o buffer 9:16 ou 16:9 era espremido numa área de outra proporção.
+- **Correção (`Fx.simulResizeUi`):** dentro do buffer, cada quadro é sempre 16:9 deitado. Por isso:
+  - **Buffer:** divisão 2 = 1920x2160 (metades empilhadas no buffer); divisão 0 = 3840x1080 (metades lado a lado). Muda via `SurfaceHolder.setFixedSize`.
+  - **View:** mesma proporção do buffer na tela. Em retrato a altura e a largura trocam (1440x1280 / 720x2560); em paisagem ficam 1280x1440 / 2560x720. A view fica centralizada na área original.
+  - **Reenvio da saída:** o compositor só lê o tamanho do buffer quando recebe a superfície de saída. Um hook em `SecMultiProcessor.setOutputSurface(Surface,I)` guarda a superfície e o tipo (`Fx.simulOut`), e `simulOutResend` reenvia 350 ms depois da troca. O log nativo confirma: `setPreviewSize : 3840, 1080` e `1920, 2160`.
+  - **Giro da tela:** o laço de 700 ms reaplica quando a tela gira ou quando o app refaz a prévia.
+  - **Ao sair do modo:** a view e o buffer voltam ao original, e a saída é reenviada.
+  - **Chaves:** `debug.clone.simulbuf`, `debug.clone.simulreout`, `debug.clone.simulreoutms`.
+- **Regra do usuário atendida:** a divisão 2 (padrão) mostra os quadros 9:16 lado a lado em retrato e os 16:9 um em cima do outro em paisagem. O botão troca para a outra divisão.
+- **Verificado em paisagem (14:57–14:59):**
+  - prints reduzidos (apagados): as duas lentes com o quadro 16:9 inteiro, proporção natural, nas duas divisões;
+  - gravação gerou `20261220_HORA_A.mp4` / `_B.mp4`;
+  - sem FATAL/SIGSEGV.
+- **Smali:** `SecMultiProcessor.smali` (cópia em `02_codigo_fonte/smali_patches/smali_simul/`).
+- **NÃO verificado:** retrato (a tela só gira com o aparelho fisicamente) e o giro com o modo aberto.
 ## v0.13-simul-a19c — 20/12/2026 14:42 *(VERIFICADO NO APARELHO — APK atual instalado)*
 - **APK:** `04_apks_e_chave/camera_ultra_simul_a19c.apk` (= `camera_ultra_atual_instalado.apk`).
 - **Ícone do botão "Alternar divisão" (`Fx.SplitIcon`):** o ícone de trocar câmera foi trocado por um desenhado no código. É um quadro arredondado com a linha da divisão que o toque vai aplicar: linha vertical = lado a lado, linha horizontal = empilhada. Fica dentro de um círculo escuro, como os outros botões. Desliga com `debug.clone.simulicon=0`.

@@ -1912,6 +1912,8 @@ public final class Fx {
   private static android.view.View simulSv;
   private static int[] simulSvOrig;   // largura, altura, margem esquerda, margem de cima (LayoutParams originais)
   private static String simulSvLog = "";
+  private static int[] simulBufOrig;
+  private static String simulGeoKey;
   private static final int[] simulSvSet = { Integer.MIN_VALUE, Integer.MIN_VALUE };
 
   private static void svFind(android.view.View v, java.util.List<android.view.View> out) {
@@ -1923,35 +1925,65 @@ public final class Fx {
   }
 
   static void simulResize(final android.app.Activity a, final int mode) {
-    a.runOnUiThread(new Runnable() { public void run() {
-      try {
-        java.util.ArrayList<android.view.View> l = new java.util.ArrayList<android.view.View>();
-        svFind(a.getWindow().getDecorView(), l);
-        android.view.View best = null; long area = 0;
-        StringBuilder sb = new StringBuilder();
-        for (android.view.View v : l) {
-          sb.append(v.getClass().getName()).append(' ').append(v.getWidth()).append('x').append(v.getHeight())
-            .append(v.getVisibility() == 0 ? "" : " oculto").append("; ");
-          long ar = (long) v.getWidth() * v.getHeight();
-          if (v.getVisibility() == 0 && ar > area) { area = ar; best = v; }
-        }
-        if (!sb.toString().equals(simulSvLog)) { simulSvLog = sb.toString(); log("simul: superficies " + sb); }
-        if (best == null) return;
-        android.view.ViewGroup.LayoutParams lp = best.getLayoutParams();
-        android.view.ViewGroup.MarginLayoutParams mp = lp instanceof android.view.ViewGroup.MarginLayoutParams ? (android.view.ViewGroup.MarginLayoutParams) lp : null;
-        if (simulSv != best || simulSvOrig == null) {
+    a.runOnUiThread(new Runnable() { public void run() { simulResizeUi(a, mode); }});
+  }
+
+  /** a19d: geometria que leva a orientacao em conta.
+   *  O compositor desenha num buffer (originalmente 1920x1080) e divide ESSE buffer: modo 2 = metades empilhadas no
+   *  buffer, modo 0 = metades lado a lado no buffer. Dentro do buffer cada quadro de lente e sempre 16:9 deitado
+   *  (em retrato o SurfaceFlinger gira o buffer 90 graus; em paisagem usa sem girar). Entao:
+   *   - buffer: modo 2 = L x 2S, modo 0 = 2L x S  -> cada metade L x S (16:9, sem esticar);
+   *   - view: mesma proporcao do buffer como ele aparece na tela (retrato: altura/largura trocadas). */
+  static void simulResizeUi(android.app.Activity a, int mode) {
+    try {
+      java.util.ArrayList<android.view.View> l = new java.util.ArrayList<android.view.View>();
+      svFind(a.getWindow().getDecorView(), l);
+      android.view.View best = null; long area = 0;
+      StringBuilder sb = new StringBuilder();
+      for (android.view.View v : l) {
+        sb.append(v.getClass().getName()).append(' ').append(v.getWidth()).append('x').append(v.getHeight())
+          .append(v.getVisibility() == 0 ? "" : " oculto").append("; ");
+        long ar = (long) v.getWidth() * v.getHeight();
+        if (v.getVisibility() == 0 && ar > area) { area = ar; best = v; }
+      }
+      if (!sb.toString().equals(simulSvLog)) { simulSvLog = sb.toString(); log("simul: superficies " + sb); }
+      if (best == null) return;
+      int rot = a.getWindowManager().getDefaultDisplay().getRotation();
+      boolean portrait = rot == android.view.Surface.ROTATION_0 || rot == android.view.Surface.ROTATION_180;
+      android.view.ViewGroup.LayoutParams lp = best.getLayoutParams();
+      android.view.ViewGroup.MarginLayoutParams mp = lp instanceof android.view.ViewGroup.MarginLayoutParams ? (android.view.ViewGroup.MarginLayoutParams) lp : null;
+      // o app mexeu na previa (girou a tela, trocou de modo) ou e outra superficie: o tamanho atual vira a "original"
+      boolean appChanged = lp.width != simulSvSet[0] || lp.height != simulSvSet[1];
+      if (simulSv != best || simulSvOrig == null || (mode >= 0 && appChanged)) {
+        if (mode < 0) { if (simulSv != best || appChanged) { log("simul: previa ja ajustada pelo app, nada a desfazer"); simulBufRestore(best); return; } }
+        else {
           simulSv = best;
-          simulSvOrig = new int[] { best.getWidth(), best.getHeight(), mp == null ? 0 : mp.leftMargin, mp == null ? 0 : mp.topMargin, lp.width, lp.height };
+          int ow = lp.width > 0 ? lp.width : best.getWidth(), oh = lp.height > 0 ? lp.height : best.getHeight();
+          simulSvOrig = new int[] { ow, oh, mp == null ? 0 : mp.leftMargin, mp == null ? 0 : mp.topMargin, lp.width, lp.height };
         }
-        int W = simulSvOrig[0], H = simulSvOrig[1];
-        int w, h;
-        if (mode < 0) {
-          // so desfaz se o app nao mexeu de novo na previa (senao o tamanho dele, p.ex. 4:3, ja vale)
-          if (lp.width != simulSvSet[0] || lp.height != simulSvSet[1]) { log("simul: previa ja ajustada pelo app (" + lp.width + "x" + lp.height + "), nada a desfazer"); return; }
-          w = simulSvOrig[4]; h = simulSvOrig[5];
-        }
-        else if (mode == 2) { w = W; h = Math.min(H, Math.round(W / 2f * 16f / 9f)); }
-        else { h = H; w = Math.min(W, Math.round(H / 2f * 9f / 16f)); }
+      }
+      int W = simulSvOrig[0], H = simulSvOrig[1];
+      // buffer
+      android.view.SurfaceHolder sh = best instanceof android.view.SurfaceView ? ((android.view.SurfaceView) best).getHolder() : null;
+      boolean useBuf = sh != null && prop("debug.clone.simulbuf", 1f) != 0f;
+      if (useBuf && simulBufOrig == null) {
+        android.graphics.Rect fr = sh.getSurfaceFrame();
+        if (fr != null && fr.width() > 0) simulBufOrig = new int[] { fr.width(), fr.height() };
+      }
+      int L = 1920, S = 1080;
+      if (simulBufOrig != null) { L = Math.max(simulBufOrig[0], simulBufOrig[1]); S = Math.min(simulBufOrig[0], simulBufOrig[1]); }
+      int bw = mode == 2 ? L : 2 * L, bh = mode == 2 ? 2 * S : S;
+      // proporcao (largura/altura) na tela
+      float ar = portrait ? (float) bh / bw : (float) bw / bh;
+      int w, h;
+      if (mode < 0) { w = simulSvOrig[4]; h = simulSvOrig[5]; }
+      else {
+        w = W; h = Math.round(W / ar);
+        if (h > H) { h = H; w = Math.round(H * ar); }
+      }
+      String key = rot + "/" + mode + "/" + w + "x" + h + "/" + W + "x" + H;
+      boolean same = !appChanged && key.equals(simulGeoKey);
+      if (!same) {
         lp.width = w; lp.height = h;
         simulSvSet[0] = w; simulSvSet[1] = h;
         if (mp != null) {
@@ -1959,12 +1991,63 @@ public final class Fx {
           mp.topMargin = simulSvOrig[3] + (mode < 0 ? 0 : (H - h) / 2);
         }
         best.setLayoutParams(lp);
-        log("simul: previa " + best.getClass().getSimpleName() + " " + W + "x" + H + " -> " + (mode < 0 ? "original" : w + "x" + h)
-            + " (pai " + (best.getParent() == null ? "-" : best.getParent().getClass().getSimpleName()) + ", margens " + (mp != null) + ")");
-      } catch (Throwable t) { log("simul: erro redimensionar " + t); }
-    }});
+        simulGeoKey = mode < 0 ? null : key;
+        log("simul: previa " + (portrait ? "retrato" : "paisagem") + " rot=" + rot + " area " + W + "x" + H + " -> "
+            + (mode < 0 ? "original" : w + "x" + h) + " (divisao " + (mode == 2 ? "2" : mode == 0 ? "0" : "-") + ")");
+      }
+      if (useBuf) {
+        if (mode < 0) simulBufRestore(best);
+        else {
+          android.graphics.Rect fr = sh.getSurfaceFrame();
+          if (fr == null || fr.width() != bw || fr.height() != bh) {
+            sh.setFixedSize(bw, bh);
+            log("simul: buffer " + (fr == null ? "?" : fr.width() + "x" + fr.height()) + " -> " + bw + "x" + bh);
+            simulOutResend(bw, bh);
+          }
+        }
+      }
+    } catch (Throwable t) { log("simul: erro redimensionar " + t); }
   }
 
+  // a19d: o compositor so le o tamanho do buffer quando recebe a superficie de saida (log "setPreviewSize").
+  // Guarda a ultima superficie/tipo para reenviar depois de trocar o tamanho do buffer.
+  private static java.lang.ref.WeakReference<Object> simulOutProc;
+  private static java.lang.ref.WeakReference<android.view.Surface> simulOutSurf;
+  private static int simulOutType;
+  private static volatile boolean simulOutBusy;
+  public static void simulOut(Object proc, android.view.Surface s, int type) {
+    if (simulOutBusy) return;
+    simulOutProc = new java.lang.ref.WeakReference<Object>(proc);
+    simulOutSurf = new java.lang.ref.WeakReference<android.view.Surface>(s);
+    simulOutType = type;
+  }
+  private static void simulOutResend(final int bw, final int bh) {
+    if (prop("debug.clone.simulreout", 1f) == 0f) return;
+    new Thread(new Runnable() { public void run() {
+      try {
+        Thread.sleep((long) prop("debug.clone.simulreoutms", 350f));
+        Object p = simulOutProc == null ? null : simulOutProc.get();
+        android.view.Surface s = simulOutSurf == null ? null : simulOutSurf.get();
+        if (p == null || s == null || !s.isValid()) { log("simul: sem superficie de saida para reenviar"); return; }
+        simulOutBusy = true;
+        try {
+          p.getClass().getMethod("setOutputSurface", android.view.Surface.class, int.class).invoke(p, s, simulOutType);
+        } finally { simulOutBusy = false; }
+        log("simul: saida reenviada ao compositor (" + bw + "x" + bh + ", tipo " + simulOutType + ")");
+      } catch (Throwable t) { log("simul: erro reenviar saida " + t); }
+    }}, "simulOut").start();
+  }
+
+  private static void simulBufRestore(android.view.View v) {
+    try {
+      if (simulBufOrig != null && v instanceof android.view.SurfaceView) {
+        ((android.view.SurfaceView) v).getHolder().setFixedSize(simulBufOrig[0], simulBufOrig[1]);
+        simulOutResend(simulBufOrig[0], simulBufOrig[1]);
+        log("simul: buffer devolvido " + simulBufOrig[0] + "x" + simulBufOrig[1]);
+      }
+    } catch (Throwable t) { log("simul: erro buffer " + t); }
+    simulBufOrig = null; simulGeoKey = null;
+  }
   /** Logo depois do changeViewMode: aplica o encaixe nas duas metades (ids 0 e 1). */
   public static void simulPadNow(Object proc) {
     try {
@@ -2094,6 +2177,7 @@ public final class Fx {
           v.setContentDescription(SIMUL_DESC);
         }
         if (v != null) simulIconApply(a, v);
+        if (prop("debug.clone.simulsize", 1f) != 0f) simulResizeUi(a, simulLastView);
         a.getWindow().getDecorView().postDelayed(this, 700);
       } catch (Throwable t) { simulBtnLoop = false; log("simul: erro botao " + t); }
     }});

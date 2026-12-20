@@ -14,7 +14,7 @@ Pasta autossuficiente com **toda a documentação, fontes Java/Smali, scripts de
 | `02_codigo_fonte/smali_patches/` | Backups `.antes_*.smali` e cópias editadas de todos os `.smali` modificados por funcionalidade. |
 | `02_codigo_fonte/icone/` | SVGs originais (claro/escuro) e XMLs do ícone adaptativo. |
 | `03_scripts_build/` | `build_agy.ps1`, `build_ultra.ps1`, `build2.ps1`. |
-| `04_apks_e_chave/` | `camera_ultra_atual_instalado.apk` (`v0.13-simul-a19c`), `assistente_ultra.apk`, `camera_ultra_estavel_sq1088.apk` (baseline) e `chave_info.txt`. |
+| `04_apks_e_chave/` | `camera_ultra_atual_instalado.apk` (`v0.13-simul-a19d`), `assistente_ultra.apk`, `camera_ultra_estavel_sq1088.apk` (baseline) e `chave_info.txt`. |
 | `05_testes_e_evidencias/` | CSVs, logs e recortes de comparação (`probemax_20261220.csv/.log`, `crop_8k_vs_4k.png`). |
 
 ---
