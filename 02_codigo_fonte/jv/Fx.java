@@ -1208,6 +1208,31 @@ public final class Fx {
       if (!smoothReopen(cam)) { lastCam = cam; reopenLater(0); }
     } }, ms);
   }
+  private static void clearMakerBuilders(Object eng) {
+    try {
+      Object mh = eng.getClass().getField("b").get(eng);
+      java.util.ArrayList<Object> mks = new java.util.ArrayList<Object>();
+      Object fc = dfield(mh, "c");
+      if (fc instanceof java.util.Map) mks.addAll(((java.util.Map<?, ?>) fc).values());
+      Object fb = dfield(mh, "b");
+      if (fb instanceof java.util.Map) mks.addAll(((java.util.Map<?, ?>) fb).values());
+      Object ff = dfield(mh, "f");
+      if (ff != null) mks.add(ff);
+      int n = 0;
+      for (Object mk : mks) {
+        if (mk == null) continue;
+        for (String fn : new String[] { "mPreviewRequestBuilderMap", "mPictureRequestBuilderMap", "mRecordRequestBuilderMap" }) {
+          try {
+            Object mo = dfield(mk, fn);
+            if (mo instanceof java.util.Map) { ((java.util.Map<?, ?>) mo).clear(); n++; }
+          } catch (Throwable ignored) {}
+        }
+      }
+      log("dualrear: builders de makers limpos (n=" + n + ")");
+    } catch (Throwable t) {
+      log("dualrear: clearMakerBuilders erro " + t);
+    }
+  }
   private static boolean smoothReopen(final Object cam) {
     try {
       android.app.Activity a = (android.app.Activity) cam;
@@ -1226,6 +1251,7 @@ public final class Fx {
             if (dualReopenPending) {
               dualReopenPending = false; lastCam = cam;
               try {
+                clearMakerBuilders(eng);
                 Object cur = st.getClass().getMethod("h").invoke(st);
                 eng.getClass().getMethod("E0", Class.forName("l9.x")).invoke(eng, cur);
                 log("dualrear: transicao -> switchCamera nativo (sem Reapply)");

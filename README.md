@@ -1,4 +1,4 @@
-# Projeto Câmera Ultra (`br.camera.ultra` + `br.camera.ultraassistant`)
+# Camera Ultra | Mod - S25 Ultra camera (`br.camera.ultra` + `br.camera.ultraassistant`)
 
 Pasta autossuficiente com **toda a documentação, fontes Java/Smali, scripts de build, APKs de referência e evidências de teste** para retomar o desenvolvimento contínuo em qualquer máquina ou sessão.
 
