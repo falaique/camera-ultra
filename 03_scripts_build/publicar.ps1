@@ -1,0 +1,283 @@
+param(
+  [switch]$NoPush,
+  [switch]$UploadRelease,
+  [string]$RepoOwner = "",
+  [string]$RepoName = "camera-ultra"
+)
+
+$ErrorActionPreference = "Stop"
+
+function Resolve-Exe($name, $fallbacks) {
+  $cmd = Get-Command $name -ErrorAction SilentlyContinue
+  if ($cmd) { return $cmd.Source }
+  foreach ($f in $fallbacks) {
+    if (Test-Path $f) { return $f }
+  }
+  throw "$name nao encontrado. Instale antes de continuar."
+}
+
+$git = Resolve-Exe "git" @(
+  "C:\Program Files\Git\cmd\git.exe",
+  "C:\Program Files (x86)\Git\cmd\git.exe",
+  "$env:LOCALAPPDATA\Programs\Git\cmd\git.exe"
+)
+$gh = Resolve-Exe "gh" @(
+  "C:\Program Files\GitHub CLI\gh.exe",
+  "$env:LOCALAPPDATA\Programs\GitHub CLI\gh.exe"
+)
+
+$srcRoot = "E:\Google Drive\Arquivos\Pessoal\Meu Drive\apks\CAMERA_ULTRA_PROJETO"
+$dstRoot = "$env:USERPROFILE\.gemini\antigravity\scratch\camera-ultra-site"
+
+if (-not (Test-Path $srcRoot)) { throw "Pasta fonte nao encontrada: $srcRoot" }
+New-Item -ItemType Directory -Force -Path $dstRoot | Out-Null
+
+# Limpa staging preservando .git
+Get-ChildItem -Path $dstRoot -Force | Where-Object { $_.Name -ne ".git" } | Remove-Item -Recurse -Force
+
+function Copy-Rel($relPath) {
+  $src = Join-Path $srcRoot $relPath
+  $dst = Join-Path $dstRoot $relPath
+  if (-not (Test-Path $src)) { return }
+  New-Item -ItemType Directory -Force -Path (Split-Path $dst -Parent) | Out-Null
+  Copy-Item -Force $src $dst
+}
+
+# 1. Raiz
+Copy-Rel "README.md"
+Copy-Rel "CHANGELOG_AUDITAVEL.md"
+if (Test-Path (Join-Path $srcRoot "index.html")) {
+  Copy-Rel "index.html"
+}
+
+# 2. 01_documentacao (todos os .md)
+Get-ChildItem -Path (Join-Path $srcRoot "01_documentacao") -Recurse -File -Filter "*.md" | ForEach-Object {
+  $rel = $_.FullName.Substring($srcRoot.Length + 1)
+  Copy-Rel $rel
+}
+
+# 3. 02_codigo_fonte/jv (.java e compile.ps1)
+Get-ChildItem -Path (Join-Path $srcRoot "02_codigo_fonte\jv") -Recurse -File | Where-Object {
+  $_.Extension -in @(".java", ".ps1")
+} | ForEach-Object {
+  $rel = $_.FullName.Substring($srcRoot.Length + 1)
+  Copy-Rel $rel
+}
+
+# 4. 02_codigo_fonte/icone (.svg e .xml)
+Get-ChildItem -Path (Join-Path $srcRoot "02_codigo_fonte\icone") -Recurse -File | Where-Object {
+  $_.Extension -in @(".svg", ".xml")
+} | ForEach-Object {
+  $rel = $_.FullName.Substring($srcRoot.Length + 1)
+  Copy-Rel $rel
+}
+
+# 5. 03_scripts_build (com redacao automatica de senhas)
+$utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+Get-ChildItem -Path (Join-Path $srcRoot "03_scripts_build") -File -Filter "*.ps1" | ForEach-Object {
+  $rel = $_.FullName.Substring($srcRoot.Length + 1)
+  $dst = Join-Path $dstRoot $rel
+  New-Item -ItemType Directory -Force -Path (Split-Path $dst -Parent) | Out-Null
+  $txt = [System.IO.File]::ReadAllText($_.FullName, [System.Text.Encoding]::UTF8)
+  $txt = [regex]::Replace($txt, '(ks-pass\s+pass:)([^\s"'']+)', '${1}<SENHA_REMOVIDA>')
+  $txt = [regex]::Replace($txt, '(-storepass\s+)([^\s"'']+)', '${1}<SENHA_REMOVIDA>')
+  $txt = [regex]::Replace($txt, '(-keypass\s+)([^\s"'']+)', '${1}<SENHA_REMOVIDA>')
+  [System.IO.File]::WriteAllText($dst, $txt, $utf8NoBom)
+}
+
+# 6. 05_testes_e_evidencias (somente arquivos tecnicos da raiz, sem subpastas pessoais)
+Get-ChildItem -Path (Join-Path $srcRoot "05_testes_e_evidencias") -File | ForEach-Object {
+  $rel = $_.FullName.Substring($srcRoot.Length + 1)
+  Copy-Rel $rel
+}
+
+# 7. Trava anti-vazamento
+$forbiddenFiles = Get-ChildItem -Path $dstRoot -Recurse -File | Where-Object {
+  $_.FullName -notlike "$dstRoot\.git\*" -and (
+    $_.Extension -in @(".apk", ".jks", ".keystore") -or $_.Name -like "*chave*"
+  )
+}
+if ($forbiddenFiles) {
+  throw "TRAVA ANTI-VAZAMENTO: arquivo proibido no staging: $($forbiddenFiles[0].FullName)"
+}
+Get-ChildItem -Path $dstRoot -Recurse -File | Where-Object {
+  $_.FullName -notlike "$dstRoot\.git\*" -and $_.Extension -in @(".ps1", ".md", ".txt", ".java", ".html", ".json")
+} | ForEach-Object {
+  $raw = [System.IO.File]::ReadAllText($_.FullName, [System.Text.Encoding]::UTF8)
+  if ($raw -match '(ks-pass\s+pass:|-(?:store|key)pass\s+)(?!<SENHA_REMOVIDA>)') {
+    throw "TRAVA ANTI-VAZAMENTO: possivel senha encontrada em $($_.FullName)"
+  }
+}
+
+# 8. .nojekyll e .gitignore
+[System.IO.File]::WriteAllText((Join-Path $dstRoot ".nojekyll"), "", $utf8NoBom)
+$gitignore = @"
+*.apk
+*.jks
+*.keystore
+*chave*
+04_apks_e_chave/
+02_codigo_fonte/smali_patches/
+"@
+[System.IO.File]::WriteAllText((Join-Path $dstRoot ".gitignore"), $gitignore, $utf8NoBom)
+
+# 9. Detecta owner/repo do remote origin (se existir)
+if (-not $RepoOwner -and (Test-Path (Join-Path $dstRoot ".git"))) {
+  $remoteUrl = & $git -C $dstRoot remote get-url origin 2>$null
+  if ($remoteUrl -match 'github\.com[:/]([^/]+)/([^/.]+)') {
+    $RepoOwner = $Matches[1]
+    $RepoName = $Matches[2]
+  }
+}
+
+$repoUrl = if ($RepoOwner) { "https://github.com/$RepoOwner/$RepoName" } else { "" }
+$pagesUrl = if ($RepoOwner) { "https://$RepoOwner.github.io/$RepoName/" } else { "" }
+
+# 10. Extrai latestVersion do CHANGELOG_AUDITAVEL.md
+$changelogPath = Join-Path $srcRoot "CHANGELOG_AUDITAVEL.md"
+$changelogTxt = [System.IO.File]::ReadAllText($changelogPath, [System.Text.Encoding]::UTF8)
+$latestVersion = "v0.12-dualrear-a12"
+if ($changelogTxt -match '(?m)^##\s+(v[^\s—]+)') {
+  $latestVersion = $Matches[1]
+}
+
+function Format-Size($bytes) {
+  if ($bytes -ge 1MB) { return "{0:N2} MB" -f ($bytes / 1MB) }
+  if ($bytes -ge 1KB) { return "{0:N1} KB" -f ($bytes / 1KB) }
+  return "$bytes B"
+}
+
+function Get-Icon($name) {
+  if ($name -like "*.md") { return "📄" }
+  if ($name -like "*.java") { return "⚡" }
+  if ($name -like "*.ps1") { return "⚙️" }
+  if ($name -like "*.svg" -or $name -like "*.png") { return "🖼️" }
+  if ($name -like "*.xml") { return "🎨" }
+  if ($name -like "*.csv") { return "📈" }
+  if ($name -like "*.log") { return "🪵" }
+  return "📄"
+}
+
+# 11. Downloads (GitHub Releases)
+$apkDefs = @(
+  @{ releaseName = "camera_ultra_atual.apk"; srcName = "camera_ultra_dualrear_a12.apk"; label = "Câmera Ultra (Atual)"; desc = "Build principal mais recente ($latestVersion) — Gravação Dupla 2 traseiras, 4K30, SEF e flip corrigidos." },
+  @{ releaseName = "assistente_ultra.apk"; srcName = "assistente_ultra.apk"; label = "Assistente Ultra"; desc = "App companheiro (br.camera.ultraassistant) assinado com a mesma chave." },
+  @{ releaseName = "camera_ultra_estavel_sq1088.apk"; srcName = "camera_ultra_estavel_sq1088.apk"; label = "Câmera Ultra Baseline (sq1088)"; desc = "Versão estável de referência (fallback seguro)." }
+)
+$downloads = @()
+foreach ($a in $apkDefs) {
+  $fp = Join-Path $srcRoot ("04_apks_e_chave\" + $a.srcName)
+  $sz = if (Test-Path $fp) { (Get-Item $fp).Length } else { 0 }
+  $url = if ($repoUrl) { "$repoUrl/releases/latest/download/$($a.releaseName)" } else { "" }
+  $downloads += [ordered]@{
+    name = $a.releaseName
+    label = $a.label
+    size = (Format-Size $sz)
+    bytes = $sz
+    url = $url
+    description = $a.desc
+  }
+}
+
+# 12. Monta tree dinamica do staging
+$tree = @()
+$tree += [ordered]@{
+  id = "root-changelog"; type = "file"; name = "CHANGELOG_AUDITAVEL.md"; path = "./CHANGELOG_AUDITAVEL.md"
+  icon = "📝"; category = "Raiz / Histórico"; tag = $latestVersion; tagColor = "amber"
+  size = (Format-Size (Get-Item (Join-Path $dstRoot "CHANGELOG_AUDITAVEL.md")).Length)
+  description = "Histórico cronológico versionado com arquivos tocados, chaves debug.clone.* e evidências reais no S25 Ultra."
+}
+$tree += [ordered]@{
+  id = "root-readme"; type = "file"; name = "README.md"; path = "./README.md"
+  icon = "📘"; category = "Raiz / Guia"; tag = "regras"; tagColor = "moss"
+  size = (Format-Size (Get-Item (Join-Path $dstRoot "README.md")).Length)
+  description = "Guia principal, estrutura da pasta e regras inegociáveis do projeto."
+}
+
+$folderSpecs = @(
+  @{ id = "01_documentacao"; name = "01_documentacao/"; icon = "📚"; summary = "Especificações técnicas, prioridades, histórico e guias."; open = $true; cat = "Documentação" },
+  @{ id = "02_codigo_fonte_jv"; name = "02_codigo_fonte/jv/"; icon = "☕"; summary = "Fontes Java dos ganchos e script de compilação."; open = $true; cat = "Código Java" },
+  @{ id = "02_codigo_fonte_icone"; name = "02_codigo_fonte/icone/"; icon = "🎨"; summary = "SVGs originais e XMLs do ícone adaptativo."; open = $false; cat = "Assets / Ícone" },
+  @{ id = "03_scripts_build"; name = "03_scripts_build/"; icon = "🛠️"; summary = "Scripts PowerShell de build e publicação (senhas redigidas)."; open = $false; cat = "Script Build" },
+  @{ id = "05_testes_e_evidencias"; name = "05_testes_e_evidencias/"; icon = "📊"; summary = "CSVs, logs e recortes comparativos de teste."; open = $false; cat = "Evidência" }
+)
+
+foreach ($fs in $folderSpecs) {
+  $dirPath = Join-Path $dstRoot ($fs.name.TrimEnd('/').Replace('/', '\'))
+  if (-not (Test-Path $dirPath)) { continue }
+  $children = @()
+  Get-ChildItem -Path $dirPath -Recurse -File | Sort-Object FullName | ForEach-Object {
+    $relUnix = "./" + $_.FullName.Substring($dstRoot.Length + 1).Replace('\', '/')
+    $dispName = $_.FullName.Substring($dirPath.Length + 1).Replace('\', '/')
+    $children += [ordered]@{
+      name = $dispName
+      path = $relUnix
+      icon = (Get-Icon $_.Name)
+      category = $fs.cat
+      size = (Format-Size $_.Length)
+      description = "$($fs.cat) — $dispName ($(Format-Size $_.Length))"
+    }
+  }
+  $tree += [ordered]@{
+    id = $fs.id; type = "folder"; name = $fs.name; path = "./" + $fs.name
+    icon = $fs.icon; summary = $fs.summary; open = $fs.open; children = $children
+  }
+}
+
+$manifest = [ordered]@{
+  generatedAt = (Get-Date).ToString("yyyy-MM-ddTHH:mm:ssK")
+  latestVersion = $latestVersion
+  repoOwner = $RepoOwner
+  repoName = $RepoName
+  repoUrl = $repoUrl
+  pagesUrl = $pagesUrl
+  downloads = $downloads
+  tree = $tree
+}
+
+$manifestJson = $manifest | ConvertTo-Json -Depth 6
+[System.IO.File]::WriteAllText((Join-Path $dstRoot "manifest.json"), $manifestJson, $utf8NoBom)
+Write-Host "manifest.json gerado: versao=$latestVersion"
+
+# 13. Commit & Push
+if (-not $NoPush -and (Test-Path (Join-Path $dstRoot ".git"))) {
+  $hasOrigin = & $git -C $dstRoot remote get-url origin 2>$null
+  if ($hasOrigin) {
+    & $git -C $dstRoot add -A
+    $status = & $git -C $dstRoot status --porcelain
+    if ($status) {
+      $dt = (Get-Date).ToString("yyyy-MM-dd HH:mm")
+      & $git -C $dstRoot commit -m "docs/sync: $latestVersion ($dt)"
+      & $git -C $dstRoot push origin main
+      Write-Host "Git push concluido para origin/main."
+    } else {
+      Write-Host "Nenhuma alteracao para commit."
+    }
+  }
+}
+
+# 14. Upload Release
+if ($UploadRelease -and $RepoOwner) {
+  $tmpRel = Join-Path $env:TEMP "camera_ultra_release_tmp"
+  if (Test-Path $tmpRel) { Remove-Item -Recurse -Force $tmpRel }
+  New-Item -ItemType Directory -Force -Path $tmpRel | Out-Null
+  $assetPaths = @()
+  foreach ($a in $apkDefs) {
+    $srcApk = Join-Path $srcRoot ("04_apks_e_chave\" + $a.srcName)
+    if (Test-Path $srcApk) {
+      $dstApk = Join-Path $tmpRel $a.releaseName
+      Copy-Item -Force $srcApk $dstApk
+      $assetPaths += $dstApk
+    }
+  }
+  if ($assetPaths.Count -gt 0) {
+    $relExists = & $gh release view $latestVersion --repo "$RepoOwner/$RepoName" 2>$null
+    if ($LASTEXITCODE -ne 0) {
+      & $gh release create $latestVersion @assetPaths --repo "$RepoOwner/$RepoName" --title "Câmera Ultra $latestVersion" --notes "Build $latestVersion (assinado com clone.jks). Veja o CHANGELOG_AUDITAVEL.md para detalhes."
+    } else {
+      & $gh release upload $latestVersion @assetPaths --repo "$RepoOwner/$RepoName" --clobber
+    }
+    Remove-Item -Recurse -Force $tmpRel
+    Write-Host "Release $latestVersion publicada/atualizada no GitHub."
+  }
+}

@@ -1,0 +1,151 @@
+
+--- FASE 0 ---
+12-20 07:29:35.617  6158  6158 I adbd    : adbd service requested 'shell,v2,TERM=dumb,raw:am start -n br.camera.ultra/br.clone.Ocultos --ei probeMax 0'
+12-20 07:29:35.656 25924 26217 I ProbeMax: === PROBEMAX FASE 0 INICIO (bat=35.5C thermal=0) ===
+12-20 07:29:35.659 25924 26217 I ProbeMax: P0 cameraIdList=[0, 1, 2, 3]
+12-20 07:29:35.659 25924 26217 I ProbeMax: P0 concurrentIds={{0, 1}, {0, 3}}
+12-20 07:29:35.677 25924 26217 I ProbeMax: P0_CAM id=0 focal=[6.3] PRIV[max=4080x3060 720p=true 1080p=true 4K=true 8K=false] MAXRES[8K=false max=none] UHR=false samVid8K=false YUV[max=4080x3060 4K=true] mand=62 mandConc=9
+12-20 07:29:35.684 25924 26217 I ProbeMax: P0_CAM id=2 focal=[2.2] PRIV[max=4080x3060 720p=true 1080p=true 4K=true 8K=false] MAXRES[8K=false max=1920x1080] UHR=false samVid8K=false YUV[max=4080x3060 4K=true] mand=43 mandConc=0
+12-20 07:29:35.692 25924 26217 I ProbeMax: P0_CAM id=5 focal=[6.3] PRIV[max=4080x3060 720p=true 1080p=true 4K=true 8K=false] MAXRES[8K=false max=none] UHR=false samVid8K=false YUV[max=4080x3060 4K=true] mand=62 mandConc=0
+12-20 07:29:35.699 25924 26217 I ProbeMax: P0_CAM id=6 focal=[7.9] PRIV[max=4000x3000 720p=true 1080p=true 4K=true 8K=false] MAXRES[8K=false max=none] UHR=false samVid8K=false YUV[max=4000x3000 4K=true] mand=34 mandConc=0
+12-20 07:29:35.706 25924 26217 I ProbeMax: P0_CAM id=7 focal=[18.6] PRIV[max=4080x3060 720p=true 1080p=true 4K=true 8K=false] MAXRES[8K=false max=1920x1080] UHR=false samVid8K=false YUV[max=4080x3060 4K=true] mand=34 mandConc=0
+12-20 07:29:35.713 25924 26217 I ProbeMax: P0_CAM id=1 focal=[3.3] PRIV[max=4000x3000 720p=true 1080p=true 4K=true 8K=false] MAXRES[8K=false max=none] UHR=false samVid8K=false YUV[max=4000x3000 4K=true] mand=44 mandConc=9
+12-20 07:29:35.719 25924 26217 I ProbeMax: P0_CAM id=3 focal=[3.3] PRIV[max=3392x2544 720p=true 1080p=true 4K=false 8K=false] MAXRES[8K=false max=none] UHR=false samVid8K=false YUV[max=3392x2544 4K=false] mand=44 mandConc=9
+12-20 07:29:35.730 25924 26217 I ProbeMax: P0_CODEC name=c2.qti.avc.encoder mime=video/avc hw=true maxInst=16 4K60=true 8K30=true perfPts=[PerformancePoint(7680x4320@30), PerformancePoint(3840x2160@120), PerformancePoint(1920x1088@240)]
+12-20 07:29:35.730 25924 26217 I ProbeMax: P0_CODEC name=OMX.qcom.video.encoder.avc mime=video/avc hw=true maxInst=16 4K60=true 8K30=true perfPts=[PerformancePoint(7680x4320@30), PerformancePoint(3840x2160@120), PerformancePoint(1920x1088@240)]
+12-20 07:29:35.730 25924 26217 I ProbeMax: P0_CODEC name=c2.qti.hevc.encoder mime=video/hevc hw=true maxInst=16 4K60=true 8K30=true perfPts=[PerformancePoint(7680x4320@30), PerformancePoint(3840x2160@120), PerformancePoint(1920x1088@240)]
+12-20 07:29:35.730 25924 26217 I ProbeMax: P0_CODEC name=OMX.qcom.video.encoder.hevc mime=video/hevc hw=true maxInst=16 4K60=true 8K30=true perfPts=[PerformancePoint(7680x4320@30), PerformancePoint(3840x2160@120), PerformancePoint(1920x1088@240)]
+12-20 07:29:35.730 25924 26217 I ProbeMax: P0_CODEC name=c2.qti.hevc.encoder.cq mime=video/hevc hw=true maxInst=16 4K60=false 8K30=false perfPts=[PerformancePoint(512x512@3825)]
+12-20 07:29:35.730 25924 26217 I ProbeMax: P0_CODEC name=OMX.qcom.video.encoder.hevc.cq mime=video/hevc hw=true maxInst=16 4K60=false 8K30=false perfPts=[PerformancePoint(512x512@3825)]
+12-20 07:29:35.730 25924 26217 I ProbeMax: P0_CODEC name=c2.qti.hevc.encoder.hdr mime=video/hevc hw=true maxInst=16 4K60=true 8K30=false perfPts=[PerformancePoint(3840x2160@120)]
+12-20 07:29:35.730 25924 26217 I ProbeMax: P0_CODEC name=c2.android.avc.encoder mime=video/avc hw=false maxInst=32 4K60=false 8K30=false perfPts=null
+12-20 07:29:35.730 25924 26217 I ProbeMax: P0_CODEC name=OMX.google.h264.encoder mime=video/avc hw=false maxInst=32 4K60=false 8K30=false perfPts=null
+12-20 07:29:35.730 25924 26217 I ProbeMax: P0_CODEC name=c2.android.hevc.encoder mime=video/hevc hw=false maxInst=32 4K60=false 8K30=false perfPts=null
+12-20 07:29:35.730 25924 26217 I ProbeMax: === PROBEMAX FASE 0 FIM (bat=35.5C thermal=0) ===
+--- FASE 1 ---
+12-20 07:29:40.049  6158  6158 I adbd    : adbd service requested 'shell,v2,TERM=dumb,raw:am start -n br.camera.ultra/br.clone.Ocultos --ei probeMax 1'
+12-20 07:29:40.082 25924 26259 I ProbeMax: === PROBEMAX FASE 1 INICIO (bat=35.5C thermal=0) ===
+12-20 07:29:50.458 25924 26259 I ProbeMax: PROBEMAX_CSV|F1_UW+W+T3|720p|PRIVATE|true|SIM|20.2(202)/20.3(203)/20.2(202)|100ms/116ms/102ms|49.5/133.3ms|-|35.5C(t0)->35.5C(t0)|
+12-20 07:30:01.509 25924 26259 I ProbeMax: PROBEMAX_CSV|F1_UW+W+T3|1080p|PRIVATE|true|SIM|20.1(201)/20.2(202)/20.2(202)|100ms/100ms/106ms|39.8/133.3ms|-|35.5C(t0)->35.5C(t0)|
+12-20 07:30:01.941 25924 26727 W br.camera.ultra: Long monitor contention with owner probemax-p1 (26259) at void android.hardware.camera2.impl.CameraDeviceImpl.close()(CameraDeviceImpl.java:2020) waiters=0 in void android.hardware.camera2.impl.CameraDeviceImpl.onDeviceError(int, android.hardware.camera2.impl.CaptureResultExtras) for 392ms
+12-20 07:30:12.772 25924 26259 I ProbeMax: PROBEMAX_CSV|F1_UW+W+T3|4K|PRIVATE|true|SIM|19.5(195)/19.4(194)/19.5(195)|98ms/105ms/118ms|53.0/133.3ms|-|35.5C(t0)->35.5C(t0)|
+12-20 07:30:13.197 25924 26219 W br.camera.ultra: Long monitor contention with owner probemax-p1 (26259) at void android.hardware.camera2.impl.CameraDeviceImpl.close()(CameraDeviceImpl.java:2020) waiters=0 in void android.hardware.camera2.impl.CameraDeviceImpl$CameraDeviceCallbacks.onResultReceived(android.hardware.camera2.CameraMetadataInfo, android.hardware.camera2.impl.CaptureResultExtras, android.hardware.camera2.impl.PhysicalCaptureResultInfo[]) for 424ms
+12-20 07:30:24.017 25924 26259 I ProbeMax: PROBEMAX_CSV|F1_UW+W+T5|720p|PRIVATE|true|SIM|19.4(194)/19.4(194)/19.5(195)|98ms/86ms/113ms|39.6/133.3ms|-|35.5C(t0)->35.5C(t0)|
+12-20 07:30:24.446 25924 26219 W br.camera.ultra: Long monitor contention with owner probemax-p1 (26259) at void android.hardware.camera2.impl.CameraDeviceImpl.close()(CameraDeviceImpl.java:2020) waiters=0 in void android.hardware.camera2.impl.CameraDeviceImpl.onDeviceError(int, android.hardware.camera2.impl.CaptureResultExtras) for 384ms
+12-20 07:30:35.251 25924 26259 I ProbeMax: PROBEMAX_CSV|F1_UW+W+T5|1080p|PRIVATE|true|SIM|19.4(194)/19.5(195)/19.5(195)|98ms/106ms/103ms|42.4/133.3ms|-|35.5C(t0)->35.5C(t0)|
+12-20 07:30:35.689 25924 25944 W br.camera.ultra: Long monitor contention with owner probemax-p1 (26259) at void android.hardware.camera2.impl.CameraDeviceImpl.close()(CameraDeviceImpl.java:2020) waiters=0 in void android.hardware.camera2.impl.CameraDeviceImpl$CameraDeviceCallbacks.onResultReceived(android.hardware.camera2.CameraMetadataInfo, android.hardware.camera2.impl.CaptureResultExtras, android.hardware.camera2.impl.PhysicalCaptureResultInfo[]) for 426ms
+12-20 07:30:36.314 25924 27986 W br.camera.ultra: Long monitor contention with owner probemax-p1 (26259) at boolean android.hardware.camera2.impl.CameraDeviceImpl.configureStreamsChecked(android.hardware.camera2.params.InputConfiguration, java.util.List, int, android.hardware.camera2.CaptureRequest, long)(CameraDeviceImpl.java:818) waiters=0 in void android.hardware.camera2.impl.CameraDeviceImpl$6.run() for 262ms
+12-20 07:30:46.468 25924 26259 I ProbeMax: PROBEMAX_CSV|F1_UW+W+T5|4K|PRIVATE|true|SIM|19.5(195)/19.6(196)/19.5(195)|119ms/105ms/102ms|41.4/166.6ms|-|35.5C(t0)->35.5C(t0)|
+12-20 07:30:46.915 25924 26220 W br.camera.ultra: Long monitor contention with owner probemax-p1 (26259) at void android.hardware.camera2.impl.CameraDeviceImpl.close()(CameraDeviceImpl.java:2020) waiters=0 in void android.hardware.camera2.impl.CameraDeviceImpl.onDeviceError(int, android.hardware.camera2.impl.CaptureResultExtras) for 403ms
+12-20 07:30:57.693 25924 26259 I ProbeMax: PROBEMAX_CSV|F1_UW+T3+T5|720p|PRIVATE|true|SIM|19.5(195)/19.5(195)/19.4(194)|98ms/105ms/105ms|41.3/133.3ms|-|35.5C(t0)->35.5C(t0)|
+12-20 07:30:58.126 25924 25944 W br.camera.ultra: Long monitor contention with owner probemax-p1 (26259) at void android.hardware.camera2.impl.CameraDeviceImpl.close()(CameraDeviceImpl.java:2020) waiters=0 in void android.hardware.camera2.impl.CameraDeviceImpl.onDeviceError(int, android.hardware.camera2.impl.CaptureResultExtras) for 394ms
+12-20 07:30:58.736 25924 29017 W br.camera.ultra: Long monitor contention with owner probemax-p1 (26259) at boolean android.hardware.camera2.impl.CameraDeviceImpl.configureStreamsChecked(android.hardware.camera2.params.InputConfiguration, java.util.List, int, android.hardware.camera2.CaptureRequest, long)(CameraDeviceImpl.java:818) waiters=0 in void android.hardware.camera2.impl.CameraDeviceImpl$6.run() for 246ms
+12-20 07:31:08.893 25924 26259 I ProbeMax: PROBEMAX_CSV|F1_UW+T3+T5|1080p|PRIVATE|true|SIM|19.5(195)/19.5(195)/19.5(195)|82ms/111ms/101ms|35.1/133.4ms|-|35.5C(t0)->35.5C(t0)|
+12-20 07:31:09.348 25924 25944 W br.camera.ultra: Long monitor contention with owner probemax-p1 (26259) at void android.hardware.camera2.impl.CameraDeviceImpl.close()(CameraDeviceImpl.java:2020) waiters=0 in void android.hardware.camera2.impl.CameraDeviceImpl.onDeviceError(int, android.hardware.camera2.impl.CaptureResultExtras) for 406ms
+12-20 07:31:20.122 25924 26259 I ProbeMax: PROBEMAX_CSV|F1_UW+T3+T5|4K|PRIVATE|true|SIM|19.3(193)/19.4(194)/19.4(194)|102ms/105ms/103ms|41.6/100.0ms|-|35.5C(t0)->36.3C(t0)|
+12-20 07:31:20.552 25924 28952 W br.camera.ultra: Long monitor contention with owner probemax-p1 (26259) at void android.hardware.camera2.impl.CameraDeviceImpl.close()(CameraDeviceImpl.java:2020) waiters=0 in void android.hardware.camera2.impl.CameraDeviceImpl.onDeviceError(int, android.hardware.camera2.impl.CaptureResultExtras) for 387ms
+12-20 07:31:31.354 25924 26259 I ProbeMax: PROBEMAX_CSV|F1_W+T3+T5|720p|PRIVATE|true|SIM|20.0(200)/20.1(201)/20.1(201)|100ms/102ms/94ms|26.9/100.0ms|-|36.3C(t0)->36.3C(t0)|
+12-20 07:31:31.788 25924 26727 W br.camera.ultra: Long monitor contention with owner probemax-p1 (26259) at void android.hardware.camera2.impl.CameraDeviceImpl.close()(CameraDeviceImpl.java:2020) waiters=0 in void android.hardware.camera2.impl.CameraDeviceImpl$CameraDeviceCallbacks.onResultReceived(android.hardware.camera2.CameraMetadataInfo, android.hardware.camera2.impl.CaptureResultExtras, android.hardware.camera2.impl.PhysicalCaptureResultInfo[]) for 417ms
+12-20 07:31:42.597 25924 26259 I ProbeMax: PROBEMAX_CSV|F1_W+T3+T5|1080p|PRIVATE|true|SIM|20.0(200)/20.1(201)/20.0(200)|102ms/98ms/98ms|35.5/133.3ms|-|36.3C(t0)->36.3C(t0)|
+12-20 07:31:43.035 25924 28952 W br.camera.ultra: Long monitor contention with owner probemax-p1 (26259) at void android.hardware.camera2.impl.CameraDeviceImpl.close()(CameraDeviceImpl.java:2020) waiters=0 in void android.hardware.camera2.impl.CameraDeviceImpl$CameraDeviceCallbacks.onResultReceived(android.hardware.camera2.CameraMetadataInfo, android.hardware.camera2.impl.CaptureResultExtras, android.hardware.camera2.impl.PhysicalCaptureResultInfo[]) for 433ms
+12-20 07:31:53.830 25924 26259 I ProbeMax: PROBEMAX_CSV|F1_W+T3+T5|4K|PRIVATE|true|SIM|19.9(199)/19.9(199)/20.0(200)|99ms/104ms/99ms|32.5/133.4ms|-|36.3C(t0)->36.3C(t0)|
+12-20 07:31:54.282 25924 25947 W br.camera.ultra: Long monitor contention with owner probemax-p1 (26259) at void android.hardware.camera2.impl.CameraDeviceImpl.close()(CameraDeviceImpl.java:2020) waiters=0 in void android.hardware.camera2.impl.CameraDeviceImpl$CameraDeviceCallbacks.onResultReceived(android.hardware.camera2.CameraMetadataInfo, android.hardware.camera2.impl.CaptureResultExtras, android.hardware.camera2.impl.PhysicalCaptureResultInfo[]) for 437ms
+12-20 07:31:54.632 25924 26259 I ProbeMax: === PROBEMAX FASE 1 FIM (bat=36.3C thermal=0) ===
+--- FASE 2 ---
+12-20 07:32:00.512  6158  6158 I adbd    : adbd service requested 'shell,v2,TERM=dumb,raw:am start -n br.camera.ultra/br.clone.Ocultos --ei probeMax 2'
+12-20 07:32:00.544 25924 31020 I ProbeMax: === PROBEMAX FASE 2 INICIO (bat=36.3C thermal=0) ===
+12-20 07:32:00.745 25924 31026 W br.camera.ultra: Long monitor contention with owner probemax-p2 (31020) at boolean android.hardware.camera2.impl.CameraDeviceImpl.configureStreamsChecked(android.hardware.camera2.params.InputConfiguration, java.util.List, int, android.hardware.camera2.CaptureRequest, long)(CameraDeviceImpl.java:818) waiters=0 in void android.hardware.camera2.impl.CameraDeviceImpl$6.run() for 189ms
+12-20 07:32:01.364  2424  2687 I cameraserver: Camera provider 'android.hardware.camera.provider.ICameraProvider/internal/0-1' has died; removing it
+12-20 07:32:10.899 25924 31020 I ProbeMax: PROBEMAX_CSV|F2_UW+W+T3+T5|720p|PRIVATE|true|POUCOS_Q|0.0(0)/0.0(0)/0.0(0)/0.0(0)|0ms/0ms/0ms/0ms|-|-|36.3C(t0)->36.3C(t0)|
+12-20 07:32:11.251 25924 31020 I ProbeMax: === PROBEMAX FASE 2 FIM (bat=36.3C thermal=0) ===
+--- FASE 3 ---
+12-20 07:32:13.589  6158  6158 I adbd    : adbd service requested 'shell,v2,TERM=dumb,raw:am start -n br.camera.ultra/br.clone.Ocultos --ei probeMax 3'
+12-20 07:32:13.630 25924 31437 I ProbeMax: === PROBEMAX FASE 3 INICIO (bat=36.3C thermal=0) ===
+12-20 07:32:13.891 25924 31444 W br.camera.ultra: Long monitor contention with owner probemax-p3 (31437) at boolean android.hardware.camera2.impl.CameraDeviceImpl.configureStreamsChecked(android.hardware.camera2.params.InputConfiguration, java.util.List, int, android.hardware.camera2.CaptureRequest, long)(CameraDeviceImpl.java:818) waiters=0 in void android.hardware.camera2.impl.CameraDeviceImpl$6.run() for 239ms
+12-20 07:32:24.076 25924 31437 I ProbeMax: PROBEMAX_CSV|F3_UW+W+F|720p|PRIVATE|true+true|SIM|20.3(203)/20.3(203)/20.7(207)|116ms/101ms/135ms|51.0/145.1ms|-|36.3C(t0)->36.6C(t0)|
+12-20 07:32:35.808 25924 31437 I ProbeMax: PROBEMAX_CSV|F3_UW+W+F|1080p|PRIVATE|true+true|SIM|19.6(196)/19.6(196)/20.5(205)|120ms/115ms/106ms|50.5/107.7ms|-|36.6C(t0)->36.6C(t0)|
+12-20 07:32:36.156 25924 26220 W br.camera.ultra: Long monitor contention with owner probemax-p3 (31437) at void android.hardware.camera2.impl.CameraDeviceImpl.close()(CameraDeviceImpl.java:2020) waiters=0 in void android.hardware.camera2.impl.CameraDeviceImpl.onDeviceError(int, android.hardware.camera2.impl.CaptureResultExtras) for 331ms
+12-20 07:32:37.310 25924 32400 W br.camera.ultra: Long monitor contention with owner probemax-p3 (31437) at boolean android.hardware.camera2.impl.CameraDeviceImpl.configureStreamsChecked(android.hardware.camera2.params.InputConfiguration, java.util.List, int, android.hardware.camera2.CaptureRequest, long)(CameraDeviceImpl.java:818) waiters=0 in void android.hardware.camera2.impl.CameraDeviceImpl$6.run() for 351ms
+12-20 07:32:47.522 25924 31437 I ProbeMax: PROBEMAX_CSV|F3_UW+W+F|4K|PRIVATE|true+true|SIM|19.5(195)/19.5(195)/20.4(204)|117ms/103ms/101ms|53.4/122.0ms|-|36.6C(t0)->36.6C(t0)|
+12-20 07:32:47.867 25924 25947 W br.camera.ultra: Long monitor contention with owner probemax-p3 (31437) at void android.hardware.camera2.impl.CameraDeviceImpl.close()(CameraDeviceImpl.java:2020) waiters=0 in void android.hardware.camera2.impl.CameraDeviceImpl.onDeviceError(int, android.hardware.camera2.impl.CaptureResultExtras) for 305ms
+12-20 07:32:59.109 25924 31437 I ProbeMax: PROBEMAX_CSV|F3_W+T5+F|720p|PRIVATE|true+true|SIM|20.1(201)/20.1(201)/20.4(204)|102ms/116ms/100ms|49.0/116.2ms|-|36.6C(t0)->36.6C(t0)|
+12-20 07:33:00.704 25924   900 W br.camera.ultra: Long monitor contention with owner probemax-p3 (31437) at boolean android.hardware.camera2.impl.CameraDeviceImpl.configureStreamsChecked(android.hardware.camera2.params.InputConfiguration, java.util.List, int, android.hardware.camera2.CaptureRequest, long)(CameraDeviceImpl.java:818) waiters=0 in void android.hardware.camera2.impl.CameraDeviceImpl$6.run() for 272ms
+12-20 07:33:10.888 25924 31437 I ProbeMax: PROBEMAX_CSV|F3_W+T5+F|1080p|PRIVATE|true+true|SIM|20.1(201)/20.1(201)/20.4(204)|120ms/100ms/117ms|52.5/135.9ms|-|36.6C(t0)->36.6C(t0)|
+12-20 07:33:11.226 25924 28952 W br.camera.ultra: Long monitor contention with owner probemax-p3 (31437) at void android.hardware.camera2.impl.CameraDeviceImpl.close()(CameraDeviceImpl.java:2020) waiters=0 in void android.hardware.camera2.impl.CameraDeviceImpl.onDeviceError(int, android.hardware.camera2.impl.CaptureResultExtras) for 301ms
+12-20 07:33:22.592 25924 31437 I ProbeMax: PROBEMAX_CSV|F3_W+T5+F|4K|PRIVATE|true+true|SIM|20.2(202)/20.2(202)/20.2(202)|101ms/131ms/105ms|53.1/123.6ms|-|36.6C(t0)->36.6C(t0)|
+12-20 07:33:22.923 25924 26221 W br.camera.ultra: Long monitor contention with owner probemax-p3 (31437) at void android.hardware.camera2.impl.CameraDeviceImpl.close()(CameraDeviceImpl.java:2020) waiters=0 in void android.hardware.camera2.impl.CameraDeviceImpl.onDeviceError(int, android.hardware.camera2.impl.CaptureResultExtras) for 299ms
+12-20 07:33:34.369 25924 31437 I ProbeMax: PROBEMAX_CSV|F3_UW+T5+F|720p|PRIVATE|true+true|SIM|19.5(195)/19.5(195)/19.9(199)|116ms/117ms/119ms|58.9/148.2ms|-|36.6C(t0)->36.6C(t0)|
+12-20 07:33:35.824 25924  3787 W br.camera.ultra: Long monitor contention with owner probemax-p3 (31437) at boolean android.hardware.camera2.impl.CameraDeviceImpl.configureStreamsChecked(android.hardware.camera2.params.InputConfiguration, java.util.List, int, android.hardware.camera2.CaptureRequest, long)(CameraDeviceImpl.java:818) waiters=0 in void android.hardware.camera2.impl.CameraDeviceImpl$6.run() for 270ms
+12-20 07:33:46.009 25924 31437 I ProbeMax: PROBEMAX_CSV|F3_UW+T5+F|1080p|PRIVATE|true+true|SIM|19.6(196)/19.6(196)/19.9(199)|134ms/121ms/116ms|54.5/116.4ms|-|36.6C(t0)->36.6C(t0)|
+12-20 07:33:47.515 25924  5438 W br.camera.ultra: Long monitor contention with owner probemax-p3 (31437) at boolean android.hardware.camera2.impl.CameraDeviceImpl.configureStreamsChecked(android.hardware.camera2.params.InputConfiguration, java.util.List, int, android.hardware.camera2.CaptureRequest, long)(CameraDeviceImpl.java:818) waiters=0 in void android.hardware.camera2.impl.CameraDeviceImpl$6.run() for 276ms
+12-20 07:33:57.697 25924 31437 I ProbeMax: PROBEMAX_CSV|F3_UW+T5+F|4K|PRIVATE|true+true|SIM|19.6(196)/19.5(195)/19.7(197)|114ms/121ms/115ms|54.7/145.2ms|-|36.6C(t0)->36.6C(t0)|
+12-20 07:33:58.018 25924 28952 W br.camera.ultra: Long monitor contention with owner probemax-p3 (31437) at void android.hardware.camera2.impl.CameraDeviceImpl.close()(CameraDeviceImpl.java:2020) waiters=0 in void android.hardware.camera2.impl.CameraDeviceImpl.onDeviceError(int, android.hardware.camera2.impl.CaptureResultExtras) for 279ms
+12-20 07:33:59.167 25924  6455 W br.camera.ultra: Long monitor contention with owner probemax-p3 (31437) at boolean android.hardware.camera2.impl.CameraDeviceImpl.configureStreamsChecked(android.hardware.camera2.params.InputConfiguration, java.util.List, int, android.hardware.camera2.CaptureRequest, long)(CameraDeviceImpl.java:818) waiters=0 in void android.hardware.camera2.impl.CameraDeviceImpl$6.run() for 274ms
+12-20 07:34:00.161  2424 29918 I cameraserver: Camera provider 'android.hardware.camera.provider.ICameraProvider/internal/0-2' has died; removing it
+12-20 07:34:09.350 25924 31437 I ProbeMax: PROBEMAX_CSV|F3_UW+W+T5+F|720p|PRIVATE|true+true|POUCOS_Q|0.0(0)/0.0(0)/0.0(0)/0.0(0)|0ms/0ms/0ms/0ms|-|-|36.6C(t0)->36.6C(t0)|
+12-20 07:34:11.531  2424 11176 I cameraserver: Camera provider 'android.hardware.camera.provider.ICameraProvider/internal/0-3' has died; removing it
+12-20 07:34:20.374 25924 31437 I ProbeMax: PROBEMAX_CSV|F3_UW+W+T3+T5+F|720p|PRIVATE|true+true|POUCOS_Q|0.0(0)/0.0(0)/0.0(0)/0.0(0)/0.0(0)|0ms/0ms/0ms/0ms/0ms|-|-|36.6C(t0)->36.6C(t0)|
+12-20 07:34:21.149 25924  7872 W br.camera.ultra: Long monitor contention with owner probemax-p3 (31437) at boolean android.hardware.camera2.impl.CameraDeviceImpl.configureStreamsChecked(android.hardware.camera2.params.InputConfiguration, java.util.List, int, android.hardware.camera2.CaptureRequest, long)(CameraDeviceImpl.java:818) waiters=0 in void android.hardware.camera2.impl.CameraDeviceImpl$6.run() for 342ms
+12-20 07:34:21.154 25924 31437 I ProbeMax: PROBEMAX_CSV|F3_CAM3_UW+W+F|4K|PRIVATE|true+true|NAO|-|-|-|-|36.6C(t0)->36.6C(t0)|cam3_configFail
+12-20 07:34:21.650 25924 31437 I ProbeMax: === PROBEMAX FASE 3 FIM (bat=36.6C thermal=0) ===
+--- FASE 4 ---
+12-20 07:34:27.020  6158  6158 I adbd    : adbd service requested 'shell,v2,TERM=dumb,raw:am start -n br.camera.ultra/br.clone.Ocultos --ei probeMax 4'
+12-20 07:34:27.059 25924  8256 I ProbeMax: === PROBEMAX FASE 4 INICIO (bat=36.6C thermal=0) ===
+12-20 07:34:27.071 25924  8256 I ProbeMax: PROBEMAX_CSV|F4_8K_p2|8K|PRIVATE|-|-|-|-|-|-|-|descartado pela Fase 0
+12-20 07:34:27.079 25924  8256 I ProbeMax: PROBEMAX_CSV|F4_8K_p5|8K|PRIVATE|-|-|-|-|-|-|-|descartado pela Fase 0
+12-20 07:34:27.085 25924  8256 I ProbeMax: PROBEMAX_CSV|F4_8K_p6|8K|PRIVATE|-|-|-|-|-|-|-|descartado pela Fase 0
+12-20 07:34:27.091 25924  8256 I ProbeMax: PROBEMAX_CSV|F4_8K_p7|8K|PRIVATE|-|-|-|-|-|-|-|descartado pela Fase 0
+12-20 07:34:27.091 25924  8256 I ProbeMax: F4_8K_CANDIDATES=[]
+12-20 07:34:27.091 25924  8256 I ProbeMax: PROBEMAX_CSV|F4_2x8K_W+T5|8K+8K|PRIVATE|-|-|-|-|-|-|-|descartado pela Fase 0
+12-20 07:34:27.091 25924  8256 I ProbeMax: PROBEMAX_CSV|F4_2x8K_W+UW|8K+8K|PRIVATE|-|-|-|-|-|-|-|descartado pela Fase 0
+12-20 07:34:27.091 25924  8256 I ProbeMax: PROBEMAX_CSV|F4_2x8K_UW+T5|8K+8K|PRIVATE|-|-|-|-|-|-|-|descartado pela Fase 0
+12-20 07:34:27.091 25924  8256 I ProbeMax: === PROBEMAX FASE 4 FIM (bat=36.6C thermal=0) ===
+
+=== FASES 5-6 ===
+
+
+--- FASE 5 ---
+12-20 07:34:45.869  6158  6158 I adbd    : adbd service requested 'shell,v2,TERM=dumb,raw:am start -n br.camera.ultra/br.clone.Ocultos --ei probeMax 5'
+12-20 07:34:45.900 25924  8331 I ProbeMax: === PROBEMAX FASE 5 INICIO (bat=36.6C thermal=0) ===
+12-20 07:34:56.353 25924  8331 I ProbeMax: PROBEMAX_CSV|F5_ENC_2x4K_UW+W|4K|HEVC_SURFACE|true|SIM|29.7(297)/29.7(297)|69ms/90ms|1.9/33.3ms|SIM|36.6C(t0)->36.6C(t0)|
+12-20 07:35:07.461 25924  8331 I ProbeMax: PROBEMAX_CSV|F5_ENC_3x1080p_UW+W+T5|1080p|HEVC_SURFACE|true|SIM|29.3(293)/29.3(293)/29.2(292)|73ms/92ms/78ms|26.9/66.6ms|SIM|36.6C(t0)->36.6C(t0)|
+12-20 07:35:09.714  2424 26651 I cameraserver: Camera provider 'android.hardware.camera.provider.ICameraProvider/internal/0-4' has died; removing it
+12-20 07:35:18.675 25924  8331 I ProbeMax: PROBEMAX_CSV|F5_ENC_4x1080p_4TRAS|1080p|HEVC_SURFACE|true|POUCOS_Q|0.0(0)/0.0(0)/0.0(0)/0.0(0)|0ms/0ms/0ms/0ms|-|SIM|36.6C(t0)->36.6C(t0)|
+12-20 07:35:19.592 25924 10039 W br.camera.ultra: Long monitor contention with owner probemax-p5 (8331) at boolean android.hardware.camera2.impl.CameraDeviceImpl.configureStreamsChecked(android.hardware.camera2.params.InputConfiguration, java.util.List, int, android.hardware.camera2.CaptureRequest, long)(CameraDeviceImpl.java:818) waiters=0 in void android.hardware.camera2.impl.CameraDeviceImpl$6.run() for 325ms
+12-20 07:35:29.810 25924  8331 I ProbeMax: PROBEMAX_CSV|F5_ENC_2T+F_1080p|1080p|HEVC_SURFACE|true+true|SIM|29.4(294)/29.5(295)/29.4(294)|73ms/84ms/60ms|30.4/71.7ms|SIM|36.6C(t0)->36.6C(t0)|
+12-20 07:35:31.933  2424 16889 I cameraserver: Camera provider 'android.hardware.camera.provider.ICameraProvider/internal/0-5' has died; removing it
+12-20 07:35:41.285 25924  8331 I ProbeMax: PROBEMAX_CSV|F5_ENC_4x4K30_4TRAS|4K|HEVC_SURFACE|true|POUCOS_Q|0.0(0)/0.0(0)/0.0(0)/0.0(0)|0ms/0ms/0ms/0ms|-|SIM|36.6C(t0)->36.6C(t0)|
+12-20 07:35:42.929  2424 10741 I cameraserver: Camera provider 'android.hardware.camera.provider.ICameraProvider/internal/0-6' has died; removing it
+12-20 07:35:52.223 25924  8331 I ProbeMax: PROBEMAX_CSV|F5_ENC_3x4K+1080p|3x4K+1080p|HEVC_SURFACE|true|POUCOS_Q|0.0(0)/0.0(0)/0.0(0)/0.0(0)|0ms/0ms/0ms/0ms|-|SIM|36.6C(t0)->36.6C(t0)|
+12-20 07:36:03.132 25924  8331 I ProbeMax: PROBEMAX_CSV|F5_ENC_1x8K30_W|8K|HEVC_SURFACE|true|SIM|29.2(292)|61ms|0.0/0.0ms|SIM|36.6C(t0)->36.6C(t0)|
+12-20 07:36:04.174 25924 12526 W br.camera.ultra: Long monitor contention with owner probemax-p5 (8331) at boolean android.hardware.camera2.impl.CameraDeviceImpl.configureStreamsChecked(android.hardware.camera2.params.InputConfiguration, java.util.List, int, android.hardware.camera2.CaptureRequest, long)(CameraDeviceImpl.java:818) waiters=0 in void android.hardware.camera2.impl.CameraDeviceImpl$6.run() for 346ms
+12-20 07:36:14.391 25924  8331 I ProbeMax: PROBEMAX_CSV|F5_ENC_8K30+1080p_W+F|8K+1080p|HEVC_SURFACE|true+true|SIM|29.2(292)/29.2(292)|66ms/99ms|57.7/95.5ms|SIM|36.6C(t0)->36.6C(t0)|
+12-20 07:36:15.052 25924  8331 I ProbeMax: === PROBEMAX FASE 5 FIM (bat=36.6C thermal=0) ===
+--- FASE 6 ---
+12-20 07:36:15.642  6158  6158 I adbd    : adbd service requested 'shell,v2,TERM=dumb,raw:am start -n br.camera.ultra/br.clone.Ocultos --ei probeMax 6'
+12-20 07:36:15.661 25924 13104 I ProbeMax: === PROBEMAX FASE 6 INICIO (bat=36.6C thermal=0) ===
+12-20 07:36:15.889 25924 13114 W br.camera.ultra: Long monitor contention with owner probemax-p6 (13104) at boolean android.hardware.camera2.impl.CameraDeviceImpl.configureStreamsChecked(android.hardware.camera2.params.InputConfiguration, java.util.List, int, android.hardware.camera2.CaptureRequest, long)(CameraDeviceImpl.java:818) waiters=0 in void android.hardware.camera2.impl.CameraDeviceImpl$6.run() for 177ms
+12-20 07:36:25.893 25924 13104 I ProbeMax: STAB_TICK F6_STAB60s_2x4K_UW+W 4K t=10s f0=292 f1=293 bat=36.6C th=0
+12-20 07:36:35.894 25924 13104 I ProbeMax: STAB_TICK F6_STAB60s_2x4K_UW+W 4K t=20s f0=593 f1=592 bat=36.6C th=0
+12-20 07:36:45.895 25924 13104 I ProbeMax: STAB_TICK F6_STAB60s_2x4K_UW+W 4K t=30s f0=893 f1=893 bat=36.6C th=0
+12-20 07:36:55.896 25924 13104 I ProbeMax: STAB_TICK F6_STAB60s_2x4K_UW+W 4K t=40s f0=1192 f1=1193 bat=36.6C th=0
+12-20 07:37:05.900 25924 13104 I ProbeMax: STAB_TICK F6_STAB60s_2x4K_UW+W 4K t=50s f0=1493 f1=1493 bat=36.6C th=0
+12-20 07:37:15.901 25924 13104 I ProbeMax: STAB_TICK F6_STAB60s_2x4K_UW+W 4K t=60s f0=1793 f1=1793 bat=36.6C th=0
+12-20 07:37:16.052 25924 13104 I ProbeMax: PROBEMAX_CSV|F6_STAB60s_2x4K_UW+W|4K|HEVC_SURFACE|true|SIM|29.9(1797)/30.0(1798)|86ms/85ms|17.3/66.6ms|SIM|36.6C(t0)->36.6C(t0)|
+12-20 07:37:16.224 25924 25952 W br.camera.ultra: Long monitor contention with owner probemax-p6 (13104) at void android.hardware.camera2.impl.CameraDeviceImpl.close()(CameraDeviceImpl.java:2020) waiters=0 in void android.hardware.camera2.impl.CameraDeviceImpl$CameraDeviceCallbacks.onResultReceived(android.hardware.camera2.CameraMetadataInfo, android.hardware.camera2.impl.CaptureResultExtras, android.hardware.camera2.impl.PhysicalCaptureResultInfo[]) for 168ms
+12-20 07:37:27.533 25924 13104 I ProbeMax: STAB_TICK F6_STAB60s_3x1080p_UW+W+T5 1080p t=10s f0=291 f1=291 f2=291 bat=36.6C th=0
+12-20 07:37:37.538 25924 13104 I ProbeMax: STAB_TICK F6_STAB60s_3x1080p_UW+W+T5 1080p t=20s f0=591 f1=591 f2=592 bat=37.6C th=0
+12-20 07:37:47.541 25924 13104 I ProbeMax: STAB_TICK F6_STAB60s_3x1080p_UW+W+T5 1080p t=30s f0=891 f1=892 f2=892 bat=37.6C th=0
+12-20 07:37:57.542 25924 13104 I ProbeMax: STAB_TICK F6_STAB60s_3x1080p_UW+W+T5 1080p t=40s f0=1192 f1=1192 f2=1192 bat=37.6C th=0
+12-20 07:38:07.543 25924 13104 I ProbeMax: STAB_TICK F6_STAB60s_3x1080p_UW+W+T5 1080p t=50s f0=1491 f1=1492 f2=1492 bat=37.6C th=0
+12-20 07:38:17.544 25924 13104 I ProbeMax: STAB_TICK F6_STAB60s_3x1080p_UW+W+T5 1080p t=60s f0=1792 f1=1792 f2=1792 bat=37.6C th=0
+12-20 07:38:17.694 25924 13104 I ProbeMax: PROBEMAX_CSV|F6_STAB60s_3x1080p_UW+W+T5|1080p|HEVC_SURFACE|true|SIM|29.9(1796)/29.9(1797)/29.9(1797)|102ms/100ms/103ms|31.6/66.6ms|SIM|36.6C(t0)->37.6C(t0)|
+12-20 07:38:19.316 25924 14349 W br.camera.ultra: Long monitor contention with owner probemax-p6 (13104) at boolean android.hardware.camera2.impl.CameraDeviceImpl.configureStreamsChecked(android.hardware.camera2.params.InputConfiguration, java.util.List, int, android.hardware.camera2.CaptureRequest, long)(CameraDeviceImpl.java:818) waiters=0 in void android.hardware.camera2.impl.CameraDeviceImpl$6.run() for 259ms
+12-20 07:38:29.350 25924 13104 I ProbeMax: STAB_TICK F6_STAB60s_2T+F_1080p 1080p t=10s f0=292 f1=291 f2=291 bat=37.6C th=0
+12-20 07:38:39.350 25924 13104 I ProbeMax: STAB_TICK F6_STAB60s_2T+F_1080p 1080p t=20s f0=592 f1=591 f2=590 bat=37.6C th=1
+12-20 07:38:49.354 25924 13104 I ProbeMax: STAB_TICK F6_STAB60s_2T+F_1080p 1080p t=30s f0=891 f1=891 f2=891 bat=37.6C th=1
+12-20 07:38:59.357 25924 13104 I ProbeMax: STAB_TICK F6_STAB60s_2T+F_1080p 1080p t=40s f0=1191 f1=1192 f2=1190 bat=37.6C th=1
+12-20 07:39:09.358 25924 13104 I ProbeMax: STAB_TICK F6_STAB60s_2T+F_1080p 1080p t=50s f0=1492 f1=1492 f2=1491 bat=37.6C th=1
+12-20 07:39:19.359 25924 13104 I ProbeMax: STAB_TICK F6_STAB60s_2T+F_1080p 1080p t=60s f0=1791 f1=1791 f2=1791 bat=37.6C th=1
+12-20 07:39:19.510 25924 13104 I ProbeMax: PROBEMAX_CSV|F6_STAB60s_2T+F_1080p|1080p|HEVC_SURFACE|true+true|SIM|29.9(1795)/29.9(1796)/29.9(1796)|92ms/77ms/70ms|30.9/68.9ms|SIM|37.6C(t0)->37.6C(t1)|
+12-20 07:39:19.965 25924 13104 I ProbeMax: === PROBEMAX FASE 6 FIM (bat=37.6C thermal=1) ===

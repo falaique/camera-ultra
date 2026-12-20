@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ultra_lens_body">#080A0E</color>
+    <color name="ultra_lens_core">#020305</color>
+    <color name="ultra_lens_dot">#080A0D</color>
+    <color name="ultra_lens_spark">#80FFFFFF</color>
+    <color name="ultra_flash_outer">#D9FAD366</color>
+    <color name="ultra_flash_inner">#FFF2CE</color>
+</resources>

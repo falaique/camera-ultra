@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="660" android:viewportHeight="660">
+    <group android:translateX="74" android:translateY="74">
+        <group android:translateX="196" android:translateY="147.5" android:scaleX="64" android:scaleY="64"><path android:pathData="M-1,0a1,1 0 1,0 2,0a1,1 0 1,0 -2,0z" android:fillColor="@color/ultra_g_shl"/></group>
+        <group android:translateX="196" android:translateY="261.5" android:scaleX="64" android:scaleY="64"><path android:pathData="M-1,0a1,1 0 1,0 2,0a1,1 0 1,0 -2,0z" android:fillColor="@color/ultra_g_shl"/></group>
+        <group android:translateX="196" android:translateY="375.5" android:scaleX="64" android:scaleY="64"><path android:pathData="M-1,0a1,1 0 1,0 2,0a1,1 0 1,0 -2,0z" android:fillColor="@color/ultra_g_shl"/></group>
+        <group android:translateX="322" android:translateY="173.5" android:scaleX="44" android:scaleY="44"><path android:pathData="M-1,0a1,1 0 1,0 2,0a1,1 0 1,0 -2,0z" android:fillColor="@color/ultra_g_shm"/></group>
+        <group android:translateX="322" android:translateY="349.5" android:scaleX="44" android:scaleY="44"><path android:pathData="M-1,0a1,1 0 1,0 2,0a1,1 0 1,0 -2,0z" android:fillColor="@color/ultra_g_shm"/></group>
+        <group android:translateX="322" android:translateY="261.5" android:scaleX="27" android:scaleY="27"><path android:pathData="M-1,0a1,1 0 1,0 2,0a1,1 0 1,0 -2,0z" android:fillColor="@color/ultra_g_shs"/></group>
+        <group android:translateX="196" android:translateY="142" android:scaleX="53" android:scaleY="53"><path android:pathData="M-1,0a1,1 0 1,0 2,0a1,1 0 1,0 -2,0z" android:fillColor="@color/ultra_g_ring"/></group>
+        <group android:translateX="196" android:translateY="142" android:scaleX="45" android:scaleY="45"><path android:pathData="M-1,0a1,1 0 1,0 2,0a1,1 0 1,0 -2,0z" android:fillColor="@color/ultra_lens_body"/></group>
+        <group android:translateX="196" android:translateY="142" android:scaleX="37" android:scaleY="37"><path android:pathData="M-1,0a1,1 0 1,0 2,0a1,1 0 1,0 -2,0z" android:fillColor="@color/ultra_g_glass"/></group>
+        <group android:translateX="196" android:translateY="142" android:scaleX="23" android:scaleY="23"><path android:pathData="M-1,0a1,1 0 1,0 2,0a1,1 0 1,0 -2,0z" android:fillColor="@color/ultra_lens_core"/></group>
+        <group android:translateX="188" android:translateY="134" android:scaleX="14" android:scaleY="14"><path android:pathData="M-1,0a1,1 0 1,0 2,0a1,1 0 1,0 -2,0z" android:fillColor="@color/ultra_g_refl"/></group>
+        <group android:translateX="196" android:translateY="142" android:scaleX="5" android:scaleY="5"><path android:pathData="M-1,0a1,1 0 1,0 2,0a1,1 0 1,0 -2,0z" android:fillColor="@color/ultra_lens_dot"/></group>
+        <group android:translateX="194" android:translateY="140" android:scaleX="1.8" android:scaleY="1.8"><path android:pathData="M-1,0a1,1 0 1,0 2,0a1,1 0 1,0 -2,0z" android:fillColor="@color/ultra_lens_spark"/></group>
+        <group android:translateX="196" android:translateY="256" android:scaleX="53" android:scaleY="53"><path android:pathData="M-1,0a1,1 0 1,0 2,0a1,1 0 1,0 -2,0z" android:fillColor="@color/ultra_g_ring"/></group>
+        <group android:translateX="196" android:translateY="256" android:scaleX="45" android:scaleY="45"><path android:pathData="M-1,0a1,1 0 1,0 2,0a1,1 0 1,0 -2,0z" android:fillColor="@color/ultra_lens_body"/></group>
+        <group android:translateX="196" android:translateY="256" android:scaleX="37" android:scaleY="37"><path android:pathData="M-1,0a1,1 0 1,0 2,0a1,1 0 1,0 -2,0z" android:fillColor="@color/ultra_g_glass"/></group>
+        <group android:translateX="196" android:translateY="256" android:scaleX="23" android:scaleY="23"><path android:pathData="M-1,0a1,1 0 1,0 2,0a1,1 0 1,0 -2,0z" android:fillColor="@color/ultra_lens_core"/></group>
+        <group android:translateX="188" android:translateY="248" android:scaleX="14" android:scaleY="14"><path android:pathData="M-1,0a1,1 0 1,0 2,0a1,1 0 1,0 -2,0z" android:fillColor="@color/ultra_g_refl"/></group>
+        <group android:translateX="196" android:translateY="256" android:scaleX="5" android:scaleY="5"><path android:pathData="M-1,0a1,1 0 1,0 2,0a1,1 0 1,0 -2,0z" android:fillColor="@color/ultra_lens_dot"/></group>
+        <group android:translateX="194" android:translateY="254" android:scaleX="1.8" android:scaleY="1.8"><path android:pathData="M-1,0a1,1 0 1,0 2,0a1,1 0 1,0 -2,0z" android:fillColor="@color/ultra_lens_spark"/></group>
+        <group android:translateX="196" android:translateY="370" android:scaleX="53" android:scaleY="53"><path android:pathData="M-1,0a1,1 0 1,0 2,0a1,1 0 1,0 -2,0z" android:fillColor="@color/ultra_g_ring"/></group>
+        <group android:translateX="196" android:translateY="370" android:scaleX="45" android:scaleY="45"><path android:pathData="M-1,0a1,1 0 1,0 2,0a1,1 0 1,0 -2,0z" android:fillColor="@color/ultra_lens_body"/></group>
+        <group android:translateX="196" android:translateY="370" android:scaleX="37" android:scaleY="37"><path android:pathData="M-1,0a1,1 0 1,0 2,0a1,1 0 1,0 -2,0z" android:fillColor="@color/ultra_g_glass"/></group>
+        <group android:translateX="196" android:translateY="370" android:scaleX="23" android:scaleY="23"><path android:pathData="M-1,0a1,1 0 1,0 2,0a1,1 0 1,0 -2,0z" android:fillColor="@color/ultra_lens_core"/></group>
+        <group android:translateX="188" android:translateY="362" android:scaleX="14" android:scaleY="14"><path android:pathData="M-1,0a1,1 0 1,0 2,0a1,1 0 1,0 -2,0z" android:fillColor="@color/ultra_g_refl"/></group>
+        <group android:translateX="196" android:translateY="370" android:scaleX="5" android:scaleY="5"><path android:pathData="M-1,0a1,1 0 1,0 2,0a1,1 0 1,0 -2,0z" android:fillColor="@color/ultra_lens_dot"/></group>
+        <group android:translateX="194" android:translateY="368" android:scaleX="1.8" android:scaleY="1.8"><path android:pathData="M-1,0a1,1 0 1,0 2,0a1,1 0 1,0 -2,0z" android:fillColor="@color/ultra_lens_spark"/></group>
+        <group android:translateX="322" android:translateY="168" android:scaleX="33" android:scaleY="33"><path android:pathData="M-1,0a1,1 0 1,0 2,0a1,1 0 1,0 -2,0z" android:fillColor="@color/ultra_g_ring"/></group>
+        <group android:translateX="322" android:translateY="168" android:scaleX="27" android:scaleY="27"><path android:pathData="M-1,0a1,1 0 1,0 2,0a1,1 0 1,0 -2,0z" android:fillColor="@color/ultra_lens_body"/></group>
+        <group android:translateX="322" android:translateY="168" android:scaleX="22" android:scaleY="22"><path android:pathData="M-1,0a1,1 0 1,0 2,0a1,1 0 1,0 -2,0z" android:fillColor="@color/ultra_g_glass"/></group>
+        <group android:translateX="317" android:translateY="163" android:scaleX="8" android:scaleY="8"><path android:pathData="M-1,0a1,1 0 1,0 2,0a1,1 0 1,0 -2,0z" android:fillColor="@color/ultra_g_refl"/></group>
+        <group android:translateX="322" android:translateY="168" android:scaleX="4" android:scaleY="4"><path android:pathData="M-1,0a1,1 0 1,0 2,0a1,1 0 1,0 -2,0z" android:fillColor="@color/ultra_lens_core"/></group>
+        <group android:translateX="322" android:translateY="344" android:scaleX="33" android:scaleY="33"><path android:pathData="M-1,0a1,1 0 1,0 2,0a1,1 0 1,0 -2,0z" android:fillColor="@color/ultra_g_ring"/></group>
+        <group android:translateX="322" android:translateY="344" android:scaleX="27" android:scaleY="27"><path android:pathData="M-1,0a1,1 0 1,0 2,0a1,1 0 1,0 -2,0z" android:fillColor="@color/ultra_lens_body"/></group>
+        <group android:translateX="322" android:translateY="344" android:scaleX="22" android:scaleY="22"><path android:pathData="M-1,0a1,1 0 1,0 2,0a1,1 0 1,0 -2,0z" android:fillColor="@color/ultra_g_glass"/></group>
+        <group android:translateX="317" android:translateY="339" android:scaleX="8" android:scaleY="8"><path android:pathData="M-1,0a1,1 0 1,0 2,0a1,1 0 1,0 -2,0z" android:fillColor="@color/ultra_g_refl"/></group>
+        <group android:translateX="322" android:translateY="344" android:scaleX="4" android:scaleY="4"><path android:pathData="M-1,0a1,1 0 1,0 2,0a1,1 0 1,0 -2,0z" android:fillColor="@color/ultra_lens_core"/></group>
+        <group android:translateX="322" android:translateY="256" android:scaleX="16" android:scaleY="16"><path android:pathData="M-1,0a1,1 0 1,0 2,0a1,1 0 1,0 -2,0z" android:fillColor="@color/ultra_g_ring"/></group>
+        <group android:translateX="322" android:translateY="256" android:scaleX="11" android:scaleY="11"><path android:pathData="M-1,0a1,1 0 1,0 2,0a1,1 0 1,0 -2,0z" android:fillColor="@color/ultra_flash_outer"/></group>
+        <group android:translateX="322" android:translateY="256" android:scaleX="8" android:scaleY="8"><path android:pathData="M-1,0a1,1 0 1,0 2,0a1,1 0 1,0 -2,0z" android:fillColor="@color/ultra_flash_inner"/></group>
+        <group android:translateX="320" android:translateY="254" android:scaleX="3.5" android:scaleY="3.5"><path android:pathData="M-1,0a1,1 0 1,0 2,0a1,1 0 1,0 -2,0z" android:fillColor="#FFFFFF"/></group>
+    </group>
+</vector>

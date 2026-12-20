@@ -1,0 +1,798 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Projeto Câmera Ultra — Mapa Interativo</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            industrial: {
+              950: '#0b0c0d',
+              900: '#111315',
+              850: '#16191c',
+              800: '#1c2024',
+              700: '#272c32',
+              600: '#353c45',
+            },
+            moss: {
+              400: '#7da178',
+              500: '#5e8259',
+              600: '#496745',
+              900: '#1a2619',
+            },
+            amberclay: {
+              400: '#d98c5f',
+              500: '#c47145',
+              600: '#a45a33',
+              900: '#2b1b13',
+            },
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    body {
+      background-color: #0b0c0d;
+      color: #e4e6e9;
+      background-image:
+        radial-gradient(circle at 12% 8%, rgba(94, 130, 89, 0.08), transparent 36%),
+        radial-gradient(circle at 88% 12%, rgba(196, 113, 69, 0.07), transparent 32%);
+      min-height: 100vh;
+    }
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #111315; }
+    ::-webkit-scrollbar-thumb { background: #272c32; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #353c45; }
+    .toast-enter { animation: toastSlideUp 0.25s ease forwards; }
+    @keyframes toastSlideUp {
+      from { opacity: 0; transform: translateY(12px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .drawer-backdrop { transition: opacity 0.2s ease; }
+    .drawer-panel { transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1); }
+  </style>
+</head>
+<body class="font-sans antialiased selection:bg-moss-600/40 selection:text-white">
+
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-8">
+
+    <!-- 1. CABEÇALHO / DASHBOARD HERO -->
+    <header class="rounded-2xl bg-industrial-900/90 border border-industrial-700/80 p-5 sm:p-7 shadow-2xl relative overflow-hidden">
+      <div class="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-moss-500 via-industrial-600 to-amberclay-500"></div>
+
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-5">
+        <div class="space-y-3">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-industrial-800 border border-moss-500/40 flex items-center justify-center text-moss-400 shrink-0">
+              <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="9" />
+                <circle cx="12" cy="12" r="4" />
+                <path d="M12 3v2M12 19v2M3 12h2M19 12h2" />
+              </svg>
+            </div>
+            <div>
+              <h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-white">Projeto Câmera Ultra</h1>
+              <p class="text-xs sm:text-sm text-zinc-400">Mapa interativo autossuficiente — documentação, fontes Java, scripts, APKs e evidências</p>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2 pt-1">
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-mono bg-industrial-800 border border-industrial-700 text-zinc-200">
+              <span class="w-1.5 h-1.5 rounded-full bg-moss-400"></span>
+              br.camera.ultra
+            </span>
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-mono bg-industrial-800 border border-industrial-700 text-zinc-200">
+              <span class="w-1.5 h-1.5 rounded-full bg-moss-400"></span>
+              br.camera.ultraassistant
+            </span>
+            <span id="versionBadge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-mono bg-amberclay-900/70 border border-amberclay-500/40 text-amberclay-400">
+              Versão Atual: carregando...
+            </span>
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-mono bg-moss-900/70 border border-moss-500/40 text-moss-400">
+              Target: S25 Ultra
+            </span>
+            <a id="repoLinkBadge" href="#" target="_blank" rel="noopener noreferrer" class="hidden inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-mono bg-industrial-800 hover:bg-industrial-700 border border-industrial-600 text-zinc-200 transition">
+              GitHub ↗
+            </a>
+          </div>
+        </div>
+
+        <div class="w-full lg:w-80 xl:w-96 space-y-2">
+          <label for="searchInput" class="sr-only">Buscar pastas, arquivos ou regras</label>
+          <div class="relative">
+            <svg class="w-4 h-4 text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="11" cy="11" r="8" />
+              <path d="m21 21-4.3-4.3" />
+            </svg>
+            <input
+              id="searchInput"
+              type="text"
+              placeholder="Buscar pasta, arquivo, chave ou regra..."
+              class="w-full pl-10 pr-9 py-2.5 rounded-xl bg-industrial-950 border border-industrial-700 text-sm text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-moss-500 focus:ring-1 focus:ring-moss-500/50 transition"
+            />
+            <button id="clearSearchBtn" type="button" title="Limpar busca" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-md text-zinc-500 hover:text-zinc-200 hover:bg-industrial-800">
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                <path d="M18 6 6 18M6 6l12 12" />
+              </svg>
+            </button>
+          </div>
+          <div class="flex items-center justify-between text-[11px] text-zinc-500 px-1">
+            <span id="searchStats">Exibindo todos os itens do mapa</span>
+            <button id="toggleAllFoldersBtn" type="button" class="text-moss-400 hover:text-moss-300 font-medium transition">
+              Expandir tudo
+            </button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Aviso caso aberto via file:// -->
+    <div id="localFileNotice" class="hidden rounded-xl bg-amberclay-900/35 border border-amberclay-500/40 px-4 py-3 text-xs text-zinc-300">
+      <strong class="text-amberclay-400">Modo local (file://):</strong> o navegador bloqueia <code class="font-mono">fetch()</code> em arquivos locais, então os links relativos continuam funcionando normalmente, mas a leitura dinâmica de <code class="font-mono">manifest.json</code> e <code class="font-mono">CHANGELOG_AUDITAVEL.md</code> fica ativa apenas na versão online (GitHub Pages) ou via servidor local.
+    </div>
+
+    <!-- 2. DOWNLOADS (GITHUB RELEASES) -->
+    <section id="downloadsSection" class="space-y-3 hidden">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+        <div>
+          <h2 class="text-lg font-semibold text-white flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-amberclay-400"></span>
+            Downloads (GitHub Releases)
+          </h2>
+          <p class="text-xs text-zinc-400">APKs finais assinados com a mesma chave (<code class="font-mono text-zinc-300">clone.jks</code>). Instale o Câmera Ultra e o Assistente juntos.</p>
+        </div>
+      </div>
+      <div id="downloadsGrid" class="grid grid-cols-1 md:grid-cols-3 gap-4"></div>
+    </section>
+
+    <!-- 3. MAPA INTERATIVO DA PASTA -->
+    <section class="space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+        <div>
+          <h2 class="text-lg font-semibold text-white flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-moss-400"></span>
+            Mapa Interativo da Pasta
+          </h2>
+          <p class="text-xs text-zinc-400">Clique em uma pasta para expandir/recolher ou em qualquer arquivo para visualizar o conteúdo e links.</p>
+        </div>
+        <div class="flex items-center gap-2 text-[11px] font-mono text-zinc-400">
+          <span class="px-2 py-0.5 rounded bg-industrial-900 border border-industrial-700" id="totalFoldersBadge">0 pastas</span>
+          <span class="px-2 py-0.5 rounded bg-industrial-900 border border-industrial-700" id="totalFilesBadge">0 itens</span>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <aside class="lg:col-span-4 rounded-2xl bg-industrial-900/90 border border-industrial-700/80 p-4 flex flex-col max-h-[640px]">
+          <div class="flex items-center justify-between pb-3 mb-3 border-b border-industrial-800">
+            <span class="text-xs font-semibold uppercase tracking-wider text-zinc-400">Estrutura (./)</span>
+            <span class="text-[11px] font-mono text-moss-400">raiz do projeto</span>
+          </div>
+          <div id="fileTree" class="space-y-1.5 overflow-y-auto pr-1 text-sm"></div>
+        </aside>
+
+        <div class="lg:col-span-8 space-y-4" id="cardsContainer"></div>
+      </div>
+    </section>
+
+    <!-- 4. CHANGELOG AUDITÁVEL (DINÂMICO) -->
+    <section id="changelogSection" class="rounded-2xl bg-industrial-900/90 border border-industrial-700/80 p-5 sm:p-6 space-y-3 hidden">
+      <div class="flex items-center justify-between gap-3">
+        <div>
+          <h2 class="text-lg font-semibold text-white flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-moss-400"></span>
+            Últimas Entradas do CHANGELOG_AUDITAVEL.md
+          </h2>
+          <p class="text-xs text-zinc-400">Carregado automaticamente do arquivo Markdown do repositório.</p>
+        </div>
+        <button id="toggleChangelogBtn" type="button" class="px-3 py-1.5 rounded-lg bg-industrial-800 hover:bg-industrial-700 border border-industrial-600 text-xs font-medium text-zinc-200 transition">
+          Recolher
+        </button>
+      </div>
+      <pre id="changelogPreview" class="p-4 rounded-xl bg-industrial-950 border border-industrial-800 font-mono text-xs text-zinc-300 overflow-x-auto whitespace-pre-wrap max-h-96 overflow-y-auto leading-relaxed"></pre>
+    </section>
+
+    <!-- 5. REGRAS INEGOCIÁVEIS DO PROJETO -->
+    <section class="space-y-4">
+      <div>
+        <h2 class="text-lg font-semibold text-white flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-amberclay-400"></span>
+          Regras Inegociáveis do Projeto
+        </h2>
+        <p class="text-xs text-zinc-400">Restrições críticas de segurança, assinatura, verificação e privacidade.</p>
+      </div>
+      <div id="rulesGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+    </section>
+
+    <!-- 6. COMO RETOMAR O TRABALHO + COMANDOS -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+      <div class="lg:col-span-7 rounded-2xl bg-industrial-900/90 border border-industrial-700/80 p-5 sm:p-6 space-y-5">
+        <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
+          <div>
+            <h2 class="text-lg font-semibold text-white">Checklist Rápido de Publicação / Build</h2>
+            <p class="text-xs sm:text-sm text-zinc-400 mt-1">Fluxo padrão ao concluir uma entrega no S25 Ultra.</p>
+          </div>
+          <div class="text-right shrink-0">
+            <span id="progressLabel" class="text-xs font-mono text-moss-400">0/3 concluídos</span>
+            <div class="w-28 h-1.5 bg-industrial-800 rounded-full overflow-hidden mt-1.5">
+              <div id="progressBar" class="h-full bg-moss-500 transition-all duration-300" style="width: 0%"></div>
+            </div>
+          </div>
+        </div>
+        <div id="checklistContainer" class="space-y-3"></div>
+        <div class="flex items-center justify-between pt-2 border-t border-industrial-800 text-[11px] text-zinc-500">
+          <span>Progresso salvo automaticamente no navegador (localStorage).</span>
+          <button id="resetChecklistBtn" type="button" class="text-amberclay-400 hover:text-amberclay-300 transition">Resetar checklist</button>
+        </div>
+      </div>
+
+      <div class="lg:col-span-5 rounded-2xl bg-industrial-900/90 border border-industrial-700/80 p-5 sm:p-6 flex flex-col justify-between space-y-5">
+        <div class="space-y-4">
+          <div>
+            <h2 class="text-lg font-semibold text-white flex items-center gap-2">
+              <svg class="w-4 h-4 text-moss-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polyline points="4 17 10 11 4 5" />
+                <line x1="12" y1="19" x2="20" y2="19" />
+              </svg>
+              Comandos de Build e Publicação
+            </h2>
+            <p class="text-xs text-zinc-400 mt-1">Use <code class="font-mono text-zinc-300">publicar.ps1</code> após atualizar o <code class="font-mono text-zinc-300">CHANGELOG_AUDITAVEL.md</code>.</p>
+          </div>
+          <div id="commandsContainer" class="space-y-2.5"></div>
+        </div>
+        <div class="rounded-xl bg-amberclay-900/35 border border-amberclay-500/30 p-3.5 text-xs text-zinc-300 flex items-start gap-2.5">
+          <svg class="w-4 h-4 text-amberclay-400 shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="10" />
+            <line x1="12" y1="8" x2="12" y2="12" />
+            <line x1="12" y1="16" x2="12.01" y2="16" />
+          </svg>
+          <div>
+            <strong class="text-amberclay-400">Segurança:</strong> chaves <code class="font-mono text-zinc-100">.jks</code> e senhas nunca sobem para o repositório público.
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <footer class="pt-4 pb-8 border-t border-industrial-800 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-zinc-500">
+      <span>Projeto Câmera Ultra — Painel dinâmico (<code class="font-mono text-zinc-400">index.html</code>)</span>
+      <span id="generatedAtLabel">Atualizado automaticamente via manifest.json</span>
+    </footer>
+  </div>
+
+  <!-- DRAWER LATERAL COM LEITOR INTEGRADO -->
+  <div id="fileDrawerWrapper" class="fixed inset-0 z-50 hidden" aria-hidden="true">
+    <div id="drawerBackdrop" class="drawer-backdrop fixed inset-0 bg-black/70 backdrop-blur-sm opacity-0"></div>
+    <div id="drawerPanel" class="drawer-panel fixed inset-y-0 right-0 w-full max-w-xl bg-industrial-900 border-l border-industrial-700 shadow-2xl translate-x-full flex flex-col">
+      <div class="p-5 border-b border-industrial-800 flex items-start justify-between gap-4">
+        <div class="flex items-start gap-3 min-w-0">
+          <div id="drawerIcon" class="w-10 h-10 rounded-xl bg-industrial-800 border border-industrial-700 flex items-center justify-center text-lg shrink-0"></div>
+          <div class="min-w-0">
+            <span id="drawerCategory" class="text-[11px] font-mono uppercase tracking-wider text-moss-400"></span>
+            <h3 id="drawerTitle" class="text-base font-semibold text-white break-words"></h3>
+          </div>
+        </div>
+        <button id="closeDrawerBtn" type="button" class="p-2 rounded-lg text-zinc-400 hover:text-white hover:bg-industrial-800 transition shrink-0" aria-label="Fechar painel">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M18 6 6 18M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="p-5 space-y-4 overflow-y-auto flex-1">
+        <div class="space-y-1.5">
+          <span class="text-xs font-medium text-zinc-400">Caminho relativo</span>
+          <div class="p-3 rounded-xl bg-industrial-950 border border-industrial-700 font-mono text-xs text-moss-400 break-all" id="drawerPath"></div>
+        </div>
+
+        <div class="flex flex-wrap gap-2">
+          <button id="copyPathBtn" type="button" class="flex-1 min-w-[130px] flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-industrial-800 hover:bg-industrial-700 border border-industrial-600 text-xs font-medium text-zinc-100 transition">
+            <span id="copyPathText">Copiar Caminho</span>
+          </button>
+          <a id="openFileLink" href="#" target="_blank" rel="noopener noreferrer" class="flex-1 min-w-[130px] flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-moss-600 hover:bg-moss-500 text-xs font-medium text-white transition">
+            Abrir Arquivo ↗
+          </a>
+          <a id="githubFileLink" href="#" target="_blank" rel="noopener noreferrer" class="hidden flex-1 min-w-[130px] flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-industrial-800 hover:bg-industrial-700 border border-industrial-600 text-xs font-medium text-zinc-100 transition">
+            Ver no GitHub ↗
+          </a>
+        </div>
+
+        <div class="space-y-1.5">
+          <span class="text-xs font-medium text-zinc-400">Descrição</span>
+          <div class="p-3.5 rounded-xl bg-industrial-950/70 border border-industrial-800 text-xs text-zinc-300 leading-relaxed" id="drawerDesc"></div>
+        </div>
+
+        <div id="drawerPreviewWrapper" class="space-y-1.5 hidden">
+          <span class="text-xs font-medium text-zinc-400">Prévia do arquivo</span>
+          <div id="drawerPreviewBody" class="rounded-xl bg-industrial-950 border border-industrial-800 p-3.5 max-h-80 overflow-auto"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 space-y-2 pointer-events-none"></div>
+
+  <script>
+    let PROJECT_MAP = [
+      { id: 'root-changelog', type: 'file', name: 'CHANGELOG_AUDITAVEL.md', path: './CHANGELOG_AUDITAVEL.md', icon: '📝', category: 'Raiz / Histórico', tag: 'auditável', tagColor: 'amber', description: 'Histórico cronológico versionado com evidências reais no S25 Ultra.' },
+      { id: 'root-readme', type: 'file', name: 'README.md', path: './README.md', icon: '📘', category: 'Raiz / Guia', tag: 'regras', tagColor: 'moss', description: 'Guia principal e regras inegociáveis do projeto.' }
+    ];
+
+    const RULES = [
+      { num: '01', title: 'Pacotes ativos', text: 'br.camera.ultra + br.camera.ultraassistant. Nunca mexer em br.clone.camera, br.clone.camer2 (backup) ou na câmera original da Samsung.' },
+      { num: '02', title: 'Assinatura', text: 'Sempre assinar câmera e assistente com clone.jks. Nunca imprimir ou publicar a senha. Nunca desinstalar sem perguntar.' },
+      { num: '03', title: 'Sem root', text: 'SYSTEM_CAMERA não é concedível.' },
+      { num: '04', title: 'Smali + Java', text: 'Antes de editar qualquer .smali, copiar para <arquivo>.antes_<tema>.smali. Preferir lógica nova em Java (02_codigo_fonte/jv/) e gancho mínimo no smali.' },
+      { num: '05', title: 'Verificação', text: 'Após cada build, instalar, abrir e checar logcat por FATAL EXCEPTION|VerifyError. Só declarar "funciona" com evidência real do aparelho.' },
+      { num: '06', title: 'Privacidade', text: 'Não instalar/tocar na tela com o usuário usando a câmera; apagar capturas temporárias após inspecionar. Vídeos de teste ficam em DCIM/Camera.' }
+    ];
+
+    const CHECKLIST_ITEMS = [
+      { id: 'step-build', title: 'Compilar e assinar APK com build_agy.ps1', desc: 'Verificar logcat sem FATAL EXCEPTION|VerifyError no S25 Ultra.' },
+      { id: 'step-changelog', title: 'Atualizar CHANGELOG_AUDITAVEL.md', desc: 'Registrar versão, arquivos alterados, chaves debug.clone.* e evidências medidas.' },
+      { id: 'step-publish', title: 'Rodar 03_scripts_build/publicar.ps1', desc: 'Regenera manifest.json, aplica trava anti-vazamento e publica no GitHub Pages.' }
+    ];
+
+    const BUILD_COMMANDS = [
+      '02_codigo_fonte\\jv\\compile.ps1',
+      '03_scripts_build\\build_agy.ps1',
+      '03_scripts_build\\publicar.ps1',
+      '03_scripts_build\\publicar.ps1 -UploadRelease'
+    ];
+
+    const STORAGE_KEY = 'camera_ultra_checklist_v2';
+    let searchQuery = '';
+    let allExpanded = false;
+    let currentDrawerItem = null;
+    let repoBaseUrl = '';
+
+    function loadChecklistState() {
+      try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}'); } catch { return {}; }
+    }
+    function saveChecklistState(state) {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch {}
+    }
+
+    function showToast(message, type = 'moss') {
+      const container = document.getElementById('toastContainer');
+      const el = document.createElement('div');
+      const borderColor = type === 'amber' ? 'border-amberclay-500/60 text-amberclay-400' : 'border-moss-500/60 text-moss-400';
+      el.className = `toast-enter px-4 py-2.5 rounded-xl bg-industrial-900 border ${borderColor} text-xs font-medium shadow-xl flex items-center gap-2 pointer-events-auto`;
+      el.innerHTML = `<span class="w-1.5 h-1.5 rounded-full ${type === 'amber' ? 'bg-amberclay-400' : 'bg-moss-400'}"></span><span>${escapeHtml(message)}</span>`;
+      container.appendChild(el);
+      setTimeout(() => { el.remove(); }, 2200);
+    }
+
+    function copyText(text, label = 'Copiado!') {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); showToast(label, 'moss'); return true; }
+      catch { showToast('Não foi possível copiar.', 'amber'); return false; }
+      finally { document.body.removeChild(ta); }
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function getFilteredMap() {
+      const q = searchQuery.trim().toLowerCase();
+      if (!q) return PROJECT_MAP;
+      return PROJECT_MAP.map(node => {
+        if (node.type === 'file') {
+          const hay = `${node.name} ${node.path} ${node.description} ${node.category}`.toLowerCase();
+          return hay.includes(q) ? node : null;
+        }
+        const folderMatches = `${node.name} ${node.summary}`.toLowerCase().includes(q);
+        const matchingChildren = (node.children || []).filter(ch => {
+          const hay = `${ch.name} ${ch.path} ${ch.description} ${ch.category || ''} ${ch.tag || ''}`.toLowerCase();
+          return hay.includes(q);
+        });
+        if (folderMatches || matchingChildren.length > 0) {
+          return { ...node, open: true, children: matchingChildren.length > 0 ? matchingChildren : node.children };
+        }
+        return null;
+      }).filter(Boolean);
+    }
+
+    function renderCounts() {
+      const folders = PROJECT_MAP.filter(n => n.type === 'folder').length;
+      const files = PROJECT_MAP.reduce((acc, n) => acc + (n.type === 'file' ? 1 : (n.children || []).length), 0);
+      document.getElementById('totalFoldersBadge').textContent = `${folders} pastas`;
+      document.getElementById('totalFilesBadge').textContent = `${files} itens`;
+    }
+
+    function renderFileTree() {
+      const treeEl = document.getElementById('fileTree');
+      const filtered = getFilteredMap();
+      treeEl.innerHTML = '';
+      if (filtered.length === 0) {
+        treeEl.innerHTML = `<div class="text-xs text-zinc-500 py-6 text-center">Nenhum item encontrado.</div>`;
+        return;
+      }
+      filtered.forEach(node => {
+        if (node.type === 'file') {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-left hover:bg-industrial-800/80 text-zinc-200 transition group';
+          btn.innerHTML = `<span class="text-sm shrink-0">${node.icon}</span><span class="font-mono text-xs truncate group-hover:text-moss-400 transition">${escapeHtml(node.name)}</span>`;
+          btn.addEventListener('click', () => openDrawer(node));
+          treeEl.appendChild(btn);
+        } else {
+          const wrapper = document.createElement('div');
+          wrapper.className = 'space-y-1';
+          const header = document.createElement('button');
+          header.type = 'button';
+          header.className = 'w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-left hover:bg-industrial-800/70 transition';
+          header.innerHTML = `
+            <div class="flex items-center gap-2 min-w-0">
+              <svg class="w-3.5 h-3.5 text-zinc-500 transition-transform duration-200 ${node.open ? 'rotate-90 text-moss-400' : ''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="9 18 15 12 9 6" /></svg>
+              <span class="text-sm shrink-0">${node.icon}</span>
+              <span class="font-mono text-xs font-medium text-zinc-100 truncate">${escapeHtml(node.name)}</span>
+            </div>
+            <span class="text-[10px] font-mono text-zinc-500 shrink-0">${(node.children || []).length}</span>
+          `;
+          header.addEventListener('click', () => {
+            const target = PROJECT_MAP.find(p => p.id === node.id);
+            if (target) target.open = !target.open;
+            renderFileTree();
+            renderCards();
+          });
+          wrapper.appendChild(header);
+          if (node.open) {
+            const list = document.createElement('div');
+            list.className = 'ml-5 pl-3 border-l border-industrial-800 space-y-0.5';
+            (node.children || []).forEach(ch => {
+              const itemBtn = document.createElement('button');
+              itemBtn.type = 'button';
+              itemBtn.className = 'w-full flex items-center gap-2 px-2 py-1.5 rounded-md text-left hover:bg-industrial-800/70 text-zinc-300 hover:text-moss-400 transition';
+              itemBtn.innerHTML = `<span class="text-xs shrink-0">${ch.icon}</span><span class="font-mono text-[11px] truncate">${escapeHtml(ch.name)}</span>`;
+              itemBtn.addEventListener('click', () => openDrawer(ch));
+              list.appendChild(itemBtn);
+            });
+            wrapper.appendChild(list);
+          }
+          treeEl.appendChild(wrapper);
+        }
+      });
+    }
+
+    function renderCards() {
+      const container = document.getElementById('cardsContainer');
+      const filtered = getFilteredMap();
+      container.innerHTML = '';
+      const statsEl = document.getElementById('searchStats');
+      if (searchQuery.trim()) {
+        const count = filtered.reduce((acc, n) => acc + (n.type === 'file' ? 1 : (n.children || []).length), 0);
+        statsEl.textContent = `${count} resultado(s) para "${searchQuery.trim()}"`;
+      } else {
+        statsEl.textContent = 'Exibindo todos os itens do mapa';
+      }
+      if (filtered.length === 0) {
+        container.innerHTML = `<div class="rounded-2xl bg-industrial-900/70 border border-dashed border-industrial-700 p-10 text-center text-sm text-zinc-400">Nenhum item corresponde ao filtro.</div>`;
+        return;
+      }
+      filtered.forEach(node => {
+        if (node.type === 'file') {
+          const card = document.createElement('button');
+          card.type = 'button';
+          card.className = 'w-full text-left rounded-2xl bg-industrial-900/90 hover:bg-industrial-850 border border-industrial-700/80 hover:border-amberclay-500/50 p-4 sm:p-5 transition group';
+          card.innerHTML = `
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div class="flex items-center gap-3 min-w-0">
+                <span class="w-9 h-9 rounded-xl bg-industrial-800 border border-industrial-700 flex items-center justify-center text-base shrink-0">${node.icon}</span>
+                <div class="min-w-0">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="font-mono text-sm font-semibold text-white group-hover:text-amberclay-400 transition">${escapeHtml(node.name)}</span>
+                    ${node.tag ? `<span class="px-2 py-0.5 rounded-md text-[10px] font-mono bg-amberclay-900/70 border border-amberclay-500/40 text-amberclay-400">${escapeHtml(node.tag)}</span>` : ''}
+                  </div>
+                  <p class="text-xs text-zinc-400 mt-0.5 line-clamp-2">${escapeHtml(node.description)}</p>
+                </div>
+              </div>
+              <span class="text-xs font-mono text-zinc-500 group-hover:text-zinc-200 shrink-0">Visualizar →</span>
+            </div>
+          `;
+          card.addEventListener('click', () => openDrawer(node));
+          container.appendChild(card);
+        } else {
+          const folderCard = document.createElement('div');
+          folderCard.className = 'rounded-2xl bg-industrial-900/90 border border-industrial-700/80 overflow-hidden';
+          const headerBtn = document.createElement('button');
+          headerBtn.type = 'button';
+          headerBtn.className = 'w-full flex items-center justify-between gap-3 p-4 text-left hover:bg-industrial-850/70 transition';
+          headerBtn.innerHTML = `
+            <div class="flex items-center gap-3 min-w-0">
+              <span class="w-9 h-9 rounded-xl bg-industrial-800 border border-industrial-700 flex items-center justify-center text-base shrink-0">${node.icon}</span>
+              <div class="min-w-0">
+                <h3 class="font-mono text-sm font-semibold text-white truncate">${escapeHtml(node.name)}</h3>
+                <p class="text-xs text-zinc-400 truncate">${escapeHtml(node.summary)}</p>
+              </div>
+            </div>
+            <div class="flex items-center gap-2.5 shrink-0">
+              <span class="px-2 py-0.5 rounded-md text-[11px] font-mono bg-industrial-800 border border-industrial-700 text-zinc-300">${(node.children || []).length} itens</span>
+              <svg class="w-4 h-4 text-zinc-400 transition-transform duration-200 ${node.open ? 'rotate-180 text-moss-400' : ''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9" /></svg>
+            </div>
+          `;
+          headerBtn.addEventListener('click', () => {
+            const target = PROJECT_MAP.find(p => p.id === node.id);
+            if (target) target.open = !target.open;
+            renderFileTree();
+            renderCards();
+          });
+          folderCard.appendChild(headerBtn);
+          if (node.open) {
+            const grid = document.createElement('div');
+            grid.className = 'p-4 pt-1 border-t border-industrial-800/80 grid grid-cols-1 sm:grid-cols-2 gap-2.5 bg-industrial-950/40';
+            (node.children || []).forEach(ch => {
+              const item = document.createElement('button');
+              item.type = 'button';
+              item.className = 'text-left p-3 rounded-xl bg-industrial-900 hover:bg-industrial-800 border border-industrial-800 hover:border-moss-500/50 transition flex items-start gap-2.5 group';
+              item.innerHTML = `
+                <span class="text-sm mt-0.5 shrink-0">${ch.icon}</span>
+                <div class="min-w-0 flex-1">
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <span class="font-mono text-xs font-medium text-zinc-100 group-hover:text-moss-400 transition break-all">${escapeHtml(ch.name)}</span>
+                  </div>
+                  <p class="text-[11px] text-zinc-400 mt-1 line-clamp-2">${escapeHtml(ch.description)}</p>
+                </div>
+              `;
+              item.addEventListener('click', () => openDrawer(ch));
+              grid.appendChild(item);
+            });
+            folderCard.appendChild(grid);
+          }
+          container.appendChild(folderCard);
+        }
+      });
+    }
+
+    function renderDownloads(downloads) {
+      if (!downloads || downloads.length === 0) return;
+      const sec = document.getElementById('downloadsSection');
+      const grid = document.getElementById('downloadsGrid');
+      sec.classList.remove('hidden');
+      grid.innerHTML = '';
+      downloads.forEach(d => {
+        const card = document.createElement('div');
+        card.className = 'rounded-2xl bg-industrial-900/90 border border-industrial-700/80 p-4 flex flex-col justify-between gap-3';
+        const btnHtml = d.url
+          ? `<a href="${escapeHtml(d.url)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center gap-2 px-3 py-2 rounded-xl bg-amberclay-600 hover:bg-amberclay-500 text-xs font-medium text-white transition">Baixar APK (${escapeHtml(d.size)}) ↓</a>`
+          : `<span class="inline-flex items-center justify-center px-3 py-2 rounded-xl bg-industrial-800 text-xs font-mono text-zinc-400">Disponível na Release (${escapeHtml(d.size)})</span>`;
+        card.innerHTML = `
+          <div class="space-y-1">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-sm font-semibold text-white">${escapeHtml(d.label)}</span>
+              <span class="text-[11px] font-mono text-amberclay-400">${escapeHtml(d.size)}</span>
+            </div>
+            <p class="text-xs text-zinc-400">${escapeHtml(d.description)}</p>
+          </div>
+          ${btnHtml}
+        `;
+        grid.appendChild(card);
+      });
+    }
+
+    function renderRules() {
+      const q = searchQuery.trim().toLowerCase();
+      const grid = document.getElementById('rulesGrid');
+      grid.innerHTML = '';
+      const filteredRules = q ? RULES.filter(r => `${r.title} ${r.text}`.toLowerCase().includes(q)) : RULES;
+      filteredRules.forEach(rule => {
+        const card = document.createElement('div');
+        card.className = 'rounded-2xl bg-industrial-900/90 border border-industrial-700/80 p-4 sm:p-5 space-y-2';
+        card.innerHTML = `
+          <span class="font-mono text-xs font-semibold text-amberclay-400 bg-amberclay-900/60 border border-amberclay-500/30 px-2 py-0.5 rounded-md">REGRA ${rule.num}</span>
+          <h3 class="text-sm font-semibold text-white">${escapeHtml(rule.title)}</h3>
+          <p class="text-xs text-zinc-400 leading-relaxed">${escapeHtml(rule.text)}</p>
+        `;
+        grid.appendChild(card);
+      });
+    }
+
+    function renderChecklist() {
+      const container = document.getElementById('checklistContainer');
+      const state = loadChecklistState();
+      container.innerHTML = '';
+      let doneCount = 0;
+      CHECKLIST_ITEMS.forEach((item, idx) => {
+        const checked = !!state[item.id];
+        if (checked) doneCount++;
+        const row = document.createElement('label');
+        row.className = `flex items-start gap-3.5 p-3.5 rounded-xl border cursor-pointer transition select-none ${checked ? 'bg-moss-900/30 border-moss-500/40' : 'bg-industrial-950/60 border-industrial-800 hover:border-industrial-600'}`;
+        row.innerHTML = `
+          <input type="checkbox" ${checked ? 'checked' : ''} class="mt-0.5 w-4 h-4 rounded accent-[#5e8259] cursor-pointer shrink-0" />
+          <div class="space-y-0.5 flex-1">
+            <div class="flex items-center gap-2">
+              <span class="text-[11px] font-mono text-zinc-500">0${idx + 1}.</span>
+              <span class="text-sm font-medium ${checked ? 'line-through text-zinc-400' : 'text-zinc-100'}">${escapeHtml(item.title)}</span>
+            </div>
+            <p class="text-xs ${checked ? 'text-zinc-500' : 'text-zinc-400'}">${escapeHtml(item.desc)}</p>
+          </div>
+        `;
+        row.querySelector('input').addEventListener('change', e => {
+          const next = loadChecklistState();
+          next[item.id] = e.target.checked;
+          saveChecklistState(next);
+          renderChecklist();
+        });
+        container.appendChild(row);
+      });
+      const pct = Math.round((doneCount / CHECKLIST_ITEMS.length) * 100);
+      document.getElementById('progressLabel').textContent = `${doneCount}/${CHECKLIST_ITEMS.length} concluídos`;
+      document.getElementById('progressBar').style.width = `${pct}%`;
+    }
+
+    function renderCommands() {
+      const container = document.getElementById('commandsContainer');
+      container.innerHTML = '';
+      BUILD_COMMANDS.forEach(cmd => {
+        const box = document.createElement('div');
+        box.className = 'flex items-center justify-between gap-2 p-2.5 pl-3.5 rounded-xl bg-industrial-950 border border-industrial-800';
+        box.innerHTML = `<code class="font-mono text-[11px] sm:text-xs text-moss-400 break-all">${escapeHtml(cmd)}</code><button type="button" class="px-2.5 py-1.5 rounded-lg bg-industrial-800 hover:bg-industrial-700 text-[11px] font-medium text-zinc-200 transition shrink-0">Copiar</button>`;
+        box.querySelector('button').addEventListener('click', () => copyText(cmd, 'Comando copiado!'));
+        container.appendChild(box);
+      });
+    }
+
+    async function openDrawer(item) {
+      currentDrawerItem = item;
+      document.getElementById('drawerIcon').textContent = item.icon || '📄';
+      document.getElementById('drawerCategory').textContent = item.category || 'Arquivo';
+      document.getElementById('drawerTitle').textContent = item.name;
+      document.getElementById('drawerPath').textContent = item.path;
+      document.getElementById('drawerDesc').textContent = item.description || '';
+      document.getElementById('openFileLink').setAttribute('href', item.path);
+
+      const ghLink = document.getElementById('githubFileLink');
+      if (repoBaseUrl && item.path.startsWith('./')) {
+        ghLink.setAttribute('href', `${repoBaseUrl}/blob/main/${item.path.slice(2)}`);
+        ghLink.classList.remove('hidden');
+      } else {
+        ghLink.classList.add('hidden');
+      }
+
+      const prevWrap = document.getElementById('drawerPreviewWrapper');
+      const prevBody = document.getElementById('drawerPreviewBody');
+      prevWrap.classList.add('hidden');
+      prevBody.innerHTML = '';
+
+      if (location.protocol !== 'file:' && item.path && !item.path.endsWith('/')) {
+        const lower = item.path.toLowerCase();
+        if (lower.endsWith('.png') || lower.endsWith('.svg') || lower.endsWith('.jpg')) {
+          prevWrap.classList.remove('hidden');
+          prevBody.innerHTML = `<img src="${escapeHtml(item.path)}" alt="${escapeHtml(item.name)}" class="max-w-full rounded-lg mx-auto" />`;
+        } else if (/\.(md|java|ps1|txt|csv|log|xml|json)$/i.test(lower)) {
+          try {
+            const res = await fetch(item.path);
+            if (res.ok) {
+              const txt = await res.text();
+              const snippet = txt.length > 12000 ? txt.slice(0, 12000) + '\n\n... [truncado, clique em Abrir Arquivo para ver completo]' : txt;
+              prevWrap.classList.remove('hidden');
+              prevBody.innerHTML = `<pre class="font-mono text-[11px] text-zinc-300 whitespace-pre-wrap break-words leading-relaxed">${escapeHtml(snippet)}</pre>`;
+            }
+          } catch {}
+        }
+      }
+
+      const wrapper = document.getElementById('fileDrawerWrapper');
+      const backdrop = document.getElementById('drawerBackdrop');
+      const panel = document.getElementById('drawerPanel');
+      wrapper.classList.remove('hidden');
+      wrapper.setAttribute('aria-hidden', 'false');
+      requestAnimationFrame(() => {
+        backdrop.classList.remove('opacity-0');
+        panel.classList.remove('translate-x-full');
+      });
+    }
+
+    function closeDrawer() {
+      const wrapper = document.getElementById('fileDrawerWrapper');
+      const backdrop = document.getElementById('drawerBackdrop');
+      const panel = document.getElementById('drawerPanel');
+      backdrop.classList.add('opacity-0');
+      panel.classList.add('translate-x-full');
+      wrapper.setAttribute('aria-hidden', 'true');
+      setTimeout(() => wrapper.classList.add('hidden'), 240);
+    }
+
+    async function loadDynamicData() {
+      if (location.protocol === 'file:') {
+        document.getElementById('localFileNotice').classList.remove('hidden');
+        document.getElementById('versionBadge').textContent = 'Modo local (file://)';
+        return;
+      }
+      try {
+        const mRes = await fetch('./manifest.json?ts=' + Date.now());
+        if (mRes.ok) {
+          const m = await mRes.json();
+          if (m.tree) PROJECT_MAP = m.tree;
+          if (m.latestVersion) document.getElementById('versionBadge').textContent = `Versão Atual: ${m.latestVersion}`;
+          if (m.generatedAt) document.getElementById('generatedAtLabel').textContent = `Sincronizado em ${m.generatedAt}`;
+          if (m.repoUrl) {
+            repoBaseUrl = m.repoUrl;
+            const rb = document.getElementById('repoLinkBadge');
+            rb.href = m.repoUrl;
+            rb.classList.remove('hidden');
+          }
+          renderDownloads(m.downloads || []);
+          renderCounts();
+          renderFileTree();
+          renderCards();
+        }
+      } catch {}
+
+      try {
+        const cRes = await fetch('./CHANGELOG_AUDITAVEL.md?ts=' + Date.now());
+        if (cRes.ok) {
+          const md = await cRes.text();
+          document.getElementById('changelogSection').classList.remove('hidden');
+          document.getElementById('changelogPreview').textContent = md.slice(0, 6000);
+        }
+      } catch {}
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      renderCounts();
+      renderFileTree();
+      renderCards();
+      renderRules();
+      renderChecklist();
+      renderCommands();
+      loadDynamicData();
+
+      const searchInput = document.getElementById('searchInput');
+      const clearBtn = document.getElementById('clearSearchBtn');
+      searchInput.addEventListener('input', e => {
+        searchQuery = e.target.value;
+        clearBtn.classList.toggle('hidden', !searchQuery);
+        renderFileTree();
+        renderCards();
+        renderRules();
+      });
+      clearBtn.addEventListener('click', () => {
+        searchQuery = ''; searchInput.value = ''; clearBtn.classList.add('hidden');
+        renderFileTree(); renderCards(); renderRules();
+      });
+
+      const toggleAllBtn = document.getElementById('toggleAllFoldersBtn');
+      toggleAllBtn.addEventListener('click', () => {
+        allExpanded = !allExpanded;
+        PROJECT_MAP.forEach(n => { if (n.type === 'folder') n.open = allExpanded; });
+        toggleAllBtn.textContent = allExpanded ? 'Recolher tudo' : 'Expandir tudo';
+        renderFileTree(); renderCards();
+      });
+
+      document.getElementById('toggleChangelogBtn').addEventListener('click', () => {
+        const pre = document.getElementById('changelogPreview');
+        const hidden = pre.classList.toggle('hidden');
+        document.getElementById('toggleChangelogBtn').textContent = hidden ? 'Expandir' : 'Recolher';
+      });
+
+      document.getElementById('closeDrawerBtn').addEventListener('click', closeDrawer);
+      document.getElementById('drawerBackdrop').addEventListener('click', closeDrawer);
+      document.addEventListener('keydown', e => { if (e.key === 'Escape') closeDrawer(); });
+      document.getElementById('copyPathBtn').addEventListener('click', () => {
+        if (currentDrawerItem) copyText(currentDrawerItem.path, 'Caminho copiado!');
+      });
+      document.getElementById('resetChecklistBtn').addEventListener('click', () => {
+        saveChecklistState({}); renderChecklist(); showToast('Checklist resetado.', 'amber');
+      });
+    });
+  </script>
+</body>
+</html>

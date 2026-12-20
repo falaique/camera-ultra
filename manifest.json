@@ -1,0 +1,515 @@
+{
+    "generatedAt":  "2026-12-20T12:16:53-03:00",
+    "latestVersion":  "v0.12-dualrear-a12",
+    "repoOwner":  "",
+    "repoName":  "camera-ultra",
+    "repoUrl":  "",
+    "pagesUrl":  "",
+    "downloads":  [
+                      {
+                          "name":  "camera_ultra_atual.apk",
+                          "label":  "Câmera Ultra (Atual)",
+                          "size":  "70,70 MB",
+                          "bytes":  74137729,
+                          "url":  "",
+                          "description":  "Build principal mais recente (v0.12-dualrear-a12) — Gravação Dupla 2 traseiras, 4K30, SEF e flip corrigidos."
+                      },
+                      {
+                          "name":  "assistente_ultra.apk",
+                          "label":  "Assistente Ultra",
+                          "size":  "13,40 MB",
+                          "bytes":  14049469,
+                          "url":  "",
+                          "description":  "App companheiro (br.camera.ultraassistant) assinado com a mesma chave."
+                      },
+                      {
+                          "name":  "camera_ultra_estavel_sq1088.apk",
+                          "label":  "Câmera Ultra Baseline (sq1088)",
+                          "size":  "70,64 MB",
+                          "bytes":  74072193,
+                          "url":  "",
+                          "description":  "Versão estável de referência (fallback seguro)."
+                      }
+                  ],
+    "tree":  [
+                 {
+                     "id":  "root-changelog",
+                     "type":  "file",
+                     "name":  "CHANGELOG_AUDITAVEL.md",
+                     "path":  "./CHANGELOG_AUDITAVEL.md",
+                     "icon":  "📝",
+                     "category":  "Raiz / Histórico",
+                     "tag":  "v0.12-dualrear-a12",
+                     "tagColor":  "amber",
+                     "size":  "20,5 KB",
+                     "description":  "Histórico cronológico versionado com arquivos tocados, chaves debug.clone.* e evidências reais no S25 Ultra."
+                 },
+                 {
+                     "id":  "root-readme",
+                     "type":  "file",
+                     "name":  "README.md",
+                     "path":  "./README.md",
+                     "icon":  "📘",
+                     "category":  "Raiz / Guia",
+                     "tag":  "regras",
+                     "tagColor":  "moss",
+                     "size":  "3,5 KB",
+                     "description":  "Guia principal, estrutura da pasta e regras inegociáveis do projeto."
+                 },
+                 {
+                     "id":  "01_documentacao",
+                     "type":  "folder",
+                     "name":  "01_documentacao/",
+                     "path":  "./01_documentacao/",
+                     "icon":  "📚",
+                     "summary":  "Especificações técnicas, prioridades, histórico e guias.",
+                     "open":  true,
+                     "children":  [
+                                      {
+                                          "name":  "calibracao.md",
+                                          "path":  "./01_documentacao/calibracao.md",
+                                          "icon":  "📄",
+                                          "category":  "Documentação",
+                                          "size":  "6,9 KB",
+                                          "description":  "Documentação — calibracao.md (6,9 KB)"
+                                      },
+                                      {
+                                          "name":  "Camera_3A_AE_AF_Spec.md",
+                                          "path":  "./01_documentacao/Camera_3A_AE_AF_Spec.md",
+                                          "icon":  "📄",
+                                          "category":  "Documentação",
+                                          "size":  "7,1 KB",
+                                          "description":  "Documentação — Camera_3A_AE_AF_Spec.md (7,1 KB)"
+                                      },
+                                      {
+                                          "name":  "CONTINUAR_HISTORICO.md",
+                                          "path":  "./01_documentacao/CONTINUAR_HISTORICO.md",
+                                          "icon":  "📄",
+                                          "category":  "Documentação",
+                                          "size":  "152,6 KB",
+                                          "description":  "Documentação — CONTINUAR_HISTORICO.md (152,6 KB)"
+                                      },
+                                      {
+                                          "name":  "guias_tecnicos/HANDOFF_8K.md",
+                                          "path":  "./01_documentacao/guias_tecnicos/HANDOFF_8K.md",
+                                          "icon":  "📄",
+                                          "category":  "Documentação",
+                                          "size":  "9,7 KB",
+                                          "description":  "Documentação — guias_tecnicos/HANDOFF_8K.md (9,7 KB)"
+                                      },
+                                      {
+                                          "name":  "guias_tecnicos/Samsung_Camera_HAL_200MP_Guia_Tecnico.md",
+                                          "path":  "./01_documentacao/guias_tecnicos/Samsung_Camera_HAL_200MP_Guia_Tecnico.md",
+                                          "icon":  "📄",
+                                          "category":  "Documentação",
+                                          "size":  "15,8 KB",
+                                          "description":  "Documentação — guias_tecnicos/Samsung_Camera_HAL_200MP_Guia_Tecnico.md (15,8 KB)"
+                                      },
+                                      {
+                                          "name":  "guias_tecnicos/Samsung_Modos_Extintos_e_Modo_Noturno_S26U_Guia.md",
+                                          "path":  "./01_documentacao/guias_tecnicos/Samsung_Modos_Extintos_e_Modo_Noturno_S26U_Guia.md",
+                                          "icon":  "📄",
+                                          "category":  "Documentação",
+                                          "size":  "9,2 KB",
+                                          "description":  "Documentação — guias_tecnicos/Samsung_Modos_Extintos_e_Modo_Noturno_S26U_Guia.md (9,2 KB)"
+                                      },
+                                      {
+                                          "name":  "guias_tecnicos/Samsung_Portrait_Video_Bokeh_Guia_Tecnico.md",
+                                          "path":  "./01_documentacao/guias_tecnicos/Samsung_Portrait_Video_Bokeh_Guia_Tecnico.md",
+                                          "icon":  "📄",
+                                          "category":  "Documentação",
+                                          "size":  "12,6 KB",
+                                          "description":  "Documentação — guias_tecnicos/Samsung_Portrait_Video_Bokeh_Guia_Tecnico.md (12,6 KB)"
+                                      },
+                                      {
+                                          "name":  "guias_tecnicos/Samsung_Portrait_Video_Glitch_ColorPoint_Guia.md",
+                                          "path":  "./01_documentacao/guias_tecnicos/Samsung_Portrait_Video_Glitch_ColorPoint_Guia.md",
+                                          "icon":  "📄",
+                                          "category":  "Documentação",
+                                          "size":  "9,3 KB",
+                                          "description":  "Documentação — guias_tecnicos/Samsung_Portrait_Video_Glitch_ColorPoint_Guia.md (9,3 KB)"
+                                      },
+                                      {
+                                          "name":  "lista_prioridades_camera_app.md",
+                                          "path":  "./01_documentacao/lista_prioridades_camera_app.md",
+                                          "icon":  "📄",
+                                          "category":  "Documentação",
+                                          "size":  "15,4 KB",
+                                          "description":  "Documentação — lista_prioridades_camera_app.md (15,4 KB)"
+                                      },
+                                      {
+                                          "name":  "S25U_Lentes_SuperBinning.md",
+                                          "path":  "./01_documentacao/S25U_Lentes_SuperBinning.md",
+                                          "icon":  "📄",
+                                          "category":  "Documentação",
+                                          "size":  "25,7 KB",
+                                          "description":  "Documentação — S25U_Lentes_SuperBinning.md (25,7 KB)"
+                                      }
+                                  ]
+                 },
+                 {
+                     "id":  "02_codigo_fonte_jv",
+                     "type":  "folder",
+                     "name":  "02_codigo_fonte/jv/",
+                     "path":  "./02_codigo_fonte/jv/",
+                     "icon":  "☕",
+                     "summary":  "Fontes Java dos ganchos e script de compilação.",
+                     "open":  true,
+                     "children":  [
+                                      {
+                                          "name":  "cam/src/br/clone/Fx.java",
+                                          "path":  "./02_codigo_fonte/jv/cam/src/br/clone/Fx.java",
+                                          "icon":  "⚡",
+                                          "category":  "Código Java",
+                                          "size":  "165,0 KB",
+                                          "description":  "Código Java — cam/src/br/clone/Fx.java (165,0 KB)"
+                                      },
+                                      {
+                                          "name":  "cam/src/br/clone/Ocultos.java",
+                                          "path":  "./02_codigo_fonte/jv/cam/src/br/clone/Ocultos.java",
+                                          "icon":  "⚡",
+                                          "category":  "Código Java",
+                                          "size":  "5,1 KB",
+                                          "description":  "Código Java — cam/src/br/clone/Ocultos.java (5,1 KB)"
+                                      },
+                                      {
+                                          "name":  "cam/src/br/clone/PassiveCamDevice.java",
+                                          "path":  "./02_codigo_fonte/jv/cam/src/br/clone/PassiveCamDevice.java",
+                                          "icon":  "⚡",
+                                          "category":  "Código Java",
+                                          "size":  "6,2 KB",
+                                          "description":  "Código Java — cam/src/br/clone/PassiveCamDevice.java (6,2 KB)"
+                                      },
+                                      {
+                                          "name":  "cam/src/br/clone/Reapply.java",
+                                          "path":  "./02_codigo_fonte/jv/cam/src/br/clone/Reapply.java",
+                                          "icon":  "⚡",
+                                          "category":  "Código Java",
+                                          "size":  "759 B",
+                                          "description":  "Código Java — cam/src/br/clone/Reapply.java (759 B)"
+                                      },
+                                      {
+                                          "name":  "cam/src/br/clone/Voice.java",
+                                          "path":  "./02_codigo_fonte/jv/cam/src/br/clone/Voice.java",
+                                          "icon":  "⚡",
+                                          "category":  "Código Java",
+                                          "size":  "12,7 KB",
+                                          "description":  "Código Java — cam/src/br/clone/Voice.java (12,7 KB)"
+                                      },
+                                      {
+                                          "name":  "cam/stubs/br/clone/Caps.java",
+                                          "path":  "./02_codigo_fonte/jv/cam/stubs/br/clone/Caps.java",
+                                          "icon":  "⚡",
+                                          "category":  "Código Java",
+                                          "size":  "236 B",
+                                          "description":  "Código Java — cam/stubs/br/clone/Caps.java (236 B)"
+                                      },
+                                      {
+                                          "name":  "cam/stubs/br/clone/Raw.java",
+                                          "path":  "./02_codigo_fonte/jv/cam/stubs/br/clone/Raw.java",
+                                          "icon":  "⚡",
+                                          "category":  "Código Java",
+                                          "size":  "102 B",
+                                          "description":  "Código Java — cam/stubs/br/clone/Raw.java (102 B)"
+                                      },
+                                      {
+                                          "name":  "compile.ps1",
+                                          "path":  "./02_codigo_fonte/jv/compile.ps1",
+                                          "icon":  "⚙️",
+                                          "category":  "Código Java",
+                                          "size":  "1,6 KB",
+                                          "description":  "Código Java — compile.ps1 (1,6 KB)"
+                                      },
+                                      {
+                                          "name":  "Fx.java",
+                                          "path":  "./02_codigo_fonte/jv/Fx.java",
+                                          "icon":  "⚡",
+                                          "category":  "Código Java",
+                                          "size":  "169,8 KB",
+                                          "description":  "Código Java — Fx.java (169,8 KB)"
+                                      },
+                                      {
+                                          "name":  "PassiveCamDevice.java",
+                                          "path":  "./02_codigo_fonte/jv/PassiveCamDevice.java",
+                                          "icon":  "⚡",
+                                          "category":  "Código Java",
+                                          "size":  "6,7 KB",
+                                          "description":  "Código Java — PassiveCamDevice.java (6,7 KB)"
+                                      },
+                                      {
+                                          "name":  "Reapply.java",
+                                          "path":  "./02_codigo_fonte/jv/Reapply.java",
+                                          "icon":  "⚡",
+                                          "category":  "Código Java",
+                                          "size":  "691 B",
+                                          "description":  "Código Java — Reapply.java (691 B)"
+                                      }
+                                  ]
+                 },
+                 {
+                     "id":  "02_codigo_fonte_icone",
+                     "type":  "folder",
+                     "name":  "02_codigo_fonte/icone/",
+                     "path":  "./02_codigo_fonte/icone/",
+                     "icon":  "🎨",
+                     "summary":  "SVGs originais e XMLs do ícone adaptativo.",
+                     "open":  false,
+                     "children":  [
+                                      {
+                                          "name":  "color/ultra_g_bg.xml",
+                                          "path":  "./02_codigo_fonte/icone/color/ultra_g_bg.xml",
+                                          "icon":  "🎨",
+                                          "category":  "Assets / Ícone",
+                                          "size":  "389 B",
+                                          "description":  "Assets / Ícone — color/ultra_g_bg.xml (389 B)"
+                                      },
+                                      {
+                                          "name":  "color/ultra_g_glass.xml",
+                                          "path":  "./02_codigo_fonte/icone/color/ultra_g_glass.xml",
+                                          "icon":  "🎨",
+                                          "category":  "Assets / Ícone",
+                                          "size":  "386 B",
+                                          "description":  "Assets / Ícone — color/ultra_g_glass.xml (386 B)"
+                                      },
+                                      {
+                                          "name":  "color/ultra_g_refl.xml",
+                                          "path":  "./02_codigo_fonte/icone/color/ultra_g_refl.xml",
+                                          "icon":  "🎨",
+                                          "category":  "Assets / Ícone",
+                                          "size":  "392 B",
+                                          "description":  "Assets / Ícone — color/ultra_g_refl.xml (392 B)"
+                                      },
+                                      {
+                                          "name":  "color/ultra_g_ring.xml",
+                                          "path":  "./02_codigo_fonte/icone/color/ultra_g_ring.xml",
+                                          "icon":  "🎨",
+                                          "category":  "Assets / Ícone",
+                                          "size":  "442 B",
+                                          "description":  "Assets / Ícone — color/ultra_g_ring.xml (442 B)"
+                                      },
+                                      {
+                                          "name":  "color/ultra_g_shl.xml",
+                                          "path":  "./02_codigo_fonte/icone/color/ultra_g_shl.xml",
+                                          "icon":  "🎨",
+                                          "category":  "Assets / Ícone",
+                                          "size":  "507 B",
+                                          "description":  "Assets / Ícone — color/ultra_g_shl.xml (507 B)"
+                                      },
+                                      {
+                                          "name":  "color/ultra_g_shm.xml",
+                                          "path":  "./02_codigo_fonte/icone/color/ultra_g_shm.xml",
+                                          "icon":  "🎨",
+                                          "category":  "Assets / Ícone",
+                                          "size":  "506 B",
+                                          "description":  "Assets / Ícone — color/ultra_g_shm.xml (506 B)"
+                                      },
+                                      {
+                                          "name":  "color/ultra_g_shs.xml",
+                                          "path":  "./02_codigo_fonte/icone/color/ultra_g_shs.xml",
+                                          "icon":  "🎨",
+                                          "category":  "Assets / Ícone",
+                                          "size":  "507 B",
+                                          "description":  "Assets / Ícone — color/ultra_g_shs.xml (507 B)"
+                                      },
+                                      {
+                                          "name":  "color-night/ultra_g_bg.xml",
+                                          "path":  "./02_codigo_fonte/icone/color-night/ultra_g_bg.xml",
+                                          "icon":  "🎨",
+                                          "category":  "Assets / Ícone",
+                                          "size":  "389 B",
+                                          "description":  "Assets / Ícone — color-night/ultra_g_bg.xml (389 B)"
+                                      },
+                                      {
+                                          "name":  "color-night/ultra_g_glass.xml",
+                                          "path":  "./02_codigo_fonte/icone/color-night/ultra_g_glass.xml",
+                                          "icon":  "🎨",
+                                          "category":  "Assets / Ícone",
+                                          "size":  "386 B",
+                                          "description":  "Assets / Ícone — color-night/ultra_g_glass.xml (386 B)"
+                                      },
+                                      {
+                                          "name":  "color-night/ultra_g_refl.xml",
+                                          "path":  "./02_codigo_fonte/icone/color-night/ultra_g_refl.xml",
+                                          "icon":  "🎨",
+                                          "category":  "Assets / Ícone",
+                                          "size":  "392 B",
+                                          "description":  "Assets / Ícone — color-night/ultra_g_refl.xml (392 B)"
+                                      },
+                                      {
+                                          "name":  "color-night/ultra_g_ring.xml",
+                                          "path":  "./02_codigo_fonte/icone/color-night/ultra_g_ring.xml",
+                                          "icon":  "🎨",
+                                          "category":  "Assets / Ícone",
+                                          "size":  "442 B",
+                                          "description":  "Assets / Ícone — color-night/ultra_g_ring.xml (442 B)"
+                                      },
+                                      {
+                                          "name":  "color-night/ultra_g_shl.xml",
+                                          "path":  "./02_codigo_fonte/icone/color-night/ultra_g_shl.xml",
+                                          "icon":  "🎨",
+                                          "category":  "Assets / Ícone",
+                                          "size":  "507 B",
+                                          "description":  "Assets / Ícone — color-night/ultra_g_shl.xml (507 B)"
+                                      },
+                                      {
+                                          "name":  "color-night/ultra_g_shm.xml",
+                                          "path":  "./02_codigo_fonte/icone/color-night/ultra_g_shm.xml",
+                                          "icon":  "🎨",
+                                          "category":  "Assets / Ícone",
+                                          "size":  "506 B",
+                                          "description":  "Assets / Ícone — color-night/ultra_g_shm.xml (506 B)"
+                                      },
+                                      {
+                                          "name":  "color-night/ultra_g_shs.xml",
+                                          "path":  "./02_codigo_fonte/icone/color-night/ultra_g_shs.xml",
+                                          "icon":  "🎨",
+                                          "category":  "Assets / Ícone",
+                                          "size":  "507 B",
+                                          "description":  "Assets / Ícone — color-night/ultra_g_shs.xml (507 B)"
+                                      },
+                                      {
+                                          "name":  "drawable/ic_launcher.xml",
+                                          "path":  "./02_codigo_fonte/icone/drawable/ic_launcher.xml",
+                                          "icon":  "🎨",
+                                          "category":  "Assets / Ícone",
+                                          "size":  "304 B",
+                                          "description":  "Assets / Ícone — drawable/ic_launcher.xml (304 B)"
+                                      },
+                                      {
+                                          "name":  "drawable/ultra_bg.xml",
+                                          "path":  "./02_codigo_fonte/icone/drawable/ultra_bg.xml",
+                                          "icon":  "🎨",
+                                          "category":  "Assets / Ícone",
+                                          "size":  "387 B",
+                                          "description":  "Assets / Ícone — drawable/ultra_bg.xml (387 B)"
+                                      },
+                                      {
+                                          "name":  "drawable/ultra_fg.xml",
+                                          "path":  "./02_codigo_fonte/icone/drawable/ultra_fg.xml",
+                                          "icon":  "🎨",
+                                          "category":  "Assets / Ícone",
+                                          "size":  "9,0 KB",
+                                          "description":  "Assets / Ícone — drawable/ultra_fg.xml (9,0 KB)"
+                                      },
+                                      {
+                                          "name":  "drawable/ultra_mono.xml",
+                                          "path":  "./02_codigo_fonte/icone/drawable/ultra_mono.xml",
+                                          "icon":  "🎨",
+                                          "category":  "Assets / Ícone",
+                                          "size":  "2,4 KB",
+                                          "description":  "Assets / Ícone — drawable/ultra_mono.xml (2,4 KB)"
+                                      },
+                                      {
+                                          "name":  "gemini-svg_claro.svg",
+                                          "path":  "./02_codigo_fonte/icone/gemini-svg_claro.svg",
+                                          "icon":  "🖼️",
+                                          "category":  "Assets / Ícone",
+                                          "size":  "3,7 KB",
+                                          "description":  "Assets / Ícone — gemini-svg_claro.svg (3,7 KB)"
+                                      },
+                                      {
+                                          "name":  "gemini-svg_escuro.svg",
+                                          "path":  "./02_codigo_fonte/icone/gemini-svg_escuro.svg",
+                                          "icon":  "🖼️",
+                                          "category":  "Assets / Ícone",
+                                          "size":  "3,8 KB",
+                                          "description":  "Assets / Ícone — gemini-svg_escuro.svg (3,8 KB)"
+                                      },
+                                      {
+                                          "name":  "values/ultra_icon.xml",
+                                          "path":  "./02_codigo_fonte/icone/values/ultra_icon.xml",
+                                          "icon":  "🎨",
+                                          "category":  "Assets / Ícone",
+                                          "size":  "372 B",
+                                          "description":  "Assets / Ícone — values/ultra_icon.xml (372 B)"
+                                      },
+                                      {
+                                          "name":  "values-night/ultra_icon.xml",
+                                          "path":  "./02_codigo_fonte/icone/values-night/ultra_icon.xml",
+                                          "icon":  "🎨",
+                                          "category":  "Assets / Ícone",
+                                          "size":  "372 B",
+                                          "description":  "Assets / Ícone — values-night/ultra_icon.xml (372 B)"
+                                      }
+                                  ]
+                 },
+                 {
+                     "id":  "03_scripts_build",
+                     "type":  "folder",
+                     "name":  "03_scripts_build/",
+                     "path":  "./03_scripts_build/",
+                     "icon":  "🛠️",
+                     "summary":  "Scripts PowerShell de build e publicação (senhas redigidas).",
+                     "open":  false,
+                     "children":  [
+                                      {
+                                          "name":  "build_agy.ps1",
+                                          "path":  "./03_scripts_build/build_agy.ps1",
+                                          "icon":  "⚙️",
+                                          "category":  "Script Build",
+                                          "size":  "3,2 KB",
+                                          "description":  "Script Build — build_agy.ps1 (3,2 KB)"
+                                      },
+                                      {
+                                          "name":  "build_ultra.ps1",
+                                          "path":  "./03_scripts_build/build_ultra.ps1",
+                                          "icon":  "⚙️",
+                                          "category":  "Script Build",
+                                          "size":  "2,0 KB",
+                                          "description":  "Script Build — build_ultra.ps1 (2,0 KB)"
+                                      },
+                                      {
+                                          "name":  "build2.ps1",
+                                          "path":  "./03_scripts_build/build2.ps1",
+                                          "icon":  "⚙️",
+                                          "category":  "Script Build",
+                                          "size":  "1,2 KB",
+                                          "description":  "Script Build — build2.ps1 (1,2 KB)"
+                                      },
+                                      {
+                                          "name":  "publicar.ps1",
+                                          "path":  "./03_scripts_build/publicar.ps1",
+                                          "icon":  "⚙️",
+                                          "category":  "Script Build",
+                                          "size":  "11,4 KB",
+                                          "description":  "Script Build — publicar.ps1 (11,4 KB)"
+                                      }
+                                  ]
+                 },
+                 {
+                     "id":  "05_testes_e_evidencias",
+                     "type":  "folder",
+                     "name":  "05_testes_e_evidencias/",
+                     "path":  "./05_testes_e_evidencias/",
+                     "icon":  "📊",
+                     "summary":  "CSVs, logs e recortes comparativos de teste.",
+                     "open":  false,
+                     "children":  [
+                                      {
+                                          "name":  "crop_8k_vs_4k.png",
+                                          "path":  "./05_testes_e_evidencias/crop_8k_vs_4k.png",
+                                          "icon":  "🖼️",
+                                          "category":  "Evidência",
+                                          "size":  "1.017,4 KB",
+                                          "description":  "Evidência — crop_8k_vs_4k.png (1.017,4 KB)"
+                                      },
+                                      {
+                                          "name":  "probemax_20261220.csv",
+                                          "path":  "./05_testes_e_evidencias/probemax_20261220.csv",
+                                          "icon":  "📈",
+                                          "category":  "Evidência",
+                                          "size":  "4,8 KB",
+                                          "description":  "Evidência — probemax_20261220.csv (4,8 KB)"
+                                      },
+                                      {
+                                          "name":  "probemax_20261220.log",
+                                          "path":  "./05_testes_e_evidencias/probemax_20261220.log",
+                                          "icon":  "🪵",
+                                          "category":  "Evidência",
+                                          "size":  "28,3 KB",
+                                          "description":  "Evidência — probemax_20261220.log (28,3 KB)"
+                                      }
+                                  ]
+                 }
+             ]
+}

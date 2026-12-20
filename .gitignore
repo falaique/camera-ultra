@@ -1,0 +1,6 @@
+*.apk
+*.jks
+*.keystore
+*chave*
+04_apks_e_chave/
+02_codigo_fonte/smali_patches/

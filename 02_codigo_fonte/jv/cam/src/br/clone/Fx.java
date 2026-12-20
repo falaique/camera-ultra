@@ -1,0 +1,3011 @@
+package br.clone;
+
+import android.graphics.Rect;
+import android.hardware.camera2.CameraCharacteristics;
+import android.hardware.camera2.CameraManager;
+import android.hardware.camera2.CaptureRequest;
+import android.util.Log;
+
+public final class Fx {
+  private static String last = "";
+  private static void log(String s) {
+    if (!s.equals(last)) { last = s; Log.i("CloneFix", s); }
+  }
+
+  /** true no modo Video com sessao 8K: o atalho 1.5x fica indisponivel. */
+  public static boolean no15() {
+    try {
+      boolean r = Caps.appMode == 1 && Caps.last8k;
+      log("1.5x: modo=" + Caps.appMode + " 8k=" + Caps.last8k + " -> " + (r ? "oculto" : "visivel"));
+      return r;
+    } catch (Throwable t) {
+      log("1.5x: erro " + t);
+      return false;
+    }
+  }
+
+  // ---------- modo Macro (entrada FOOD do menu MAIS) ----------
+  public static volatile boolean macro = false;
+  private static final ThreadLocal<Boolean> busy = new ThreadLocal<Boolean>();
+  private static Float minFocus = null;
+  private static Rect half = null;
+
+  /** Chamado em vc.j.Z(modo): FOOD (13) vira Foto (0) com a flag macro ligada. */
+  private static boolean booted = false;
+  public static int boot(int m) { if (!booted) { booted = true; if (m == 42) { log("boot: modo 42 (dual) salvo -> Foto"); return 0; } } return m; }
+  public static int mode(int m) {
+    if (m == 13) { macro = true; log("macro: ligado (FOOD -> Foto)"); return 0; }
+    if (macro) log("macro: desligado (modo " + m + ")");
+    macro = false;
+    return m;
+  }
+
+  private static void probe() {
+    if (minFocus != null && half != null) return;
+    try {
+      CameraManager cm = (CameraManager) Raw.app().getSystemService("camera");
+      CameraCharacteristics lc = cm.getCameraCharacteristics("0");
+      Rect a = lc.get(CameraCharacteristics.SENSOR_INFO_ACTIVE_ARRAY_SIZE);
+      if (a != null) {
+        int w = a.width() / 2, h = a.height() / 2;
+        int l = a.left + (a.width() - w) / 2, t = a.top + (a.height() - h) / 2;
+        half = new Rect(l, t, l + w, t + h);
+      }
+      float best = -1f, bestFl = 1e9f;
+      for (String id : lc.getPhysicalCameraIds()) {
+        CameraCharacteristics pc = cm.getCameraCharacteristics(id);
+        float[] fl = pc.get(CameraCharacteristics.LENS_INFO_AVAILABLE_FOCAL_LENGTHS);
+        Float mf = pc.get(CameraCharacteristics.LENS_INFO_MINIMUM_FOCUS_DISTANCE);
+        Log.i("CloneFix", "macro: fisica " + id + " focal=" + (fl != null && fl.length > 0 ? fl[0] : -1) + " minFoco=" + mf);
+        if (fl != null && fl.length > 0 && mf != null && fl[0] < bestFl) { bestFl = fl[0]; best = mf; }
+      }
+      minFocus = best > 0 ? best : 10f;
+      Log.i("CloneFix", "macro: foco manual em " + minFocus + " dioptrias, recorte " + half);
+    } catch (Throwable t) {
+      Log.w("CloneFix", "macro: sonda " + t);
+      if (minFocus == null) minFocus = 10f;
+    }
+  }
+
+  // ---- Timelapse 5x nativo ----
+  // No modo Timelapse (HAL 16) a 5x usa recorte da principal (fisica 56); a tele 5x (fisica 54) so existe no HAL de video.
+  // Com zoom >= 5x (sem noturno): sessao em HAL video (Caps.halPro -> 3) e a aceleracao vem do
+  // MediaRecorder.setCaptureRate (descarta quadros). Abaixo de 5x continua o hyperlapse do HAL.
+  private static volatile java.lang.ref.WeakReference<Object> stRef = new java.lang.ref.WeakReference<Object>(null);
+  private static volatile boolean tlVid = false, lcReg = false;
+  private static void keepSt(Object st) { if (st != null && stRef.get() != st) stRef = new java.lang.ref.WeakReference<Object>(st); }
+  private static void regLife() {
+    if (lcReg) return;
+    try {
+      android.app.Application app = (android.app.Application) Class.forName("android.app.ActivityThread").getMethod("currentApplication").invoke(null);
+      app.registerActivityLifecycleCallbacks(new android.app.Application.ActivityLifecycleCallbacks() {
+        private void k(android.app.Activity a) { if (a.getClass().getName().equals("com.sec.android.app.camera.Camera")) lastCam = a; }
+        public void onActivityCreated(android.app.Activity a, android.os.Bundle b) { k(a); }
+        public void onActivityStarted(android.app.Activity a) { k(a); }
+        public void onActivityResumed(android.app.Activity a) { k(a); }
+        public void onActivityPaused(android.app.Activity a) { }
+        public void onActivityStopped(android.app.Activity a) { }
+        public void onActivitySaveInstanceState(android.app.Activity a, android.os.Bundle b) { }
+        public void onActivityDestroyed(android.app.Activity a) { if (lastCam == a) lastCam = null; }
+      });
+      lcReg = true;
+    } catch (Throwable t) { log("timelapse: erro lifecycle " + t); }
+  }
+  private static int tlGet(Object st, String k, int d) { try { return sget(st, fenum(k)); } catch (Throwable t) { return d; } }
+  private static final String TLZ = "ZOOM_VALUE", TLN = "HYPER_LAPSE_NIGHT", TLS = "BACK_HYPERLAPSE_MOTION_SPEED";
+  /** 5x nativa: zoom >= 5x e sem noturno/estrelas (velocidade >= 98 ou HYPER_LAPSE_NIGHT precisam do HAL hyperlapse). */
+  private static boolean tlWant(int zoom, int night, int speed) { return zoom >= 5000 && night == 0 && speed < 98; }
+  private static boolean tlWantSt(Object st, String k, int v) {
+    if (st == null) return false;
+    int z = TLZ.equals(k) ? v : tlGet(st, TLZ, -1);
+    int nt = TLN.equals(k) ? v : tlGet(st, TLN, 0);
+    int sp = TLS.equals(k) ? v : tlGet(st, TLS, 10);
+    return tlWant(z, nt, sp);
+  }
+  private static String tlDesc(Object st) { return st == null ? "?" : "zoom=" + tlGet(st, TLZ, -1) + " noturno=" + tlGet(st, TLN, 0) + " vel=" + tlGet(st, TLS, -1); }
+  /** Caps.halPro(16), traseira: true = sessao do Timelapse em HAL video (lente 5x nativa). */
+  public static boolean tl5() {
+    Object st = stRef.get();
+    boolean r = tlWantSt(st, null, 0);
+    tlVid = r; tlGoing = false;
+    log("timelapse: sessao " + tlDesc(st) + " -> " + (r ? "HAL video, lente 5x nativa" : "HAL hyperlapse"));
+    return r;
+  }
+  // tlGoing: reabertura para a 5x nativa ja pedida (o gravador e preparado antes de tl5 rodar)
+  private static volatile boolean recBusy = false, tlPending = false, tlGoing = false;
+  /** a9/k.c (RecordingManager.changeRecordingState): durante a gravacao nao reabre a sessao; aplica ao parar. */
+  public static void recState(Object e) {
+    try {
+      String n = String.valueOf(e);
+      boolean busy = !(n.equals("IDLE") || n.equals("PREPARING") || n.equals("PREPARED"));
+      boolean was = recBusy;
+      recBusy = busy;
+      if (was && !busy && tlPending) {
+        tlPending = false;
+        log("timelapse: gravacao parou (" + n + ") -> aplicando troca adiada");
+        tlReopen(false, 400);
+      }
+    } catch (Throwable t) { }
+  }
+  /** vc/j.V (via blockRes), antes de gravar o valor: se a troca muda o caminho (5x nativa x hyperlapse), reabre a sessao.
+   *  Na 5x nativa, mudar a velocidade tambem reabre: o gravador ja foi preparado com a velocidade antiga. */
+  private static void tlCheck(Object st, String n, int v) {
+    if (Caps.lastMode != 16 || !"0".equals(Caps.cam)) return;
+    boolean want = tlWantSt(st, n, v);
+    boolean spd = TLS.equals(n) && want && tlVid && tlGet(st, TLS, -1) != v;
+    if (want == tlVid && !spd) return;
+    if (recBusy) { tlPending = true; log("timelapse: " + n + "=" + v + " durante a gravacao -> troca adiada ate parar"); return; }
+    log("timelapse: " + n + "=" + v + " -> reabrindo sessao (" + (spd ? "nova velocidade na 5x nativa" : tlVid ? "volta ao hyperlapse" : "lente 5x nativa") + ")");
+    tlReopen(spd, 350);
+  }
+  private static void tlReopen(final boolean spd, long ms) {
+    final Object cam = lastCam;
+    new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(new Runnable() { public void run() {
+      Object s2 = stRef.get();
+      if (s2 == null || Caps.lastMode != 16 || !"0".equals(Caps.cam)) return;
+      if (recBusy) { tlPending = true; return; }
+      boolean w2 = tlWantSt(s2, null, 0);
+      if (w2 == tlVid && !(spd && w2)) return;
+      Object c = lastCam != null ? lastCam : cam;
+      if (c == null) { log("timelapse: sem activity para reabrir"); return; }
+      tlGoing = w2;
+      if (!smoothReopen(c)) { lastCam = c; reopenLater(0); }
+    } }, ms);
+  }  /** MakerBase.createRequestBuilder: o builder fica em cache com samsung shootingMode da 1a sessao.
+   *  No Timelapse (maker em modo 16) acerta o valor para a sessao atual: 3 (HAL video, 5x nativa) ou 16. */
+  private static java.lang.reflect.Method msMode;
+  private static volatile java.lang.ref.WeakReference<Object> tlMaker = new java.lang.ref.WeakReference<Object>(null);
+  /** Acerta shootingMode em todos os builders em cache do maker (previa/foto/gravacao): se ficarem diferentes
+   *  do parametro de sessao, o cameraserver reconfigura a sessao no meio da gravacao ("Erro na camera"). */
+  private static void tlMaps(int want) {
+    Object mk = tlMaker.get();
+    if (mk == null) { log("timelapse: maker desconhecido"); return; }
+    try {
+      Class<?> sc = Class.forName("com.samsung.android.camera.core2.local.vendorkey.SemCaptureRequest");
+      CaptureRequest.Key<?> k = (CaptureRequest.Key<?>) sc.getField("j0").get(null);
+      java.lang.reflect.Method d = sc.getMethod("d", android.hardware.camera2.CaptureRequest.Builder.class, java.util.Set.class, CaptureRequest.Key.class, Object.class);
+      int n = 0;
+      for (String f : new String[] { "mPreviewRequestBuilderMap", "mPictureRequestBuilderMap", "mRecordRequestBuilderMap" }) {
+        Object mo = dfield(mk, f);
+        if (!(mo instanceof java.util.Map)) continue;
+        java.util.Map<?, ?> m = (java.util.Map<?, ?>) mo;
+        synchronized (m) {
+          for (java.util.Map.Entry<?, ?> e : m.entrySet()) {
+            if (!(e.getValue() instanceof android.hardware.camera2.CaptureRequest.Builder)) continue;
+            android.hardware.camera2.CaptureRequest.Builder b = (android.hardware.camera2.CaptureRequest.Builder) e.getValue();
+            Object cur = b.get(k);
+            if (cur instanceof Integer && ((Integer) cur).intValue() == want) continue;
+            Object ph = (e.getKey() instanceof android.util.Pair) ? ((android.util.Pair<?, ?>) e.getKey()).second : null;
+            d.invoke(null, b, ph, k, Integer.valueOf(want));
+            n++;
+          }
+        }
+      }
+      log("timelapse: builders do maker -> shootingMode " + want + " (" + n + " trocados)");
+    } catch (Throwable t) { log("timelapse: erro builders " + t); }
+  }
+  public static void tlBuilder(Object maker, Object b, Object phys) {
+    try {
+      if (Caps.lastMode != 16 || !"0".equals(Caps.cam) || b == null) return;
+      if (msMode == null) msMode = maker.getClass().getMethod("getMakerShootingMode");
+      if (((Integer) msMode.invoke(maker)).intValue() != 16) return;
+      tlMaker = new java.lang.ref.WeakReference<Object>(maker);
+      Class<?> sc = Class.forName("com.samsung.android.camera.core2.local.vendorkey.SemCaptureRequest");
+      CaptureRequest.Key<?> k = (CaptureRequest.Key<?>) sc.getField("j0").get(null);
+      int want = tlVid ? 3 : 16;
+      Object cur = ((android.hardware.camera2.CaptureRequest.Builder) b).get(k);
+      if (cur instanceof Integer && ((Integer) cur).intValue() == want) return;
+      sc.getMethod("d", android.hardware.camera2.CaptureRequest.Builder.class, java.util.Set.class, CaptureRequest.Key.class, Object.class).invoke(null, b, phys, k, Integer.valueOf(want));
+      log("timelapse: builder " + k.getName() + " " + cur + " -> " + want);
+    } catch (Throwable t) { log("timelapse: erro builder " + t); }
+  }
+  /** CamDeviceImpl (d0, antes de setSessionParameters): parametros de sessao do Timelapse com shootingMode 3 ou 16. */
+  @SuppressWarnings("unchecked")
+  public static void tlSess(android.hardware.camera2.CaptureRequest.Builder b) {
+    try {
+      if (Caps.lastMode != 16 || !"0".equals(Caps.cam) || b == null) return;
+      Class<?> sc = Class.forName("com.samsung.android.camera.core2.local.vendorkey.SemCaptureRequest");
+      CaptureRequest.Key<Integer> k = (CaptureRequest.Key<Integer>) sc.getField("j0").get(null);
+      Integer cur = b.get(k);
+      if (cur == null || (cur.intValue() != 16 && cur.intValue() != 3)) return;
+      int want = tlVid ? 3 : 16;
+      tlMaps(want);
+      if (cur.intValue() == want) return;
+      b.set(k, Integer.valueOf(want));
+      log("timelapse: sessao " + k.getName() + " " + cur + " -> " + want);
+    } catch (Throwable t) { log("timelapse: erro sessao " + t); }
+  }
+  /** d9/s.g(): depois de setVideoFrameRate/setCaptureRate. No Timelapse em HAL video aplica a aceleracao. */
+  public static void tlRate(android.media.MediaRecorder mr, Object rec) {
+    try {
+      if (Caps.lastMode != 16 || !"0".equals(Caps.cam)) return;
+      Object st0 = stRef.get();
+      // o gravador e preparado antes da sessao (halPro/tl5): decide pelo ajuste atual, nao por tlVid
+      if (!tlWantSt(st0, null, 0) || !(tlVid || tlGoing)) { log("timelapse: gravador sem captureRate (" + tlDesc(st0) + " sessao5x=" + tlVid + " indo=" + tlGoing + ")"); return; }
+      int fps = 30;
+      try { Object p = dfield(rec, "l"); int g = ((Integer) dfield(p, "g")).intValue(); if (g > 0) fps = g; } catch (Throwable t) { }
+      Object st = stRef.get();
+      int sp = st == null ? 10 : tlGet(st, "BACK_HYPERLAPSE_MOTION_SPEED", 10);
+      int x;
+      switch (sp) { case 11: x = 5; break; case 12: x = 10; break; case 13: x = 15; break; case 14: x = 30; break; case 15: x = 60; break; default: x = 15; }
+      double rate = (double) fps / x;
+      mr.setCaptureRate(rate);
+      log("timelapse: lente 5x nativa, velocidade " + sp + " -> " + x + "x (captura " + rate + " qps, video " + fps + " qps)");
+    } catch (Throwable t) { log("timelapse: erro captureRate " + t); }
+  }
+  private static float prop(String k, float d) { try { Class<?> sp = Class.forName("android.os.SystemProperties"); String s = (String) sp.getMethod("get", String.class, String.class).invoke(null, k, ""); return s.isEmpty() ? d : Float.parseFloat(s); } catch (Throwable t) { return d; } }
+  private static void put(Object self, Object key, Object val) {
+    try {
+      java.lang.reflect.Method m = self.getClass().getMethod("c", CaptureRequest.Key.class, Object.class);
+      m.invoke(self, key, val);
+    } catch (Throwable t) { log("macro: set " + t); }
+  }
+
+  /** Chamado em Caps.req (u8.p.c): no modo macro forca UW, recorte 2x e foco manual. */
+  public static Object macroReq(Object self, Object key, Object val) {
+    if (!macro && key instanceof CaptureRequest.Key) { String k = ((CaptureRequest.Key<?>) key).getName().toLowerCase(); if (k.contains("lens") || k.contains("zoom") || k.contains("crop")) Log.i("CloneFix", "dbg: " + ((CaptureRequest.Key<?>) key).getName() + " = " + (val instanceof float[] ? java.util.Arrays.toString((float[]) val) : String.valueOf(val))); }
+    if (!macro || !(key instanceof CaptureRequest.Key) || Boolean.TRUE.equals(busy.get())) return val;
+    String n = ((CaptureRequest.Key<?>) key).getName();
+    try {
+      busy.set(Boolean.TRUE);
+      probe();
+      if (n.toLowerCase().contains("zoom") || n.toLowerCase().contains("crop") || n.toLowerCase().contains("physical")) Log.i("CloneFix", "macro: chave " + n + " = " + (val instanceof float[] ? java.util.Arrays.toString((float[]) val) : String.valueOf(val)));
+      if (n.equals("android.control.afMode")) {
+        put(self, CaptureRequest.LENS_FOCUS_DISTANCE, minFocus);
+        put(self, CaptureRequest.CONTROL_ZOOM_RATIO, Float.valueOf(0.6f));
+        if (half != null) put(self, CaptureRequest.SCALER_CROP_REGION, half);
+        log("macro: AF desligado, foco " + minFocus);
+        return Integer.valueOf(0);
+      }
+      if (n.equals("android.control.zoomRatio")) {
+        if (half != null) put(self, CaptureRequest.SCALER_CROP_REGION, half);
+        log("macro: zoomRatio " + val + " -> 0.6 + recorte 2x");
+        return Float.valueOf(0.6f);
+      }
+      if (n.equals("samsung.android.scaler.zoomRatio")) {
+        float z = prop("debug.clone.zr", 0.6f);
+        int alm = (int) prop("debug.clone.alm", -1f);
+        if (alm >= 0) put(self, new CaptureRequest.Key<Integer>("samsung.android.control.adaptiveLensMode", Integer.class), Integer.valueOf(alm));
+        log("macro: samsung zoom " + val + " -> " + z + " alm=" + alm);
+        return (val instanceof float[]) ? (Object) new float[] { z } : (Object) Float.valueOf(z);
+      }
+      if (n.equals("android.scaler.cropRegion") && half != null) {
+        float z = prop("debug.clone.zr", 0.6f); if (z < 1f) z = 1f; int cw = (int) (4080 / z), ch = (int) (3060 / z);
+        Rect r = new Rect((4080 - cw) / 2, (3060 - ch) / 2, (4080 + cw) / 2, (3060 + ch) / 2);
+        log("macro: recorte " + r);
+        return r;
+      }
+    } catch (Throwable t) {
+      log("macro: erro " + t);
+    } finally { busy.set(Boolean.FALSE); }
+    return val;
+  }
+
+  private static final java.util.Set<String> VID = new java.util.HashSet<>(java.util.Arrays.asList(
+      "7680X4320_24FPS",
+      "3840X2160_24FPS", "3840X2160_120FPS",
+      "1920X1080_24FPS", "1920X1080_120FPS", "1920X1080_240FPS",
+      "3840X2880", "1920X1440"));
+
+  /** 4:3 (Open Gate): a lista de tamanhos do modo Video (te/c0.k0) so aceita ids presentes em te/f0.i; registra o 4:3. */
+  @SuppressWarnings({"rawtypes", "unchecked"})
+  private static void ogReg(String id) {
+    try {
+      Class<?> a2c = Class.forName("l9.a2");
+      Object a2 = Enum.valueOf((Class) a2c, "RESOLUTION_" + id);
+      java.lang.reflect.Field fi = Class.forName("te.f0").getDeclaredField("i"); fi.setAccessible(true);
+      java.util.HashMap hm = (java.util.HashMap) fi.get(null);
+      Object k = a2c.getMethod("e").invoke(a2);
+      if (!hm.containsKey(k)) { hm.put(k, Integer.valueOf(0)); log("opengate: " + a2 + " liberado na lista de video"); }
+    } catch (Throwable t) { log("opengate: erro registro " + id + " " + t); }
+  }
+
+  private static boolean sqDone = false;
+  /** 1:1 menor: o HAL tem saida 1088x1088 (nao existe 1080x1080). O app nao tem mapa de recursos para ela;
+   *  usa o do 1440x1440 (te/f0.a) e libera o id na lista de video. Rotulo "1080p" em lbl(). Chave debug.clone.sq1088 (padrao 1). */
+  @SuppressWarnings({"rawtypes", "unchecked"})
+  private static void sq1088() {
+    if (sqDone) return; sqDone = true;
+    try {
+      if (prop("debug.clone.sq1088", 1f) == 0f) { log("1:1: 1088x1088 desligado (debug.clone.sq1088=0)"); return; }
+      Class<?> a2c = Class.forName("l9.a2"), lc = Class.forName("e5.l"), ec = Class.forName("te.e0");
+      java.lang.reflect.Field fa = Class.forName("te.f0").getDeclaredField("a"); fa.setAccessible(true);
+      java.util.Map em = (java.util.Map) fa.get(null);
+      Object k = Enum.valueOf((Class) a2c, "RESOLUTION_1088X1088");
+      if (!em.containsKey(k)) {
+        Object v = ec.getDeclaredConstructor(lc, lc).newInstance(
+            Enum.valueOf((Class) lc, "BACK_CAMCORDER_RESOLUTION_FEATURE_MAP_1440X1440"),
+            Enum.valueOf((Class) lc, "FRONT_CAMCORDER_RESOLUTION_FEATURE_MAP_1440X1440"));
+        em.put(k, v);
+      }
+      ogReg("1088X1088");
+      log("1:1: RESOLUTION_1088X1088 liberado (mapa do 1440x1440), rotulo 1080p");
+    } catch (Throwable t) { log("1:1: erro 1088 " + t); }
+  }
+
+  /** VideoMakerBase.checkAvailableDeviceConfiguration: o gravador so aceita tamanhos da lista de video do HAL;
+   *  1088x1088 existe como saida do HAL mas nao nessa lista. true = aceitar. */
+  public static boolean vsizeOk(android.util.Size s) {
+    try {
+      if (s != null && s.getWidth() == 1088 && s.getHeight() == 1088 && prop("debug.clone.sq1088", 1f) != 0f) {
+        log("1:1: gravador 1088x1088 aceito (fora da lista de video do HAL)");
+        return true;
+      }
+    } catch (Throwable t) { }
+    return false;
+  }
+
+  // ---- Panorama na frontal ----
+  // 1) vmap: o mapa do SHOOTING_MODE_PANORAMA ganha front="PANORAMA" (camera-feature.xml so tem back).
+  // 2) te/f1.<clinit> (apos montar te/f1.c): panoFront copia a lista frontal do modo Foto para o Panorama.
+  // 3) rd/q.o1: panoLens forca o tipo de lente do Panorama para 1x (0) na frontal.
+  // Chave debug.clone.frontpano=0 desliga tudo.
+  private static java.util.Map panoSrc = null, panoOut = null;
+  private static boolean panoOn() { return prop("debug.clone.frontpano", 1f) != 0f; }
+  @SuppressWarnings({"rawtypes", "unchecked"})
+  private static java.util.Map panoMap(java.util.Map m) {
+    if (m == null || !panoOn()) return m;
+    Object f = m.get("front");
+    if (f != null && !"".equals(f)) return m;
+    if (panoSrc != m || panoOut == null) {
+      java.util.HashMap r = new java.util.HashMap(m);
+      r.put("front", "PANORAMA");
+      panoSrc = m; panoOut = r;
+      log("panorama: mapa do modo com front=PANORAMA (" + r + ")");
+    }
+    return panoOut;
+  }
+  @SuppressWarnings({"rawtypes", "unchecked"})
+  public static void panoFront(java.util.HashMap c, Object photoKey, Object panoKey) {
+    try {
+      if (!panoOn() || c == null || photoKey == null || panoKey == null) return;
+      if (c.containsKey(panoKey)) { Log.i("CloneFix", "panorama: te/f1.c ja tem " + panoKey + " = " + c.get(panoKey)); return; }
+      Object src = c.get(photoKey);
+      if (!(src instanceof android.util.SparseArray)) { Log.w("CloneFix", "panorama: modo Foto (" + photoKey + ") sem lista frontal; chaves=" + c.keySet()); return; }
+      android.util.SparseArray cp = ((android.util.SparseArray) src).clone();
+      c.put(panoKey, cp);
+      Log.i("CloneFix", "panorama: lista frontal do Foto(" + photoKey + ") copiada para Panorama(" + panoKey + ") = " + cp);
+    } catch (Throwable t) { Log.w("CloneFix", "panorama: erro panoFront " + t); }
+  }
+  public static int panoLens(int t, Object camId) {
+    try {
+      boolean fr = camId != null && String.valueOf(camId).contains("FRONT");
+      log("panorama: previa camId=" + camId + " tipoLente=" + t + (fr && t != 0 && panoOn() ? " -> 0 (1x, frontal)" : ""));
+      if (fr && panoOn()) return 0;
+    } catch (Throwable x) { }
+    return t;
+  }
+  /** oe/t.i(): no Panorama frontal, nao monta a barra de lentes traseiras (evita crash no ZoomLensListView). */
+  public static boolean panoIsFront(Object presenter) {
+    try {
+      if (!panoOn() || presenter == null) return false;
+      Object st = dfield(presenter, "d");
+      if (st == null) return false;
+      int facing = ((Integer) st.getClass().getMethod("f").invoke(st)).intValue();
+      if (facing == 1) { log("panorama: barra de lentes traseiras oculta na frontal"); return true; }
+    } catch (Throwable x) { log("panorama: erro panoIsFront " + x); }
+    return false;
+  }
+  /** v8/q: a previa pequena do Panorama gira o bitmap em 90 graus (sensor traseiro).
+   *  Na frontal (sensor 270 + espelhamento), inverter verticalmente (scaleY=-1) deixa em pe e espelhado igual a previa.
+   *  Chave debug.clone.panomode: 1=scaleY -1 (padrao), 2=rotacao +180 (sem espelho), 0=desligado. */
+  public static void panoMatrix(Object rdO, android.graphics.Matrix m) {
+    try {
+      if (!panoOn() || rdO == null || m == null) return;
+      Object pres = dfield(rdO, "d");
+      if (pres == null) return;
+      Object st = dfield(pres, "d");
+      if (st == null) return;
+      int facing = ((Integer) st.getClass().getMethod("f").invoke(st)).intValue();
+      if (facing != 1) return;
+      int mode = (int) prop("debug.clone.panomode", 1f);
+      if (mode == 1) m.postScale(1f, -1f);
+      else if (mode == 2) m.postRotate(180f);
+      log("panorama: matriz previa frontal ajustada (modo=" + mode + ")");
+    } catch (Throwable x) { log("panorama: erro panoMatrix " + x); }
+  }
+
+  /** Libera fps extras no modo Video: forca value=true e supported-mode com "video". */
+  @SuppressWarnings({"rawtypes", "unchecked"})
+  public static java.util.Map vmap(Enum e, java.util.Map m) {
+    try {
+      if (e == null) return m;
+      String n = e.name();
+      if (n.equals("SHOOTING_MODE_PANORAMA")) return panoMap(m);
+      String p = "BACK_CAMCORDER_RESOLUTION_FEATURE_MAP_";
+      if (n.startsWith("FRONT_CAMCORDER_RESOLUTION_FEATURE_MAP_")) { p = "FRONT_CAMCORDER_RESOLUTION_FEATURE_MAP_"; }
+      if (!n.startsWith(p)) return m;
+      String id = n.substring(p.length());
+      if (id.equals("1440X1440")) sq1088();
+      if (!VID.contains(id)) return m;
+      if (p.startsWith("FRONT") && !(id.equals("1920X1080_120FPS") || id.equals("1920X1080_24FPS") || id.equals("3840X2160_24FPS") || id.equals("1920X1440") || id.equals("3840X2880"))) return m;
+      java.util.LinkedHashMap r = new java.util.LinkedHashMap();
+      if (m != null) r.putAll(m);
+      else {
+        r.put("hdr", "true"); r.put("snapshot-support", "true"); r.put("external-storage-support", "true");
+      }
+      r.put("value", "true");
+      Object o = r.get("supported-mode");
+      String sm = o == null ? "" : o.toString();
+      if (!(("," + sm + ",").contains(",video,"))) r.put("supported-mode", sm.isEmpty() ? "video" : "video," + sm);
+      if (id.equals("3840X2880") || id.equals("1920X1440")) ogReg(id);
+      log("fps: " + id + " -> " + r.get("supported-mode"));
+      return r;
+    } catch (Throwable t) {
+      log("fps: erro " + t);
+      return m;
+    }
+  }
+
+  private static long vbrMod = -1;
+  private static int vbrVal = 0;
+
+  /** Bitrate de video: se flags.txt tiver "vbr=<Mbps>", substitui o valor do app. */
+  public static int vbr(int orig) {
+    try {
+      String pk = "br.clone.camer2";
+      try { android.content.Context cx = Raw.app(); if (cx != null) pk = cx.getPackageName(); } catch (Throwable t) { }
+      java.io.File f = new java.io.File("/storage/emulated/0/Android/data/" + pk + "/files/flags.txt");
+      long m = f.exists() ? f.lastModified() : 0;
+      if (m != vbrMod) {
+        vbrMod = m; vbrVal = 0;
+        if (m != 0) {
+          java.io.BufferedReader br = new java.io.BufferedReader(new java.io.FileReader(f));
+          String ln;
+          while ((ln = br.readLine()) != null) {
+            ln = ln.replace("\ufeff", "").trim();
+            if (ln.startsWith("vbr=")) { vbrVal = (int) (Double.parseDouble(ln.substring(4).trim()) * 1000000.0); }
+          }
+          br.close();
+        }
+      }
+      if (vbrVal > 0) { log("vbr: " + orig + " -> " + vbrVal); return vbrVal; }
+    } catch (Throwable t) { log("vbr: erro " + t); }
+    return orig;
+  }
+
+  /** Bitrate de reserva para resolucoes/fps novos que o app nao conhece (b==0). */
+  public static long vfb(Enum e, long b) {
+    try {
+      if (b != 0 || e == null) return b;
+      String n = e.name();
+      java.util.regex.Matcher m = java.util.regex.Pattern.compile("RESOLUTION_(\\d+)X(\\d+)(?:_(\\d+)FPS)?").matcher(n);
+      if (!m.matches()) return b;
+      long w = Long.parseLong(m.group(1)), h = Long.parseLong(m.group(2));
+      long fps = m.group(3) == null ? 30 : Long.parseLong(m.group(3));
+      long r = (long) (w * h * fps * 0.12);
+      if (w == 1088 && h == 1088) r = (long) (prop("debug.clone.sqmbps", 12f) * 1000000f); // 1:1 "1080p"
+      if (r < 4000000L) r = 4000000L;
+      log("vfb: " + n + " -> " + r); StackTraceElement[] st = new Throwable().getStackTrace(); StringBuilder sb = new StringBuilder(); for (int k = 1; k < st.length && k < 9; k++) sb.append(st[k].getClassName()).append(".").append(st[k].getMethodName()).append(":").append(st[k].getLineNumber()).append(" "); log("vfb-pilha: " + sb);
+      return r;
+    } catch (Throwable t) { log("vfb: erro " + t); }
+    return b;
+  }
+
+  /** Rotulo do tamanho de video para resolucoes criadas pelo clone (null = usar o original). */
+  public static String lbl(Enum e) {
+    try {
+      if (e == null) return null;
+      String n = e.name();
+      if (n.startsWith("RESOLUTION_1280X720")) return "720p";
+      if (n.startsWith("RESOLUTION_720X480")) return "480p";
+      if (n.startsWith("RESOLUTION_2560X1440")) return "1440p";
+      if (n.equals("RESOLUTION_1920X1440")) return "1080p";
+      if (n.equals("RESOLUTION_1440X1440")) return "1440p";
+      if (n.equals("RESOLUTION_1088X1088")) return "1080p";
+      if (n.equals("RESOLUTION_2336X1080")) return "1080p";
+    } catch (Throwable t) { }
+    return null;
+  }
+
+  private static long rsvT0 = 0;
+
+  /** Recuperacao: nos primeiros 8 s do processo, ids de resolucao do clone (2001-2007) salvos viram 1080p. */
+  public static int rsv(int id) {
+    try {
+      if (id == 2006) return 13; long now = System.currentTimeMillis();
+      if (rsvT0 == 0) rsvT0 = now;
+      if (id >= 2001 && id <= 2007 && now - rsvT0 < 8000) { log("rsv: " + id + " -> 13"); return 13; }
+    } catch (Throwable t) { }
+    return id;
+  }
+
+  /** Icone do botao de tamanho de video para ids sem comando proprio (mais proximo por fps). */
+  public static String cmd(int id) {
+    String r = "BACK_CAMCORDER_RESOLUTION_FHD_30";
+    try {
+      if (id == 117 || id == 2002) r = "BACK_CAMCORDER_RESOLUTION_FHD_60";
+      else if (id == 2001) r = "BACK_CAMCORDER_RESOLUTION_FHD_24";
+      else if (id >= 2003 && id <= 2005) r = "BACK_CAMCORDER_RESOLUTION_FHD_120";
+      else if (id == 2007) r = "BACK_CAMCORDER_RESOLUTION_FHD_120";
+      else if (id == 2006) r = "BACK_CAMCORDER_RESOLUTION_HD_30";
+      else if (id == 202) r = "BACK_CAMCORDER_RESOLUTION_UHD_30";
+    } catch (Throwable t) { }
+    return r;
+  }
+
+  // ---- Proporcao (16:9 / 4:3 Open Gate / 1:1 / Full) no painel "Tamanho do video" (traseira e frontal) ----
+  // A linha PAL (25/50 qps) do painel fica vazia neste aparelho; ela vira a linha "Proporcao".
+  // Cada item e um l8/v tipo 2 com uma resolucao daquela proporcao. Ao tocar:
+  //  16:9 <-> 4:3 (proporcao do app = larga): troca a resolucao direto (mesma largura/fps quando existir);
+  //  1:1 e Full: executa o comando do app <LADO>_CAMCORDER_RATIO_SQUARE/FULL (o mesmo do botao de baixo, que foi tirado);
+  //  saindo de 1:1/Full: executa <LADO>_CAMCORDER_RATIO_WIDE e, se o alvo for 4:3, troca a resolucao depois.
+  private static final String[] RATIOS = { "RATIO_16x9", "RATIO_4x3", "RATIO_1x1", "RATIO_19DOT5x9" };
+  private static String rName(Object a2) {
+    try { return String.valueOf(a2.getClass().getMethod("c").invoke(a2)); } catch (Throwable t) { return ""; }
+  }
+  private static int[] rDim(Object a2) {
+    java.util.regex.Matcher m = java.util.regex.Pattern.compile("RESOLUTION_(\\d+)X(\\d+)(?:_(\\d+)FPS)?").matcher(String.valueOf(a2));
+    if (!m.find()) return new int[] { 0, 0, 30 };
+    return new int[] { Integer.parseInt(m.group(1)), Integer.parseInt(m.group(2)), m.group(3) == null ? 30 : Integer.parseInt(m.group(3)) };
+  }
+  /** "BACK" / "FRONT" para o painel de video; null para outros (pro, super estavel...). */
+  private static String rSide(Object key) {
+    if (!(key instanceof Enum)) return null;
+    String n = ((Enum) key).name();
+    if (n.equals("BACK_CAMCORDER_RESOLUTION")) return "BACK";
+    if (n.equals("FRONT_CAMCORDER_RESOLUTION")) return "FRONT";
+    return null;
+  }
+  /** Texto do item da linha Proporcao (l8/v tipo 2). */
+  public static String ratioLabel(Object a2) {
+    String n = rName(a2);
+    if (n.equals("RATIO_16x9")) return "16:9";
+    if (n.equals("RATIO_4x3")) return "4:3";
+    if (n.equals("RATIO_1x1")) return "1:1";
+    if (n.equals("RATIO_19DOT5x9")) return "Full";
+    if (n.equals("RATIO_21x9")) return "21:9";
+    return n.replace("RATIO_", "").replace("DOT", ".").replace('x', ':');
+  }
+  /** Chamado em ha/h0.n() no lugar do adaptador da linha PAL: devolve o adaptador da linha Proporcao (ou o original). */
+  @SuppressWarnings({"rawtypes", "unchecked"})
+  public static Object ratioRow(Object h0, Object pal) {
+    try {
+      Object key = dfield(h0, "g");
+      java.util.List pl = pal == null ? null : (java.util.List) dfield(pal, "b");
+      String ent = "proporcao: entrada key=" + key + " pal=" + (pl == null ? "null" : String.valueOf(pl.size()));
+      if (!ent.equals(ratioEnt)) { ratioEnt = ent; log(ent); }
+      if (rSide(key) != null && (pl == null || pl.isEmpty())) {
+        Object st = dfield(h0, "b");
+        Class<?> a2c = Class.forName("l9.a2"), bc = Class.forName("l9.b");
+        Object cur = a2c.getMethod("j", int.class).invoke(null, sget(st, key));
+        Object g0 = ((java.util.Map) dfield(h0, "i")).get(key);
+        java.lang.reflect.Method ga = g0.getClass().getMethod("a", bc);
+        String cr = rName(cur); int[] cd = rDim(cur);
+        Class<?> vc = Class.forName("l8.v");
+        java.lang.reflect.Constructor<?> vk = vc.getConstructor(int.class, a2c);
+        java.util.ArrayList items = new java.util.ArrayList();
+        StringBuilder sb = new StringBuilder();
+        for (String r : RATIOS) {
+          Object[] lst;
+          try { lst = (Object[]) ga.invoke(g0, Enum.valueOf((Class) bc, r)); } catch (Throwable t) { lst = null; }
+          Object best = null; int bs = -1;
+          if (r.equals(cr)) best = cur;
+          else if (lst != null) for (Object a : lst) {
+            if (!rName(a).equals(r)) continue;
+            int[] d = rDim(a);
+            int s = (d[0] == cd[0] ? 4 : 0) + (d[2] == cd[2] ? 2 : 0) + (d[0] <= cd[0] ? 1 : 0);
+            if (best == null || s > bs || (s == bs && d[0] > rDim(best)[0])) { best = a; bs = s; }
+          }
+          if (best == null) continue;
+          Object it = vk.newInstance(2, best);
+          if (r.equals(cr)) vc.getField("c").setBoolean(it, true);
+          items.add(it);
+          sb.append(ratioLabel(best)).append('=').append(best).append(' ');
+        }
+        String s = (items.size() >= 2 ? "linha " : "so " + items.size() + ": ") + sb + "(atual " + cur + ", " + key + ")";
+        if (!s.equals(ratioLast)) { ratioLast = s; log("proporcao: " + s); }
+        if (items.size() >= 2) {
+          Object ctx = dfield(h0, "a");
+          Object ad = Class.forName("ha.a0").getConstructor(android.content.Context.class, java.util.ArrayList.class).newInstance(ctx, items);
+          ratioTitle(h0, true);
+          return ad;
+        }
+      }
+    } catch (Throwable t) { log("proporcao: erro " + t); }
+    ratioTitle(h0, false);
+    return pal;
+  }
+  private static String ratioLast = "", ratioEnt = "";
+  /** Chamado no inicio de ha/k0.setResolution: se a proporcao mudou, refaz as linhas do painel. */
+  public static void ratioSync(Object view, Object a2) {
+    try {
+      if (a2 == null) return;
+      Object h0 = dfield(view, "h");
+      if (rSide(dfield(h0, "g")) == null) return;
+      Object nr = a2.getClass().getMethod("c").invoke(a2);
+      java.lang.reflect.Field fk = h0.getClass().getDeclaredField("k"); fk.setAccessible(true);
+      Object or = fk.get(h0);
+      if (nr == null || nr.equals(or)) return;
+      fk.set(h0, nr);
+      log("proporcao: " + or + " -> " + nr + " (" + a2 + "), refazendo o painel");
+      h0.getClass().getMethod("n").invoke(h0);
+    } catch (Throwable t) { log("proporcao: erro sync " + t); }
+  }
+  /** Chamado no inicio de ha/h0.n(): a proporcao do painel (h0.k) passa a ser a da resolucao salva.
+   *  Sem isso, depois de 1:1/Full -> 16:9 -> 4:3 com o painel fechado, h0.l() nao acha o rotulo e o app fecha (NPE). */
+  public static void ratioFix(Object h0) {
+    try {
+      Object key = dfield(h0, "g");
+      if (rSide(key) == null) return;
+      Object st = dfield(h0, "b");
+      Object cur = Class.forName("l9.a2").getMethod("j", int.class).invoke(null, sget(st, key));
+      Object nr = cur.getClass().getMethod("c").invoke(cur);
+      java.lang.reflect.Field fk = h0.getClass().getDeclaredField("k"); fk.setAccessible(true);
+      Object or = fk.get(h0);
+      if (nr != null && !nr.equals(or)) { fk.set(h0, nr); log("proporcao: painel " + or + " -> " + nr + " (" + cur + ")"); }
+    } catch (Throwable t) { log("proporcao: erro fix " + t); }
+  }
+  // ---- Memoria do tamanho 1:1 (1440p ou 1080p=1088x1088) ----
+  // O comando SQUARE do app usa REPRESENTATIVE_CAMCORDER_RESOLUTION_FOR_1_1_RATIO (sempre 1440).
+  // Guardamos o ultimo 1:1 escolhido por lado (pref clone_sq) e, durante o nosso comando SQUARE, rep() troca o representativo.
+  private static volatile String sqPending = null;
+  private static void sqRemember(Object abh, Object item) throws Exception {
+    Object a2 = dfield(item, "a");
+    if (a2 == null) return;
+    Object ty = dfield(item, "b");
+    if (ty instanceof Integer && ((Integer) ty).intValue() == 2) return; // linha Proporcao: nao e escolha de tamanho
+    String n = String.valueOf(a2);
+    if (!n.equals("RESOLUTION_1088X1088") && !n.equals("RESOLUTION_1440X1440")) return;
+    Object h0 = dfield(dfield(abh, "b"), "h");
+    String side = rSide(dfield(h0, "g"));
+    if (side == null) return;
+    android.content.Context ctx = (android.content.Context) dfield(h0, "a");
+    android.content.SharedPreferences sp = ctx.getSharedPreferences("clone_sq", 0);
+    if (!n.equals(sp.getString(side, ""))) { sp.edit().putString(side, n).commit(); log("1:1: " + side + " lembra " + n); }
+  }
+  private static String sqWanted(Object h0, String side) {
+    try {
+      android.content.Context ctx = (android.content.Context) dfield(h0, "a");
+      return ctx.getSharedPreferences("clone_sq", 0).getString(side, "RESOLUTION_1440X1440");
+    } catch (Throwable t) { return "RESOLUTION_1440X1440"; }
+  }
+  /** Gancho em e5/g.m (depois de Mods.res): troca o representativo do 1:1 durante o nosso comando SQUARE. */
+  public static String rep(Enum e, String v) {
+    try {
+      String w = sqPending;
+      if (w == null || e == null || v == null || !e.name().equals("REPRESENTATIVE_CAMCORDER_RESOLUTION_FOR_1_1_RATIO")) return v;
+      String id = w.replace("RESOLUTION_", ""); // ex. 1088X1088; o app devolve "1440x1440" (x minusculo)
+      String r = v.replace("1440X1440", id).replace("1440x1440", id.toLowerCase());
+      log("1:1: representativo " + v + " -> " + r);
+      return r;
+    } catch (Throwable t) { return v; }
+  }
+
+  /** Chamado no inicio de ab/h.d(l8/v) (toque num item do painel). true = o clone tratou o toque. */
+  public static boolean ratioClick(Object abh, Object item) {
+    try { sqRemember(abh, item); } catch (Throwable t) { }
+    try {
+      if (dfield(item, "b") == null || ((Integer) dfield(item, "b")).intValue() != 2) return false;
+      Object view = dfield(abh, "b");
+      Object h0 = dfield(view, "h");
+      Object key = dfield(h0, "g");
+      String side = rSide(key);
+      if (side == null) return false;
+      Object st = dfield(h0, "b");
+      Object a2 = dfield(item, "a");
+      String tr = rName(a2);
+      int rv = sget(st, fenum(side + "_CAMCORDER_RATIO"));
+      Object cur = Class.forName("l9.a2").getMethod("j", int.class).invoke(null, sget(st, key));
+      String cr = rName(cur);
+      String cmd = null;
+      if (tr.equals("RATIO_1x1")) cmd = "_CAMCORDER_RATIO_SQUARE";
+      else if (tr.equals("RATIO_19DOT5x9")) cmd = "_CAMCORDER_RATIO_FULL";
+      else if (rv != 0) cmd = "_CAMCORDER_RATIO_WIDE";
+      log("proporcao: toque " + ratioLabel(a2) + " (atual " + cur + ", proporcao do app=" + rv + ") -> " + (cmd == null ? "resolucao " + a2 : side + cmd));
+      if (cmd == null) return false;
+      if (tr.equals(cr) && !cmd.endsWith("WIDE")) return true;
+      if (cmd.endsWith("WIDE") && (tr.equals("RATIO_4x3") || tr.equals("RATIO_16x9"))) {
+        // O comando WIDE volta para <LADO>_CAMCORDER_WIDE_RESOLUTION (o ultimo 16:9). Gravando o 4:3 ali antes,
+        // a camera vai direto para o 4:3, sem a animacao intermediaria em 16:9.
+        try {
+          Object wk = fenum(side + "_CAMCORDER_WIDE_RESOLUTION");
+          int wid = sget(st, wk);
+          Object wa = Class.forName("l9.a2").getMethod("j", int.class).invoke(null, wid);
+          int want;
+          if (tr.equals("RATIO_4x3")) { want = rDim(wa)[0] >= 3840 ? 202 : 53; if (rName(wa).equals("RATIO_4x3")) want = wid; }
+          else { want = wid == 202 ? 40 : wid == 53 ? 13 : wid; } // 16:9: desfaz o 4:3 guardado pelo toque anterior
+          // o setter do app recusa essa chave (UnsupportedOperationException): grava direto na preferencia que o getter le
+          String pk = String.valueOf(wk.getClass().getMethod("b").invoke(wk));
+          android.content.Context ctx = (android.content.Context) dfield(h0, "a");
+          android.content.SharedPreferences sp = ctx.getSharedPreferences(ctx.getPackageName() + "_preferences", 0);
+          String before = String.valueOf(sp.getAll().get(pk));
+          sp.edit().putString(pk, String.valueOf(want)).commit();
+          log("proporcao: " + side + "_CAMCORDER_WIDE_RESOLUTION " + wa + " (pref " + pk + "=" + before + ") -> " + want + " (4:3 direto)");
+        } catch (Throwable t) { log("proporcao: erro 4:3 direto " + t); }
+      }
+      if (cmd.endsWith("SQUARE")) {
+        final String sw = sqWanted(h0, side);
+        sqPending = sw;
+        new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(new Runnable() {
+          public void run() { if (sw.equals(sqPending)) sqPending = null; } }, 2000);
+      }
+      boolean ok = ratioCmd(h0, side + cmd);
+      if (ok && cmd.endsWith("WIDE") && tr.equals("RATIO_4x3")) ratioLater(abh, item, h0, key, st, a2, 0);
+      return true;
+    } catch (Throwable t) { log("proporcao: erro toque " + t); return false; }
+  }
+  /** Executa um comando do app (l9/j0) como o painel de baixo faz: d8/q.a(Camera.l, QUICK_SETTING_MENU, cmd).a(). */
+  @SuppressWarnings({"rawtypes", "unchecked"})
+  private static boolean ratioCmd(Object h0, String name) {
+    try {
+      Class j0 = Class.forName("l9.j0"), d9j = Class.forName("d9.j");
+      Object cam = dfield(h0, "a");
+      Object l = dfield(cam, "l");
+      Object x = Class.forName("d8.q").getMethod("a", d9j, Object.class, j0)
+          .invoke(null, l, Enum.valueOf(j0, "QUICK_SETTING_MENU"), Enum.valueOf(j0, name));
+      Object r = x.getClass().getMethod("a").invoke(x);
+      log("proporcao: comando " + name + " -> " + r);
+      return true;
+    } catch (Throwable t) { log("proporcao: erro comando " + name + " " + t); return false; }
+  }
+  /** Depois de voltar a proporcao larga, aplica a resolucao 4:3 escolhida (tenta por ate ~6 s). */
+  private static void ratioLater(final Object abh, final Object item, final Object h0, final Object key, final Object st, final Object a2, final int n) {
+    new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(new Runnable() {
+      public void run() {
+        try {
+          String side = rSide(key);
+          int rv = sget(st, fenum(side + "_CAMCORDER_RATIO"));
+          Object cur = Class.forName("l9.a2").getMethod("j", int.class).invoke(null, sget(st, key));
+          if (rName(cur).equals("RATIO_4x3")) { log("proporcao: 4:3 aplicado (" + cur + ")"); return; }
+          Object it = item, tg = a2;
+          if (rv == 0 && rName(cur).equals("RATIO_16x9")) {
+            // o 4:3 segue o tamanho que o 16:9 recuperou (4K -> 3840x2880, resto -> 1920x1440), e nao o de quando estava em 1:1/Full
+            String want = rDim(cur)[0] >= 3840 ? "RESOLUTION_3840X2880" : "RESOLUTION_1920X1440";
+            Class a2c = Class.forName("l9.a2");
+            if (!String.valueOf(a2).equals(want)) {
+              tg = Enum.valueOf(a2c, want);
+              it = Class.forName("l8.v").getConstructor(int.class, a2c).newInstance(2, tg);
+              if (n == 0) log("proporcao: 4:3 ajustado para " + want + " (16:9 voltou em " + cur + ")");
+            }
+          }
+          if (rv == 0) abh.getClass().getMethod("d", Class.forName("l8.v")).invoke(abh, it);
+          if (n < 12) ratioLater(abh, it, h0, key, st, tg, n + 1);
+          else log("proporcao: 4:3 nao aplicado (atual " + cur + ", proporcao do app=" + rv + ")");
+        } catch (Throwable t) { log("proporcao: erro 4:3 depois " + t); }
+      }
+    }, 500);
+  }
+  // Palma: diagnostico de p8/e0.Z() (registro do callback de palma). Loga so quando muda.
+  private static volatile int palmLast = -99;
+  public static void palmDiag(int facing, int palm) {
+    int k = facing * 10 + palm;
+    if (k == palmLast) return;
+    palmLast = k;
+    log("palma: camera " + (facing == 1 ? "frontal" : "traseira(" + facing + ")") + ", ajuste PALM_DETECTION=" + palm
+        + (facing == 1 && palm != 0 ? " -> detector deve ligar" : " -> detector desligado"));
+  }
+  private static volatile long palmAt;
+  public static void palmSeen(Object rect) {
+    long now = android.os.SystemClock.uptimeMillis();
+    if (now - palmAt < 1000) return;
+    palmAt = now;
+    log("palma: evento do detector, area=" + rect);
+  }
+  // u8/e (capacidades da camera): l/m = o HAL faz deteccao de mao (HAND_GESTURE_AVAILABLE_TYPES 0/1).
+  // Com isso o app nao usa o ArcPalmNode (libhandgesture.arcsoft.so), mas o HAL nao manda o evento para o clone
+  // (testado 19/12 17h40). Padrao: usa o ArcPalmNode (VERIFICADO 17h41: palma -> contagem -> foto). debug.clone.palmsw=0 volta ao HAL.
+  public static void palmCaps(Object e) {
+    try {
+      java.lang.reflect.Field fl = e.getClass().getField("l"), fm = e.getClass().getField("m");
+      boolean l = fl.getBoolean(e), m = fm.getBoolean(e);
+      boolean sw = prop("debug.clone.palmsw", 1f) != 0f;
+      if (sw) { fl.setBoolean(e, false); fm.setBoolean(e, false); }
+      if (l || m) log("palma: HAL tem gesto de mao (foto=" + l + ", video=" + m + ")" + (sw ? " -> ignorado, usa ArcPalmNode" : " -> usa o HAL"));
+    } catch (Throwable t) { log("palma: erro caps " + t); }
+  }
+  private static volatile long gestAt;
+  public static void gestureSeen(Object type, Object list) {
+    long now = android.os.SystemClock.uptimeMillis();
+    if (now - gestAt < 1000) return;
+    gestAt = now;
+    log("palma: evento do HAL, tipo=" + type + ", itens=" + (list instanceof java.util.List ? ((java.util.List<?>) list).size() : list));
+  }
+  private static void ratioTitle(Object h0, boolean on) {
+    try {
+      Object v = dfield(h0, "c");
+      Object b = dfield(v, "j");
+      android.view.View rv = (android.view.View) dfield(b, "f");
+      android.content.Context cx = rv.getContext();
+      int id = cx.getResources().getIdentifier("clone_ratio_title", "id", cx.getPackageName());
+      // procura no ancestral mais proximo (retrato e paisagem podem ter cada um o seu painel na mesma janela)
+      android.view.View t = null, p = rv;
+      while (id != 0 && t == null && p != null) {
+        t = p.findViewById(id);
+        p = p.getParent() instanceof android.view.View ? (android.view.View) p.getParent() : null;
+      }
+      if (t != null) t.setVisibility(on ? android.view.View.VISIBLE : android.view.View.GONE);
+    } catch (Throwable t) { log("proporcao: erro titulo " + t); }
+  }
+
+  private static int curId = 0;
+
+  /** Guarda o id de resolucao de video consultado por d8/r.b. */
+  public static void note(int id) { curId = id; }
+
+  /** Nivel do icone do botao de tamanho: para ids novos, troca pelo icone proprio. */
+  public static int lvl(Object j0, int lv) {
+    try {
+      int m = 0;
+      switch (curId) {
+        case 2001: m = 100; break;
+        case 2002: m = 101; break;
+        case 2003: m = 102; break;
+        case 2004: m = 103; break;
+        case 2005: m = 103; break;
+        case 2007: m = 104; break;
+        case 12: m = 12; break;
+        case 117: m = 11; break;
+        default: m = 0;
+      }
+      if (m > 0 && j0 instanceof Enum && ((Enum) j0).name().equals(cmd(curId))) return m;
+    } catch (Throwable t) { }
+    return lv;
+  }
+
+  /** Nivel de icone (selector do botao de tamanho) para ids de resolucao novos; -1 = nao e novo. */
+  public static int ilv(int id) {
+    switch (id) {
+      case 2001: return 15;
+      case 2002: return 17;
+      case 2003: return 18;
+      case 2004: return 20;
+      case 2005: return 20;
+      case 2007: return 9;
+      default: return -1;
+    }
+  }
+
+  private static int fmtOf(android.view.Surface s) {
+    try {
+      Class<?> c = Class.forName("com.samsung.android.camera.core2.util.NativeUtils");
+      Object r = c.getMethod("getSurfaceFormat", android.view.Surface.class).invoke(null, s);
+      return ((Integer) r).intValue();
+    } catch (Throwable t) { return -1; }
+  }
+
+  private static android.util.Size szOf(android.view.Surface s) {
+    try {
+      Class<?> c = Class.forName("com.samsung.android.camera.core2.util.NativeUtils");
+      return (android.util.Size) c.getMethod("getSurfaceSize", android.view.Surface.class).invoke(null, s);
+    } catch (Throwable t) { return null; }
+  }
+
+  static final java.util.IdentityHashMap<Object, Object> PX = new java.util.IdentityHashMap<Object, Object>();
+
+  static String tg(android.hardware.camera2.CaptureRequest r) {
+    StringBuilder sb = new StringBuilder();
+    try {
+      java.util.Collection<?> tc = (java.util.Collection<?>) android.hardware.camera2.CaptureRequest.class.getMethod("getTargets").invoke(r); for (Object so : tc) { android.view.Surface s = (android.view.Surface) so; sb.append(fmtOf(s)).append('/'); android.util.Size z = szOf(s); sb.append(z == null ? "?" : z.toString()).append(' '); }
+      sb.append("fps=").append(r.get(android.hardware.camera2.CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE));
+    } catch (Throwable t) { sb.append("erro ").append(t); }
+    return sb.toString();
+  }
+
+  /** Callback de estado: entrega ao app um proxy da sessao (traduz pedidos quando a sessao e de alta velocidade). */
+  static class Cb extends android.hardware.camera2.CameraCaptureSession.StateCallback {
+    final android.hardware.camera2.CameraCaptureSession.StateCallback o;
+    final boolean hs;
+    Cb(android.hardware.camera2.CameraCaptureSession.StateCallback o, boolean hs) { this.o = o; this.hs = hs; }
+    Sess px(android.hardware.camera2.CameraCaptureSession s) {
+      synchronized (PX) {
+        Sess p = (Sess) PX.get(s);
+        if (p == null) { p = new Sess(s, hs); PX.put(s, p); }
+        return p;
+      }
+    }
+    @Override public void onConfigured(android.hardware.camera2.CameraCaptureSession s) { log("hs: onConfigured " + s.getClass().getSimpleName() + " hs=" + hs); o.onConfigured(px(s)); }
+    @Override public void onConfigureFailed(android.hardware.camera2.CameraCaptureSession s) { log("hs: onConfigureFailed hs=" + hs); o.onConfigureFailed(px(s)); }
+    @Override public void onReady(android.hardware.camera2.CameraCaptureSession s) { o.onReady(px(s)); }
+    @Override public void onActive(android.hardware.camera2.CameraCaptureSession s) { o.onActive(px(s)); }
+    @Override public void onCaptureQueueEmpty(android.hardware.camera2.CameraCaptureSession s) { o.onCaptureQueueEmpty(px(s)); }
+    @Override public void onSurfacePrepared(android.hardware.camera2.CameraCaptureSession s, android.view.Surface sf) { o.onSurfacePrepared(px(s), sf); }
+    @Override public void onClosed(android.hardware.camera2.CameraCaptureSession s) {
+      Sess p = px(s);
+      try { o.onClosed(p); } finally { synchronized (PX) { PX.remove(s); } }
+    }
+  }
+
+  static class Sess extends android.hardware.camera2.CameraCaptureSession {
+    final android.hardware.camera2.CameraCaptureSession s;
+    final boolean hs;
+    int n = 0;
+    Sess(android.hardware.camera2.CameraCaptureSession s, boolean hs) { this.s = s; this.hs = hs; }
+    private java.util.List<android.hardware.camera2.CaptureRequest> hl(android.hardware.camera2.CaptureRequest r) throws android.hardware.camera2.CameraAccessException {
+      return ((android.hardware.camera2.CameraConstrainedHighSpeedCaptureSession) s).createHighSpeedRequestList(r);
+    }
+    private void lg(String m, android.hardware.camera2.CaptureRequest r) { if (n++ < 12) log("hs: " + m + " " + tg(r)); }
+    @Override public void abortCaptures() throws android.hardware.camera2.CameraAccessException { s.abortCaptures(); }
+    @Override public int capture(android.hardware.camera2.CaptureRequest r, CaptureCallback cb, android.os.Handler h) throws android.hardware.camera2.CameraAccessException {
+      lg("capture", r);
+      if (hs) return s.captureBurst(hl(r), cb, h);
+      return s.capture(r, cb, h);
+    }
+    @Override public int captureBurst(java.util.List<android.hardware.camera2.CaptureRequest> l, CaptureCallback cb, android.os.Handler h) throws android.hardware.camera2.CameraAccessException {
+      if (!l.isEmpty()) lg("captureBurst" + l.size(), l.get(0));
+      if (hs && l.size() == 1) return s.captureBurst(hl(l.get(0)), cb, h);
+      return s.captureBurst(l, cb, h);
+    }
+    @Override public void close() { s.close(); }
+    @Override public void finalizeOutputConfigurations(java.util.List<android.hardware.camera2.params.OutputConfiguration> l) throws android.hardware.camera2.CameraAccessException { s.finalizeOutputConfigurations(l); }
+    @Override public android.hardware.camera2.CameraDevice getDevice() { return s.getDevice(); }
+    @Override public android.view.Surface getInputSurface() { return s.getInputSurface(); }
+    @Override public boolean isReprocessable() { return s.isReprocessable(); }
+    @Override public void prepare(android.view.Surface sf) throws android.hardware.camera2.CameraAccessException { s.prepare(sf); }
+    @Override public int setRepeatingBurst(java.util.List<android.hardware.camera2.CaptureRequest> l, CaptureCallback cb, android.os.Handler h) throws android.hardware.camera2.CameraAccessException {
+      if (!l.isEmpty()) lg("repBurst" + l.size(), l.get(0));
+      if (hs && l.size() == 1) return s.setRepeatingBurst(hl(l.get(0)), cb, h);
+      return s.setRepeatingBurst(l, cb, h);
+    }
+    @Override public int setRepeatingRequest(android.hardware.camera2.CaptureRequest r, CaptureCallback cb, android.os.Handler h) throws android.hardware.camera2.CameraAccessException {
+      lg("repReq", r);
+      if (hs) return s.setRepeatingBurst(hl(r), cb, h);
+      return s.setRepeatingRequest(r, cb, h);
+    }
+    @Override public void stopRepeating() throws android.hardware.camera2.CameraAccessException { s.stopRepeating(); }
+  }
+
+  /** Sessao de camera: em video >=120 fps remove saidas que a gravacao nao usa e (se debug.clone.hs=1, 240 fps) usa sessao de alta velocidade. */
+  public static android.hardware.camera2.params.SessionConfiguration trim(
+      android.hardware.camera2.params.SessionConfiguration sc, Object params) {
+    try {
+      String p = String.valueOf(params);
+      int i = p.indexOf("recording-fps=");
+      if (i < 0) return sc;
+      int j = p.indexOf(';', i);
+      int fps = Integer.parseInt(p.substring(i + 14, j).trim());
+      if (fps < 120 || p.indexOf("shootingmode=3;") < 0) return sc;
+      boolean hsOn = prop("debug.clone.hs", 1f) > 0f;
+      java.util.ArrayList<android.hardware.camera2.params.OutputConfiguration> keep =
+          new java.util.ArrayList<android.hardware.camera2.params.OutputConfiguration>();
+      StringBuilder sb = new StringBuilder("trim fps=" + fps + " :");
+      for (android.hardware.camera2.params.OutputConfiguration oc : sc.getOutputConfigurations()) {
+        android.view.Surface s = oc.getSurface();
+        int f = (s == null) ? -2 : fmtOf(s);
+        if (f == 33) { sb.append(" -JPEG"); continue; }
+        android.util.Size z = (s == null) ? null : szOf(s);
+        sb.append(" ").append(f).append("/").append(z);
+        keep.add(oc);
+      }
+      log(sb.toString());
+      int type = sc.getSessionType();
+      boolean hs = false;
+      if (hsOn && fps >= (int) prop("debug.clone.hsmin", 240f) && keep.size() >= 2) {
+        // alta velocidade: so 2 saidas (preview + gravacao), mesmo tamanho
+        java.util.ArrayList<android.hardware.camera2.params.OutputConfiguration> two =
+            new java.util.ArrayList<android.hardware.camera2.params.OutputConfiguration>();
+        android.util.Size z0 = null;
+        for (android.hardware.camera2.params.OutputConfiguration oc : keep) {
+          android.view.Surface s = oc.getSurface();
+          if (s != null && fmtOf(s) == 34 && two.size() < 2) { two.add(oc); if (z0 == null) z0 = szOf(s); }
+        }
+        android.util.Size z1 = two.size() == 2 ? szOf(two.get(1).getSurface()) : null;
+        boolean okSz = z0 != null && z1 != null && (z0.getWidth() == 1920 || z0.getWidth() == 1280) && (z1.getWidth() == 1920 || z1.getWidth() == 1280) && (prop("debug.clone.hs720", 0f) > 0f || z0.equals(z1));
+        if (two.size() == 2 && okSz) {
+          keep = two; type = 1; hs = true;
+          log("hs: sessao de alta velocidade " + z0);
+        } else log("hs: nao aplicavel (saidas/tamanho)");
+      }
+      android.hardware.camera2.params.SessionConfiguration n =
+          new android.hardware.camera2.params.SessionConfiguration(
+              type, keep, sc.getExecutor(), new Cb(sc.getStateCallback(), hs));
+      if (!hs && sc.getSessionParameters() != null) n.setSessionParameters(sc.getSessionParameters());
+      return n;
+    } catch (Throwable t) {
+      log("trim erro " + t);
+      return sc;
+    }
+  }
+
+  // ---- Menu ESTABILIZACAO (substitui o seletor super-estavel) ----
+  private static Object fenum(String n) throws Exception {
+    Class<?> c = Class.forName("l9.f0");
+    return c.getMethod("valueOf", String.class).invoke(null, n);
+  }
+  private static int sget(Object st, Object f) throws Exception {
+    java.lang.reflect.Method m = st.getClass().getMethod("d", Class.forName("l9.f0"));
+    return ((Integer) m.invoke(st, f)).intValue();
+  }
+  private static void sset(Object st, Object f, int v) {
+    try {
+      java.lang.reflect.Method m = st.getClass().getMethod("V", int.class, Class.forName("l9.f0"));
+      m.invoke(st, v, f);
+      log("estab: set " + f + "=" + v);
+    } catch (Throwable t) { log("estab: erro set " + t); }
+  }
+
+  // ---- Icones e modos ocultos (chaves em Ocultos / "clone_hide"; padrao = oculto e desligado) ----
+  private static final String[][] QS_HIDE = {
+    { "filtros", "BACK_PHOTO_FILTERS_MENU", "FRONT_PHOTO_FILTERS_MENU", "BACK_BOKEH_FILTERS_MENU", "SINGLE_BOKEH_FILTERS_MENU" },
+    { "beleza", "BACK_PHOTO_BEAUTY_MENU", "FRONT_PHOTO_BEAUTY_MENU", "BACK_VIDEO_BEAUTY_MENU", "FRONT_VIDEO_BEAUTY_MENU",
+      "BACK_BOKEH_BEAUTY_MENU", "BACK_VIDEO_BOKEH_BEAUTY_MENU", "FRONT_VIDEO_BOKEH_BEAUTY_MENU", "SINGLE_BOKEH_BEAUTY_MENU",
+      "BACK_MANUAL_BEAUTY_MENU", "FRONT_MANUAL_BEAUTY_MENU" },
+    { "tom", "SELFIE_TONE_MENU", "SELFIE_TONE_V2_MENU", "SELFIE_TONE_V3_MENU", "FRONT_PHOTO_COLOR_TONE_MENU" },
+    { "enquadra", "VIDEO_AUTO_FRAMING_MENU", "BACK_AUTO_FRAMING_RESOLUTION_MENU", "FRONT_AUTO_FRAMING_RESOLUTION_MENU" },
+    { "movimento", "MOTION_PHOTO_SELECT_MENU", "MOTION_PHOTO_TOGGLE_MENU" },
+  };
+  /** Proporcao do video (16:9, 1:1, Full) saiu da barra de baixo: fica na linha Proporcao do painel "Tamanho do video". */
+  private static final String[] RATIO_BAR = { "BACK_CAMCORDER_RATIO_MENU", "BACK_CAMCORDER_RATIO_TOGGLE_MENU", "FRONT_CAMCORDER_RATIO_MENU", "FRONT_CAMCORDER_RATIO_TOGGLE_MENU" };
+  private static final String[][] MODE_HIDE = {
+    { "retrato", "SHOOTING_MODE_LIVE_FOCUS", "SHOOTING_MODE_PORTRAIT" },
+    { "vretrato", "SHOOTING_MODE_LIVE_FOCUS_VIDEO", "SHOOTING_MODE_PORTRAIT_VIDEO" },
+    { "beta", "SHOOTING_MODE_SELFIE_FOCUS" },
+    { "comida", "SHOOTING_MODE_FOOD" },
+  };
+  /** Comandos "desligado" de cada item (d8/r.c/d dao a configuracao f0 e o valor). */
+  private static final String[][] OFF_CMD = {
+    { "filtros", "FILTER_NONE" },
+    { "beleza", "BACK_PHOTO_BEAUTY_TYPE_OFF", "FRONT_PHOTO_BEAUTY_TYPE_OFF" },
+    { "tom", "SELFIE_TONE_V3_NATURAL", "SELFIE_TONE_V2_NATURAL", "SELFIE_TONE_ORIGINAL" },
+    { "enquadra", "VIDEO_AUTO_FRAMING_DISABLED" },
+    { "movimento", "MOTION_PHOTO_OFF" },
+  };
+  private static String qsLast = "";
+  /** s9/v.h(List): tira da barra/painel os icones ocultos. */
+  public static java.util.List qsFilter(java.util.List l) {
+    try {
+      if (l == null || l.isEmpty()) return l;
+      java.util.HashSet<String> hide = new java.util.HashSet<String>();
+      for (String[] g : QS_HIDE) if (!Ocultos.on(g[0])) for (int i = 1; i < g.length; i++) hide.add(g[i]);
+      for (String h : RATIO_BAR) hide.add(h);
+      StringBuilder all = new StringBuilder(), cut = new StringBuilder();
+      java.util.ArrayList<Object> out = new java.util.ArrayList<Object>(l.size());
+      for (Object o : l) {
+        String n = String.valueOf(o);
+        all.append(n).append(' ');
+        if (hide.contains(n)) { cut.append(n).append(' '); continue; }
+        out.add(o);
+      }
+      String sig = all.toString();
+      if (!sig.equals(qsLast)) { qsLast = sig; log("ocultos: barra " + sig + (cut.length() > 0 ? "| tirados: " + cut : "")); }
+      return cut.length() > 0 ? out : l;
+    } catch (Throwable t) { log("ocultos: erro barra " + t); return l; }
+  }
+  private static final java.util.HashSet<String> qsSeen = new java.util.HashSet<String>();
+  /** s9/i1.b(ArrayList de l8/p): TODAS as listas de icones (barra, painel de baixo, indicadores) passam aqui. */
+  public static java.util.ArrayList qsItems(java.util.ArrayList l) {
+    try {
+      if (l == null || l.isEmpty()) return l;
+      java.util.HashSet<String> hide = new java.util.HashSet<String>();
+      for (String[] g : QS_HIDE) if (!Ocultos.on(g[0])) for (int i = 1; i < g.length; i++) hide.add(g[i]);
+      for (String h : RATIO_BAR) hide.add(h);
+      java.util.ArrayList<Object> out = null;
+      StringBuilder all = new StringBuilder(), cut = new StringBuilder();
+      for (int i = 0; i < l.size(); i++) {
+        Object o = l.get(i);
+        String n;
+        if (o instanceof Enum) n = ((Enum) o).name();
+        else { Object a = dfield(o, "a"); n = a == null ? String.valueOf(o) : String.valueOf(a); }
+        all.append(n).append(' ');
+        if (hide.contains(n)) {
+          if (out == null) out = new java.util.ArrayList<Object>(l.subList(0, i));
+          cut.append(n).append(' ');
+          continue;
+        }
+        if (out != null) out.add(o);
+      }
+      String sig = all.toString();
+      if (qsSeen.add(sig)) log("ocultos: lista " + sig + (cut.length() > 0 ? "| tirados: " + cut : ""));
+      return out != null ? out : l;
+    } catch (Throwable t) { log("ocultos: erro lista " + t); return l; }
+  }
+  private static final java.util.HashSet<String> modeSeen = new java.util.HashSet<String>();
+  /** e5/f.c1(nome): atributos do modo; modo oculto = enable=false e sem camera (igual ao Expert RAW desligado). */
+  public static java.util.Map modeAttr(String name) {
+    try {
+      for (String[] g : MODE_HIDE) {
+        for (int i = 1; i < g.length; i++) {
+          if (g[i].equals(name) && !Ocultos.on(g[0])) {
+            if (modeSeen.add(name + "#h")) log("ocultos: modo " + name + " escondido (" + g[0] + ")");
+            java.util.HashMap<String, String> m = new java.util.HashMap<String, String>();
+            m.put("back", ""); m.put("front", ""); m.put("enable", "false"); m.put("more", "false");
+            m.put("order", "-1"); m.put("info", "-1"); m.put("big-info", "false");
+            return m;
+          }
+        }
+      }
+    } catch (Throwable t) { log("ocultos: erro modo " + t); }
+    java.util.Map r = null;
+    try { r = (java.util.Map) Class.forName("br.clone.Caps").getMethod("hideMode", String.class).invoke(null, name); }
+    catch (Throwable t) { log("ocultos: erro Caps.hideMode " + t); }
+    if (modeSeen.add(name)) log("ocultos: modo visto " + name + (r != null ? " (clone " + r.get("enable") + ")" : ""));
+    return r;
+  }
+  /** Na abertura da camera: desliga a funcao de cada icone oculto (filtro, beleza, tom, enquadramento, foto em movimento). */
+  public static void hideApply(Object st) {
+    try {
+      Class<?> r = Class.forName("d8.r"), j0 = Class.forName("l9.j0");
+      java.lang.reflect.Method mc = r.getMethod("c", j0), md = r.getMethod("d", j0), vo = j0.getMethod("valueOf", String.class);
+      for (String[] g : OFF_CMD) {
+        if (Ocultos.on(g[0])) continue;
+        for (int i = 1; i < g.length; i++) {
+          try {
+            Object cmd = vo.invoke(null, g[i]);
+            Object f = mc.invoke(null, cmd);
+            if (f == null) { log("ocultos: " + g[i] + " sem configuracao"); continue; }
+            int v = ((Integer) md.invoke(null, cmd)).intValue();
+            int o = sget(st, f);
+            if (o != v) { sset(st, f, v); log("ocultos: " + g[0] + " desligado: " + f + " " + o + "->" + v); }
+          } catch (Throwable t) { log("ocultos: sem " + g[i] + " " + t); }
+        }
+      }
+    } catch (Throwable t) { log("ocultos: erro aplicar " + t); }
+  }
+
+  /** Chamado no Camera.onCreate logo apos criar vc/j: a camera sempre abre com estabilizacao Suave (digital=1, super=0). */
+  public static void bootStab(Object st) {
+    keepSt(st); regLife();
+    hideApply(st);
+    try {
+      Object fStd = fenum("VIDEO_STABILISATION"), fSup = fenum("SUPER_VIDEO_STABILIZATION");
+      int oStd = sget(st, fStd), oSup = sget(st, fSup);
+      log("estab: abertura std=" + oStd + " sup=" + oSup + " -> Suave");
+      if (oSup != 0) sset(st, fSup, 0);
+      if (oStd != 1) sset(st, fStd, 1);
+    } catch (Throwable t) { log("estab: erro abertura " + t); }
+    // (4:3 validado em 19/12 17h: fica salvo e abre direto; a volta automatica para 16:9 foi retirada)
+  }
+
+  /** Configuracao composta CLONE_STAB: 0=desligado 1=digital padrao 2=super estavel 3=trava de horizonte. */
+  private static boolean inComp = false;
+  public static void compSet(Object st, int v) {
+    try {
+      Object fStd = fenum("VIDEO_STABILISATION"), fSup = fenum("SUPER_VIDEO_STABILIZATION");
+      int oStd = sget(st, fStd), oSup = sget(st, fSup);
+      // 0=desligado 1=suave (digital padrao) 2=super estavel 3=trava de horizonte (= nivel do icone)
+      if (v == 0) { sset(st, fStd, 0); sset(st, fSup, 0); }
+      else if (v == 1) { sset(st, fSup, 0); sset(st, fStd, 1); }
+      else if (v == 2) { sset(st, fStd, 0); sset(st, fSup, 1); }
+      else { sset(st, fStd, 0); sset(st, fSup, 2); }
+      int nStd = sget(st, fStd), nSup = sget(st, fSup);
+      log("estab: comp=" + v + " std " + oStd + "->" + nStd + " sup " + oSup + "->" + nSup);
+      // A estabilizacao digital (samsung.android.control.swVideoStabilization) e parametro de sessao
+      // (DeviceConfiguration): so vale quando a camera reabre. Se so ela mudou, reabre a camera
+      // (mesmo efeito de voltar da tela de Configuracoes).
+      if (oStd != nStd && oSup == nSup) reopenSmooth(lastCam, 50);
+    } catch (Throwable t) { log("estab: erro comp " + t); }
+  }
+  /**
+   * Clique num item do painel Estabilizacao (chamado de d8/a com o QuickSettingCommandReceiver d0/i).
+   * Super estavel / Trava de horizonte passam pelo caminho original onSuperSteadySelect (d0/i.t(I)),
+   * que troca resolucao/proporcao/zoom do superestavel e reinicia a previa (animacao PREVIEW_CHANGE).
+   * A estabilizacao digital e parametro de sessao: aplicada antes/depois desse reinicio, ou com pause/resume.
+   */
+  public static void compSel(Object recv, int v) {
+    try {
+      java.lang.reflect.Field fc = recv.getClass().getDeclaredField("c"); fc.setAccessible(true);
+      java.lang.reflect.Field fa = recv.getClass().getDeclaredField("a"); fa.setAccessible(true);
+      Object st = fc.get(recv);
+      lastCam = fa.get(recv);
+      Object fStd = fenum("VIDEO_STABILISATION"), fSup = fenum("SUPER_VIDEO_STABILIZATION");
+      int oStd = sget(st, fStd), oSup = sget(st, fSup);
+      int tStd = (v == 1) ? 1 : 0;
+      int tSup = (v == 2) ? 1 : (v == 3) ? 2 : 0;
+      int facing = 0;
+      try { facing = ((Integer) st.getClass().getMethod("f").invoke(st)).intValue(); } catch (Throwable t) { }
+      if (facing != 0) tSup = oSup; // frontal: painel so tem Desligado/Suave; nao mexe no superestavel
+      log("estab: painel=" + v + " cam=" + facing + " std " + oStd + "->" + tStd + " sup " + oSup + "->" + tSup);
+      if (tSup != oSup) {
+        if (tStd == 0 && oStd != 0) sset(st, fStd, 0);
+        Object ok = recv.getClass().getMethod("t", int.class).invoke(recv, tSup);
+        log("estab: onSuperSteadySelect(" + tSup + ") -> " + ok);
+        if (tStd == 1 && oStd != 1) {
+          sset(st, fStd, 1); // aplicado pelo reconnectMaker da animacao do proprio t(0)
+          if (!Boolean.TRUE.equals(ok)) reopenSmooth(lastCam, 50);
+        }
+      } else if (tStd != oStd) {
+        sset(st, fStd, tStd);
+        reopenSmooth(lastCam, 50);
+      }
+    } catch (Throwable t) { log("estab: erro painel " + t); }
+  }
+  /** Reaplica parametros de sessao (swVideoStabilization) com a MESMA transicao do Superestavel:
+   *  animacao PREVIEW_CHANGE da camada de previa e, no callback (l9/r1.c), reconnectMaker igual a d0/i.v().
+   *  Se nao der (animacao rodando, erro), cai no pause/resume (Reapply). */
+  private static void reopenSmooth(final Object cam, long ms) {
+    if (!(cam instanceof android.app.Activity)) return;
+    new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(new Runnable() { public void run() {
+      if (!smoothReopen(cam)) { lastCam = cam; reopenLater(0); }
+    } }, ms);
+  }
+  private static boolean smoothReopen(final Object cam) {
+    try {
+      android.app.Activity a = (android.app.Activity) cam;
+      if (a.isFinishing() || a.isDestroyed()) return true;
+      Class<?> cc = cam.getClass();
+      final Object st = cc.getField("j").get(cam);
+      final Object eng = cc.getField("n").get(cam);
+      Object lmv = cc.getMethod("F").invoke(cam);
+      Object pal = lmv.getClass().getMethod("getPreviewAnimationLayerManager").invoke(lmv);
+      if (((Boolean) pal.getClass().getMethod("p").invoke(pal)).booleanValue()) { log("estab: animacao ja rodando"); return false; }
+      Class<?> r1 = Class.forName("l9.r1");
+      Object cb = java.lang.reflect.Proxy.newProxyInstance(r1.getClassLoader(), new Class<?>[] { r1 }, new java.lang.reflect.InvocationHandler() {
+        public Object invoke(Object p, java.lang.reflect.Method m, Object[] args) {
+          String n = m.getName();
+          if (n.equals("c")) { reconnect(cam, st, eng); return null; }
+          if (n.equals("hashCode")) return Integer.valueOf(System.identityHashCode(p));
+          if (n.equals("equals")) return Boolean.valueOf(args != null && p == args[0]);
+          if (n.equals("toString")) return "CloneReopen";
+          return null;
+        }
+      });
+      Class<?> n1 = Class.forName("l9.n1");
+      Object pc = n1.getMethod("valueOf", String.class).invoke(null, "PREVIEW_CHANGE");
+      Class<?> a2 = Class.forName("l9.a2");
+      Object a2v = a2.getMethod("j", int.class).invoke(null, sget(st, fenum("CAMCORDER_RESOLUTION")));
+      Object vb = cc.getField("f").get(cam);
+      Object rect = vb.getClass().getMethod("j", a2).invoke(vb, a2v);
+      pal.getClass().getMethod("v", n1, r1, android.graphics.Rect.class).invoke(pal, pc, cb, rect);
+      log("estab: transicao PREVIEW_CHANGE iniciada");
+      return true;
+    } catch (Throwable t) { log("estab: erro transicao " + t); return false; }
+  }
+  private static void reconnect(Object cam, Object st, Object eng) {
+    try {
+      if (!((Boolean) cam.getClass().getMethod("h0").invoke(cam)).booleanValue()) { log("estab: reconnect: modo nao ativo"); return; }
+      Class<?> ec = eng.getClass();
+      Object x = ec.getMethod("E", boolean.class).invoke(eng, false);
+      Object cur = st.getClass().getMethod("h").invoke(st);
+      if (x != cur) {
+        ec.getMethod("E0", Class.forName("l9.x")).invoke(eng, x);
+      } else {
+        Object g = ec.getField("g").get(eng);
+        g.getClass().getMethod("s").invoke(g);
+        ec.getMethod("k0").invoke(eng);
+      }
+      log("estab: reconnectMaker ok (" + x + ")");
+    } catch (Throwable t) { log("estab: erro reconnect " + t); }
+  }
+  private static void reopenLater(long ms) {
+    if (!(lastCam instanceof android.app.Activity)) return;
+    final android.app.Activity a = (android.app.Activity) lastCam;
+    new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(new Runnable() { public void run() {
+      try {
+        if (!a.isFinishing() && !a.isDestroyed()) {
+          log("estab: reabrindo camera para aplicar (pause/resume)");
+          android.content.Intent i = new android.content.Intent();
+          i.setClassName(a, "br.clone.Reapply");
+          i.addFlags(android.content.Intent.FLAG_ACTIVITY_NO_ANIMATION);
+          a.startActivity(i);
+        }
+      } catch (Throwable t) { log("estab: erro reabrir " + t); }
+    } }, ms);
+  }
+  /** Botao 1,5x (Caps.zoomTap): em vez de gravar ZOOM_VALUE=1500 direto (pulo seco), usa o mesmo caminho dos
+   *  outros botoes: ZoomView.C1(1500) -> v9/i.h(1500) -> p8/n1.e (transicao no HAL) + ZoomView.H2 (zoom animado). */
+  public static boolean zoom15(Object lensList) {
+    try {
+      Object e = dfield(lensList, "e");
+      Object zv = dfield(e, "a");
+      zv.getClass().getMethod("C1", int.class).invoke(zv, 1500);
+      log("1.5x: transicao suave (ZoomView.C1)");
+      return true;
+    } catch (Throwable t) { log("1.5x: erro transicao " + t); return false; }
+  }
+  private static Object dfield(Object o, String n) throws Exception {
+    for (Class<?> c = o.getClass(); c != null; c = c.getSuperclass()) {
+      try { java.lang.reflect.Field f = c.getDeclaredField(n); f.setAccessible(true); return f.get(o); } catch (NoSuchFieldException x) { }
+    }
+    throw new NoSuchFieldException(n);
+  }
+  /** Zoom inicial ao ligar Superestavel/Trava (d0/i.t): o app usa a ultrawide (~0.6x); o clone comeca na wide principal (1x = 1000). */
+  public static int ssZoom(int z) {
+    log("superestavel: zoom inicial do app=" + z + " -> 1000 (wide)");
+    return 1000;
+  }
+  /** re/e.k2 (getInitialBackZoomValue): com superestavel o app abre a sessao no zoom minimo (0.6x ultrawide).
+   *  Troca pelo 1x real (initialZoomRatio=1.0 na sessao), nao so no mostrador. */
+  public static int ssInit(int minZoom) {
+    log("superestavel: zoom inicial da sessao min=" + minZoom + " -> 1000 (wide)");
+    return minZoom > 1000 ? minZoom : 1000;
+  }
+  private static String ssLast = "";
+  /**
+   * Lista de resolucoes do painel "Tamanho do video" (ha/h0.j). No Superestavel/Trava de horizonte:
+   * remove tudo >= 100 fps (120 quebrava o superestavel e abria o campo de visao) e acrescenta
+   * 720p 60/30/24 e 1080p 24.
+   */
+  public static Object ssList(Object key, Object arr) {
+    try {
+      if (!(key instanceof Enum) || arr == null) return arr;
+      if (!((Enum) key).name().equals("BACK_CAMCORDER_SUPER_STEADY_RESOLUTION")) return arr;
+      int n = java.lang.reflect.Array.getLength(arr);
+      java.util.ArrayList<Object> out = new java.util.ArrayList<>();
+      java.util.regex.Pattern fp = java.util.regex.Pattern.compile("_(\\d+)FPS");
+      StringBuilder orig = new StringBuilder();
+      for (int i = 0; i < n; i++) {
+        Object r = java.lang.reflect.Array.get(arr, i);
+        String rn = String.valueOf(r);
+        orig.append(rn).append(' ');
+        java.util.regex.Matcher m = fp.matcher(rn);
+        // >=100 fps quebra o superestavel; 24 fps e 720p abrem o campo de visao (superestavel nao ativa)
+        if (m.find() && (Integer.parseInt(m.group(1)) >= 100 || Integer.parseInt(m.group(1)) == 24)) continue;
+        if (rn.startsWith("RESOLUTION_1280X720") || rn.startsWith("RESOLUTION_720X")) continue;
+        if (!out.contains(r)) out.add(r);
+      }
+      Class<?> ct = arr.getClass().getComponentType();
+      Object res = java.lang.reflect.Array.newInstance(ct, out.size());
+      for (int i = 0; i < out.size(); i++) java.lang.reflect.Array.set(res, i, out.get(i));
+      String s = orig + "=> " + out;
+      if (!s.equals(ssLast)) { ssLast = s; log("superestavel: lista " + s); }
+      return res;
+    } catch (Throwable t) { log("superestavel: erro lista " + t); return arr; }
+  }
+  /** Bloqueia resolucao de video >=100 fps (traseira) enquanto Super estavel / Trava de horizonte estiverem ligados. */
+  public static boolean blockRes(Object st, int v, Object f) {
+    try {
+      if (!(f instanceof Enum)) return false;
+      String n = ((Enum) f).name();
+      keepSt(st);
+      if (n.equals("ZOOM_VALUE") || n.equals("HYPER_LAPSE_NIGHT") || n.equals("BACK_HYPERLAPSE_MOTION_SPEED")) tlCheck(st, n, v);
+      // Modos de estabilizacao sao exclusivos: ligar um desliga o outro (nao somam corte/processamento).
+      if (v != 0 && n.equals("VIDEO_STABILISATION")) {
+        Object fSup = fenum("SUPER_VIDEO_STABILIZATION");
+        if (sget(st, fSup) != 0) { log("estab: digital ligado -> desliga super/trava"); sset(st, fSup, 0); }
+        return false;
+      }
+      if (v != 0 && n.equals("SUPER_VIDEO_STABILIZATION")) {
+        Object fStd = fenum("VIDEO_STABILISATION");
+        if (sget(st, fStd) != 0) { log("estab: super/trava ligado -> desliga digital"); sset(st, fStd, 0); }
+        return false;
+      }
+      if (!n.startsWith("BACK_CAMCORDER") || !n.contains("RESOLUTION")) return false;
+      if (sget(st, fenum("SUPER_VIDEO_STABILIZATION")) == 0) return false;
+      Object r = Class.forName("l9.a2").getMethod("j", int.class).invoke(null, v);
+      String rn = String.valueOf(r);
+      java.util.regex.Matcher m = java.util.regex.Pattern.compile("_(\\d+)FPS").matcher(rn);
+      if (!m.find() || Integer.parseInt(m.group(1)) < 100) return false;
+      log("estab: bloqueado " + n + "=" + v + " (" + rn + ") com super estavel ligado");
+      toastMain("Indisponível com Superestável / Trava de horizonte ligados");
+      return true;
+    } catch (Throwable t) { log("estab: erro blockRes " + t); return false; }
+  }
+  private static void toastMain(final String s) {
+    try {
+      final android.content.Context c = (android.content.Context) Class.forName("android.app.ActivityThread").getMethod("currentApplication").invoke(null);
+      new android.os.Handler(android.os.Looper.getMainLooper()).post(new Runnable() { public void run() {
+        try { android.widget.Toast.makeText(c, s, android.widget.Toast.LENGTH_SHORT).show(); } catch (Throwable t) { }
+      } });
+    } catch (Throwable t) { }
+  }
+
+  public static int compGet(Object st) {
+    try {
+      int sup = sget(st, fenum("SUPER_VIDEO_STABILIZATION"));
+      if (sup == 2) return 3;
+      if (sup == 1) return 2;
+      return sget(st, fenum("VIDEO_STABILISATION")) == 1 ? 1 : 0;
+    } catch (Throwable t) { return 0; }
+  }
+
+  /** Chamado no clique de um item do quick setting. true = consumido (abre o menu). */
+  private static volatile Object lastCam = null;
+  public static boolean stab(Object cam, Object item) {
+    try {
+      lastCam = cam;
+      Object cmd = item.getClass().getField("a").get(item);
+      String nm = String.valueOf(cmd);
+      if (nm.equals("CLONE_STAB_FMENU")) {
+        // Frontal: so Desligado/Suave -> um toque alterna, sem abrir a lista.
+        Object stF = cam.getClass().getField("j").get(cam);
+        Object fStdF = fenum("VIDEO_STABILISATION");
+        int nv = sget(stF, fStdF) == 0 ? 1 : 0;
+        log("estab: frontal toque -> digital=" + nv);
+        sset(stF, fStdF, nv);
+        reopenSmooth(cam, 50);
+        return true;
+      }
+      if (!nm.equals("CLONE_STAB_DIALOG_DISABLED")) return false;
+      final android.app.Activity act = (android.app.Activity) cam;
+      java.lang.reflect.Field fj = cam.getClass().getField("j");
+      final Object st = fj.get(cam);
+      final Object fStd = fenum("VIDEO_STABILISATION");
+      final Object fSup = fenum("SUPER_VIDEO_STABILIZATION");
+      final int[] sup = { sget(st, fSup) };
+      int std = sget(st, fStd);
+      float d = act.getResources().getDisplayMetrics().density;
+      android.widget.LinearLayout box = new android.widget.LinearLayout(act);
+      box.setOrientation(android.widget.LinearLayout.VERTICAL);
+      int p = (int) (20 * d);
+      box.setPadding(p, p / 2, p, p / 2);
+      final android.widget.Switch s1 = new android.widget.Switch(act);
+      final android.widget.Switch s2 = new android.widget.Switch(act);
+      final android.widget.Switch s3 = new android.widget.Switch(act);
+      s1.setText("Estabilização digital de vídeo");
+      s2.setText("Super estável");
+      s3.setText("Bloqueio horizontal (Horizon lock)");
+      android.widget.Switch[] all = { s1, s2, s3 };
+      for (android.widget.Switch s : all) {
+        s.setTextSize(16);
+        s.setPadding(0, (int) (10 * d), 0, (int) (10 * d));
+        box.addView(s, new android.widget.LinearLayout.LayoutParams(-1, -2));
+      }
+      s1.setChecked(std == 1);
+      s2.setChecked(sup[0] >= 1);
+      s3.setChecked(sup[0] == 2);
+      final boolean[] busy = { false };
+      s1.setOnCheckedChangeListener(new android.widget.CompoundButton.OnCheckedChangeListener() {
+        public void onCheckedChanged(android.widget.CompoundButton b, boolean on) {
+          if (busy[0]) return;
+          sset(st, fStd, on ? 1 : 0);
+        }
+      });
+      s2.setOnCheckedChangeListener(new android.widget.CompoundButton.OnCheckedChangeListener() {
+        public void onCheckedChanged(android.widget.CompoundButton b, boolean on) {
+          if (busy[0]) return;
+          busy[0] = true;
+          if (!on) s3.setChecked(false);
+          busy[0] = false;
+          sup[0] = on ? 1 : 0;
+          sset(st, fSup, sup[0]);
+        }
+      });
+      s3.setOnCheckedChangeListener(new android.widget.CompoundButton.OnCheckedChangeListener() {
+        public void onCheckedChanged(android.widget.CompoundButton b, boolean on) {
+          if (busy[0]) return;
+          busy[0] = true;
+          if (on) s2.setChecked(true);
+          busy[0] = false;
+          sup[0] = on ? 2 : (s2.isChecked() ? 1 : 0);
+          sset(st, fSup, sup[0]);
+        }
+      });
+      android.app.AlertDialog.Builder b =
+          new android.app.AlertDialog.Builder(act, android.R.style.Theme_DeviceDefault_Dialog_Alert);
+      b.setTitle("ESTABILIZAÇÃO");
+      b.setView(box);
+      b.setPositiveButton("OK", null);
+      b.show();
+      log("estab: menu aberto std=" + std + " sup=" + sup[0]);
+      return true;
+    } catch (Throwable t) {
+      log("estab: erro " + t);
+      return false;
+    }
+  }
+
+  // ---- Gravacao Dupla (Dual Rec) ----
+  // No S25 Ultra, Camera 2 (BACK_WIDE) e Camera 1 (FRONT) estao em Conflicting devices
+  // (cost 51+51=102 > 100, conflicting=true). Os pares concorrentes declarados pelo HAL
+  // em Concurrent ID combinations sao {1, 0} (FRONT + BACK) e {3, 0}.
+  // Chave debug.clone.dualrec (padrao 1): usa BACK (id 0) + FRONT (id 1).
+  public static java.util.List dualPair(java.util.List list) {
+    try {
+      if (prop("debug.clone.dualrec", 1f) == 0f || list == null || list.size() != 2) return list;
+      try {
+        CameraManager cm = (CameraManager) Raw.app().getSystemService("camera");
+        log("dualrec: concurrentIds=" + cm.getConcurrentCameraIds());
+      } catch (Throwable ignored) { }
+      Object a = list.get(0), b = list.get(1);
+      String sa = String.valueOf(a), sb = String.valueOf(b);
+      if ("BACK".equals(sa) && "FRONT".equals(sb)) {
+        log("dualrec: mantendo par concorrente [BACK, FRONT]");
+        return list;
+      }
+      Class<?> cls = a.getClass();
+      Object back = Enum.valueOf((Class) cls, "BACK");
+      Object front = Enum.valueOf((Class) cls, "FRONT");
+      // Unihal do S25 Ultra trava o HAL (Camera id already in use) se FRONT(1) abrir antes de BACK(0).
+      java.util.List out = java.util.Arrays.asList(back, front);
+      log("dualrec: [" + sa + ", " + sb + "] -> " + out);
+      return out;
+    } catch (Throwable t) {
+      log("dualrec: erro " + t);
+      return list;
+    }
+  }
+
+  private static final String[] DUAL_PHYS_IDS = { "2", "5", "6", "7" };
+  private static final String[] DUAL_PHYS_LABELS = {
+    "Ultra-wide (0.6x)", "Principal (1x)", "Teleobjetiva (3x)", "Teleobjetiva (5x)"
+  };
+  private static final String[] DUAL_SUB_IDS = { "F", "2", "5", "6", "7" };
+  private static final String[] DUAL_SUB_LABELS = {
+    "Frontal", "Ultra-wide (0.6x)", "Principal (1x)", "Teleobjetiva (3x)", "Teleobjetiva (5x)"
+  };
+  private static volatile String dualPhysCache = null;
+  private static volatile String dualPhysBCache = null;
+
+  private static volatile android.hardware.camera2.CameraDevice dualPendingCam = null;
+  private static volatile android.hardware.camera2.params.SessionConfiguration dualPendingSc = null;
+  private static volatile PassiveCamDevice dualSubDev = null;
+  private static volatile android.view.Surface dualSubPrev = null;
+  private static volatile android.view.Surface dualSubRec = null;
+  private static volatile boolean dualRearAttached = false;
+
+  private static String getDualPhys() {
+    if (dualPhysCache != null) return dualPhysCache;
+    String v = "5";
+    try {
+      android.content.Context c = Raw.app();
+      if (c != null) v = c.getSharedPreferences("clone_dual", 0).getString("phys", "5");
+    } catch (Throwable ignored) { }
+    if (!("2".equals(v) || "5".equals(v) || "6".equals(v) || "7".equals(v))) v = "5";
+    dualPhysCache = v;
+    return v;
+  }
+
+  private static String getDualPhysB() {
+    if (dualPhysBCache != null) return dualPhysBCache;
+    String v = "F";
+    try {
+      android.content.Context c = Raw.app();
+      if (c != null) v = c.getSharedPreferences("clone_dual", 0).getString("physB", "F");
+    } catch (Throwable ignored) { }
+    if (!("F".equals(v) || "2".equals(v) || "5".equals(v) || "6".equals(v) || "7".equals(v))) v = "F";
+    if (v.equals(getDualPhys())) v = "F";
+    dualPhysBCache = v;
+    return v;
+  }
+
+  private static void setDualPairPrefs(String pidA, String pidB) {
+    dualPhysCache = pidA;
+    dualPhysBCache = pidB;
+    try {
+      android.content.Context c = Raw.app();
+      if (c != null) c.getSharedPreferences("clone_dual", 0).edit()
+          .putString("phys", pidA).putString("physB", pidB).apply();
+    } catch (Throwable ignored) { }
+  }
+
+  /** true quando Gravacao Dupla esta configurada para 2 lentes traseiras (1 CameraDevice "0" + 2 fisicas).
+   *  Chave debug.clone.dualrear (padrao 1; 0 volta ao comportamento atual de 1 traseira + Frontal). */
+  public static boolean isDualRear() {
+    return Caps.appMode == 42 && prop("debug.clone.dualrear", 1f) != 0f && !"F".equals(getDualPhysB());
+  }
+
+  /** u8/a.g(Ll9/x): no modo 2 traseiras, abre apenas a camera 0 (this.e = 1) e arma a barreira para o Maker B. */
+  public static java.util.List dualOpenList(java.util.List list) {
+    try {
+      if (!isDualRear() || list == null || list.size() < 2) return list;
+      dualPendingCam = null;
+      dualPendingSc = null;
+      dualSubDev = null;
+      dualSubPrev = null;
+      dualSubRec = null;
+      dualRearAttached = false;
+      log("dualrear: abrindo somente camera 0 (par p" + getDualPhys() + " + p" + getDualPhysB() + ")");
+      return java.util.Collections.singletonList(list.get(0));
+    } catch (Throwable t) {
+      log("dualrear: dualOpenList erro " + t);
+      return list;
+    }
+  }
+
+  /** u8/a.f(Ll9/x): quando o Maker B pede o CamDevice da camera 1 (sub), devolve PassiveCamDevice envolvendo CamDevice-0. */
+  public static com.samsung.android.camera.core2.CamDevice dualRearSubDevice(int devId, java.util.HashMap map) {
+    try {
+      if (!isDualRear() || devId != 1 || map == null) return null;
+      Object c0 = map.get(Integer.valueOf(0));
+      if (c0 instanceof com.samsung.android.camera.core2.CamDevice) {
+        if (dualSubDev != null && dualSubDev.getReal0() == c0) {
+          return dualSubDev;
+        }
+        PassiveCamDevice pd = new PassiveCamDevice((com.samsung.android.camera.core2.CamDevice) c0);
+        dualSubDev = pd;
+        log("dualrear: devolvendo PassiveCamDevice para Maker B (devId=1 -> passivo em 0)");
+        return pd;
+      }
+    } catch (Throwable t) {
+      log("dualrear: dualRearSubDevice erro " + t);
+    }
+    return null;
+  }
+
+  /** Chamado por PassiveCamDevice.f/h(SessionConfig) ao receber as superficies do Maker B. */
+  public static void dualRearRegisterSub(PassiveCamDevice pd, android.view.Surface prev, android.view.Surface rec) {
+    dualSubDev = pd;
+    dualSubPrev = prev;
+    dualSubRec = rec;
+    android.hardware.camera2.CameraDevice cam = dualPendingCam;
+    android.hardware.camera2.params.SessionConfiguration sc = dualPendingSc;
+    if (cam != null && sc != null) {
+      dualPendingCam = null;
+      dualPendingSc = null;
+      try {
+        android.hardware.camera2.params.SessionConfiguration merged = dualPhysSession(cam, sc);
+        if (merged != null) {
+          log("dualrear: createCaptureSession adiado disparado apos Maker B");
+          cam.createCaptureSession(merged);
+        }
+      } catch (Throwable t) {
+        log("dualrear: erro ao disparar createCaptureSession adiado " + t);
+      }
+    }
+  }
+
+  /** x8/p.smali (SecMultiProcessor.setInputSurfaceWithId): no modo 2 traseiras, facing=0 (BACK) para ambos os fluxos (sem espelho). */
+  public static int dualRearFacing(int facing) {
+    if (isDualRear() && facing != 0) {
+      log("dualrear: SecMultiProcessor facing " + facing + " -> 0 (sem espelhamento em B)");
+      return 0;
+    }
+    return facing;
+  }
+
+  /** CamDeviceCaptureRequestGroup antes de build(): no modo 2 traseiras, adiciona superficies de B, fixa [30,30] e sem zoom logico. */
+  public static void dualRearBuild(CaptureRequest.Builder b) {
+    try {
+      if (!isDualRear() || !dualRearAttached || b == null) return;
+      android.view.Surface sp = dualSubPrev;
+      if (sp != null) b.addTarget(sp);
+      // Etapa A (previa): nao adicionar dualSubRec (MediaRecorder ocioso) ainda; reservado para Etapa B (gravacao).
+      b.set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, new android.util.Range<Integer>(30, 30));
+      b.set(CaptureRequest.CONTROL_ZOOM_RATIO, Float.valueOf(1.0f));
+    } catch (Throwable t) {
+      log("dualrear: dualRearBuild erro " + t);
+    }
+  }
+
+  /** CamDeviceImpl antes de createCaptureSession:
+   *  - Em 2 traseiras (isDualRear): espera barreira CountDownLatch (1,5s, sem sleep), mescla saidas de A (physA) + B (physB) numa sessao unica.
+   *  - Em 1 traseira + Frontal (dualphys=1): aplica setPhysicalCameraId(physA) na camera 0. */
+  public static android.hardware.camera2.params.SessionConfiguration dualPhysSession(
+      android.hardware.camera2.CameraDevice dev,
+      android.hardware.camera2.params.SessionConfiguration sc) {
+    try {
+      if (Caps.appMode != 42 || dev == null || !"0".equals(dev.getId()) || sc == null) return sc;
+      if (isDualRear()) {
+        String pA = getDualPhys(), pB = getDualPhysB();
+        if (dualSubPrev == null) {
+          dualPendingCam = dev;
+          dualPendingSc = sc;
+          dualRearAttached = false;
+          log("dualrear: adiando createCaptureSession ate Maker B registrar superficies");
+          return null;
+        }
+        java.util.List<android.hardware.camera2.params.OutputConfiguration> outsA = sc.getOutputConfigurations();
+        if (outsA == null) return sc;
+        java.util.ArrayList<android.hardware.camera2.params.OutputConfiguration> merged =
+            new java.util.ArrayList<android.hardware.camera2.params.OutputConfiguration>();
+        StringBuilder sb = new StringBuilder("dualrear: sessao unica pA=" + pA + " pB=" + pB + " saidas:");
+        for (android.hardware.camera2.params.OutputConfiguration oc : outsA) {
+          android.view.Surface s = oc.getSurface();
+          int f = (s == null) ? -2 : fmtOf(s);
+          android.util.Size z = (s == null) ? null : szOf(s);
+          if (f == 33 && "6".equals(pA) && z != null && z.getWidth() > 3648) {
+            sb.append(" [skipA-JPEG ").append(z).append("]");
+          } else {
+            oc.setPhysicalCameraId(pA);
+            sb.append(" A(").append(f).append("/").append(z).append("->p").append(pA).append(")");
+          }
+          merged.add(oc);
+        }
+        if (dualSubPrev != null) {
+          android.hardware.camera2.params.OutputConfiguration ocBp =
+              new android.hardware.camera2.params.OutputConfiguration(dualSubPrev);
+          ocBp.setPhysicalCameraId(pB);
+          merged.add(ocBp);
+          sb.append(" B_prev(").append(fmtOf(dualSubPrev)).append("/").append(szOf(dualSubPrev)).append("->p").append(pB).append(")");
+        }
+        if (dualSubRec != null) {
+          android.hardware.camera2.params.OutputConfiguration ocBr =
+              new android.hardware.camera2.params.OutputConfiguration(dualSubRec);
+          ocBr.setPhysicalCameraId(pB);
+          merged.add(ocBr);
+          sb.append(" B_rec(").append(fmtOf(dualSubRec)).append("/").append(szOf(dualSubRec)).append("->p").append(pB).append(")");
+        }
+        final android.hardware.camera2.CameraCaptureSession.StateCallback origCb = sc.getStateCallback();
+        final PassiveCamDevice pd = dualSubDev;
+        android.hardware.camera2.CameraCaptureSession.StateCallback wrapCb =
+            new android.hardware.camera2.CameraCaptureSession.StateCallback() {
+              public void onConfigured(android.hardware.camera2.CameraCaptureSession s) {
+                if (origCb != null) origCb.onConfigured(s);
+                if (pd != null) pd.notifyConfigured();
+              }
+              public void onConfigureFailed(android.hardware.camera2.CameraCaptureSession s) {
+                if (origCb != null) origCb.onConfigureFailed(s);
+                if (pd != null) pd.notifyConfigureFailed();
+              }
+              public void onReady(android.hardware.camera2.CameraCaptureSession s) {
+                if (origCb != null) origCb.onReady(s);
+                if (pd != null) pd.notifyReady();
+              }
+              public void onActive(android.hardware.camera2.CameraCaptureSession s) {
+                if (origCb != null) origCb.onActive(s);
+              }
+              public void onCaptureQueueEmpty(android.hardware.camera2.CameraCaptureSession s) {
+                if (origCb != null) origCb.onCaptureQueueEmpty(s);
+              }
+              public void onClosed(android.hardware.camera2.CameraCaptureSession s) {
+                if (origCb != null) origCb.onClosed(s);
+              }
+              public void onSurfacePrepared(android.hardware.camera2.CameraCaptureSession s, android.view.Surface sf) {
+                if (origCb != null) origCb.onSurfacePrepared(s, sf);
+              }
+            };
+        android.hardware.camera2.params.SessionConfiguration nsc =
+            new android.hardware.camera2.params.SessionConfiguration(sc.getSessionType(), merged, sc.getExecutor(), wrapCb);
+        if (sc.getSessionParameters() != null) nsc.setSessionParameters(sc.getSessionParameters());
+        dualRearAttached = true;
+        log(sb.toString());
+        return nsc;
+      }
+
+      if (prop("debug.clone.dualphys", 1f) == 0f) return sc;
+      String pid = getDualPhys();
+      if ("5".equals(pid)) {
+        log("dualphys: cam0 mantida em Principal 1x (logica 0)");
+        return sc;
+      }
+      java.util.List<android.hardware.camera2.params.OutputConfiguration> outs = sc.getOutputConfigurations();
+      if (outs == null) return sc;
+      StringBuilder sb = new StringBuilder("dualphys: cam0 -> phys=" + pid + " saidas:");
+      for (android.hardware.camera2.params.OutputConfiguration oc : outs) {
+        android.view.Surface s = oc.getSurface();
+        int f = (s == null) ? -2 : fmtOf(s);
+        android.util.Size z = (s == null) ? null : szOf(s);
+        if (f == 33 && "6".equals(pid) && z != null && z.getWidth() > 3648) {
+          sb.append(" [skip-JPEG ").append(z).append("]");
+          continue;
+        }
+        oc.setPhysicalCameraId(pid);
+        sb.append(" ").append(f).append("/").append(z);
+      }
+      log(sb.toString());
+      return sc;
+    } catch (Throwable t) {
+      log("dualphys: erro sessao " + t);
+      return sc;
+    }
+  }
+
+  /** Intercepta o clique em Selec. lentes na Gravacao Dupla (evita BACK_WIDE_AND_FRONT = 2+1 / erro 2).
+   *  Permite escolher qualquer par: Lente 1 (UW/W/T3/T5) + Lente 2 (Frontal ou outra traseira diferente). */
+  public static boolean dualBlockLens(final android.view.View v) {
+    try {
+      if (prop("debug.clone.dualrec", 1f) == 0f) return false;
+      if (prop("debug.clone.dualphys", 1f) == 0f) {
+        log("dualrec: Selec. lentes bloqueado (dualphys=0)");
+        if (v != null && v.getContext() != null) {
+          android.widget.Toast.makeText(v.getContext(),
+              "Gravação Dupla: apenas Traseira 1x + Frontal (dualphys=0)",
+              android.widget.Toast.LENGTH_SHORT).show();
+        }
+        return true;
+      }
+      android.content.Context ctx = (v != null) ? v.getContext() : null;
+      android.app.Activity act = null;
+      if (ctx instanceof android.app.Activity) act = (android.app.Activity) ctx;
+      else if (ctx instanceof android.content.ContextWrapper && ((android.content.ContextWrapper) ctx).getBaseContext() instanceof android.app.Activity)
+        act = (android.app.Activity) ((android.content.ContextWrapper) ctx).getBaseContext();
+      else if (lastCam instanceof android.app.Activity) act = (android.app.Activity) lastCam;
+      if (act == null || act.isFinishing()) {
+        log("dualphys: sem Activity para seletor de lentes");
+        return true;
+      }
+      final android.app.Activity fAct = act;
+      lastCam = fAct;
+      final boolean rearEnabled = prop("debug.clone.dualrear", 1f) != 0f;
+      String curA = getDualPhys(), curB = rearEnabled ? getDualPhysB() : "F";
+      int idxA = 1, idxB = 0;
+      for (int i = 0; i < DUAL_PHYS_IDS.length; i++) if (DUAL_PHYS_IDS[i].equals(curA)) idxA = i;
+      for (int i = 0; i < DUAL_SUB_IDS.length; i++) if (DUAL_SUB_IDS[i].equals(curB)) idxB = i;
+      final int[] sel = { idxA, idxB };
+
+      android.widget.LinearLayout box = new android.widget.LinearLayout(fAct);
+      box.setOrientation(android.widget.LinearLayout.VERTICAL);
+      float d = fAct.getResources().getDisplayMetrics().density;
+      int pad = (int) (20 * d);
+      box.setPadding(pad, pad / 2, pad, pad / 2);
+
+      android.widget.TextView t1 = new android.widget.TextView(fAct);
+      t1.setText("Lente 1 (Principal):");
+      t1.setTextSize(15);
+      box.addView(t1);
+      final android.widget.Spinner sp1 = new android.widget.Spinner(fAct);
+      sp1.setAdapter(new android.widget.ArrayAdapter<String>(fAct, android.R.layout.simple_spinner_dropdown_item, DUAL_PHYS_LABELS));
+      sp1.setSelection(sel[0]);
+      box.addView(sp1);
+
+      final android.widget.Spinner sp2 = new android.widget.Spinner(fAct);
+      if (rearEnabled) {
+        android.widget.TextView t2 = new android.widget.TextView(fAct);
+        t2.setText("Lente 2 (Secundária):");
+        t2.setTextSize(15);
+        t2.setPadding(0, (int) (14 * d), 0, 0);
+        box.addView(t2);
+        sp2.setAdapter(new android.widget.ArrayAdapter<String>(fAct, android.R.layout.simple_spinner_dropdown_item, DUAL_SUB_LABELS));
+        sp2.setSelection(sel[1]);
+        box.addView(sp2);
+      }
+
+      android.app.AlertDialog.Builder b =
+          new android.app.AlertDialog.Builder(fAct, android.R.style.Theme_DeviceDefault_Dialog_Alert);
+      b.setTitle("Selecionar lentes (Gravação Dupla)");
+      b.setView(box);
+      b.setNegativeButton("Cancelar", null);
+      b.setPositiveButton("Aplicar", new android.content.DialogInterface.OnClickListener() {
+        public void onClick(android.content.DialogInterface dlg, int w) {
+          String pA = DUAL_PHYS_IDS[sp1.getSelectedItemPosition()];
+          String lA = DUAL_PHYS_LABELS[sp1.getSelectedItemPosition()];
+          String pB = rearEnabled ? DUAL_SUB_IDS[sp2.getSelectedItemPosition()] : "F";
+          String lB = rearEnabled ? DUAL_SUB_LABELS[sp2.getSelectedItemPosition()] : "Frontal";
+          if (pA.equals(pB)) {
+            android.widget.Toast.makeText(fAct, "Escolha duas lentes diferentes", android.widget.Toast.LENGTH_SHORT).show();
+            return;
+          }
+          setDualPairPrefs(pA, pB);
+          log("dualrear: par escolhido -> pA=" + pA + " (" + lA + ") + pB=" + pB + " (" + lB + ")");
+          android.widget.Toast.makeText(fAct, lA + " + " + lB, android.widget.Toast.LENGTH_SHORT).show();
+          reopenLater(80);
+        }
+      });
+      b.show();
+      log("dualrear: seletor aberto (atual pA=" + curA + " pB=" + curB + ")");
+      return true;
+    } catch (Throwable t) {
+      log("dualphys: dualBlockLens erro " + t);
+      return true;
+    }
+  }
+
+  /** Sonda publica Camera2 (API oficial LOGICAL_MULTI_CAMERA): testa fluxos fisicos na camera 0 e concorrencia {0,1}. */
+  public static void probeCam0(final android.content.Context ctx) {
+    new Thread(new Runnable() {
+      public void run() {
+        android.os.HandlerThread ht = new android.os.HandlerThread("probe0");
+        ht.start();
+        final android.os.Handler h = new android.os.Handler(ht.getLooper());
+        try {
+          CameraManager cm = (CameraManager) ctx.getSystemService("camera");
+          Log.i("CloneFix", "probe0: cameraIdList=" + java.util.Arrays.toString(cm.getCameraIdList()));
+          Log.i("CloneFix", "probe0: concurrentIds=" + cm.getConcurrentCameraIds());
+          CameraCharacteristics c0 = cm.getCameraCharacteristics("0");
+          java.util.Set<String> phys = c0.getPhysicalCameraIds();
+          Log.i("CloneFix", "probe0: cam0 physicalIds=" + phys);
+          for (String pid : phys) {
+            try {
+              CameraCharacteristics pc = cm.getCameraCharacteristics(pid);
+              float[] fl = pc.get(CameraCharacteristics.LENS_INFO_AVAILABLE_FOCAL_LENGTHS);
+              Log.i("CloneFix", "probe0: phys " + pid + " focal=" + java.util.Arrays.toString(fl));
+            } catch (Throwable t) {
+              Log.i("CloneFix", "probe0: phys " + pid + " err=" + t);
+            }
+          }
+          // Teste 1: Cam 0 com 2 saidas fisicas simultaneas: UW(2) + W(5)
+          probeDualPhys(cm, h, "T1_UW2+W5", "2", "5");
+          Thread.sleep(400);
+          // Teste 2: Cam 0 com 2 saidas fisicas simultaneas: UW(2) + Tele3x(6)
+          probeDualPhys(cm, h, "T2_UW2+T6", "2", "6");
+          Thread.sleep(400);
+          // Teste 3: Cam 0 (fisica UW 2) + Cam 1 (FRONT) concorrentes
+          probeConcPhys(cm, h, "T3_0(UW2)+1(FRONT)", "2");
+          Thread.sleep(400);
+          // Teste 4: Cam 0 (fisica Tele 6) + Cam 1 (FRONT) concorrentes
+          probeConcPhys(cm, h, "T4_0(T6)+1(FRONT)", "6");
+          Log.i("CloneFix", "probe0: FIM");
+        } catch (Throwable t) {
+          Log.e("CloneFix", "probe0: erro geral " + t);
+        } finally {
+          ht.quitSafely();
+        }
+      }
+    }, "probe0-main").start();
+  }
+
+  private static android.hardware.camera2.CameraDevice openSync(CameraManager cm, final String id, android.os.Handler h) throws Exception {
+    final java.util.concurrent.CountDownLatch latch = new java.util.concurrent.CountDownLatch(1);
+    final android.hardware.camera2.CameraDevice[] dev = new android.hardware.camera2.CameraDevice[1];
+    final int[] err = { 0 };
+    cm.openCamera(id, new android.hardware.camera2.CameraDevice.StateCallback() {
+      public void onOpened(android.hardware.camera2.CameraDevice d) { dev[0] = d; latch.countDown(); }
+      public void onDisconnected(android.hardware.camera2.CameraDevice d) { d.close(); latch.countDown(); }
+      public void onError(android.hardware.camera2.CameraDevice d, int e) { err[0] = e; d.close(); latch.countDown(); }
+    }, h);
+    latch.await(5, java.util.concurrent.TimeUnit.SECONDS);
+    if (dev[0] == null) Log.e("CloneFix", "probe0: open(" + id + ") falhou err=" + err[0]);
+    return dev[0];
+  }
+
+  private static void probeDualPhys(CameraManager cm, android.os.Handler h, final String tag, final String pA, final String pB) {
+    android.hardware.camera2.CameraDevice dev = null;
+    android.hardware.camera2.CameraCaptureSession sess = null;
+    android.media.ImageReader rA = null, rB = null;
+    try {
+      dev = openSync(cm, "0", h);
+      if (dev == null) { Log.i("CloneFix", "probe0: " + tag + " -> open(0) null"); return; }
+      rA = android.media.ImageReader.newInstance(1280, 720, android.graphics.ImageFormat.YUV_420_888, 3);
+      rB = android.media.ImageReader.newInstance(1280, 720, android.graphics.ImageFormat.YUV_420_888, 3);
+      final int[] cnt = { 0, 0 };
+      rA.setOnImageAvailableListener(new android.media.ImageReader.OnImageAvailableListener() {
+        public void onImageAvailable(android.media.ImageReader r) {
+          android.media.Image im = r.acquireLatestImage(); if (im != null) { cnt[0]++; im.close(); }
+        }
+      }, h);
+      rB.setOnImageAvailableListener(new android.media.ImageReader.OnImageAvailableListener() {
+        public void onImageAvailable(android.media.ImageReader r) {
+          android.media.Image im = r.acquireLatestImage(); if (im != null) { cnt[1]++; im.close(); }
+        }
+      }, h);
+      android.hardware.camera2.params.OutputConfiguration oA = new android.hardware.camera2.params.OutputConfiguration(rA.getSurface());
+      oA.setPhysicalCameraId(pA);
+      android.hardware.camera2.params.OutputConfiguration oB = new android.hardware.camera2.params.OutputConfiguration(rB.getSurface());
+      oB.setPhysicalCameraId(pB);
+      final java.util.concurrent.CountDownLatch cl = new java.util.concurrent.CountDownLatch(1);
+      final android.hardware.camera2.CameraCaptureSession[] sa = new android.hardware.camera2.CameraCaptureSession[1];
+      final boolean[] failed = { false };
+      android.hardware.camera2.params.SessionConfiguration sc = new android.hardware.camera2.params.SessionConfiguration(
+          android.hardware.camera2.params.SessionConfiguration.SESSION_REGULAR,
+          java.util.Arrays.asList(oA, oB),
+          new java.util.concurrent.Executor() { public void execute(Runnable r) { h.post(r); } },
+          new android.hardware.camera2.CameraCaptureSession.StateCallback() {
+            public void onConfigured(android.hardware.camera2.CameraCaptureSession s) { sa[0] = s; cl.countDown(); }
+            public void onConfigureFailed(android.hardware.camera2.CameraCaptureSession s) { failed[0] = true; cl.countDown(); }
+          });
+      dev.createCaptureSession(sc);
+      cl.await(5, java.util.concurrent.TimeUnit.SECONDS);
+      sess = sa[0];
+      if (sess == null || failed[0]) {
+        Log.i("CloneFix", "probe0: " + tag + " -> onConfigureFailed");
+        return;
+      }
+      CaptureRequest.Builder rb = dev.createCaptureRequest(android.hardware.camera2.CameraDevice.TEMPLATE_PREVIEW);
+      rb.addTarget(rA.getSurface());
+      rb.addTarget(rB.getSurface());
+      sess.setRepeatingRequest(rb.build(), null, h);
+      Thread.sleep(1200);
+      sess.stopRepeating();
+      Thread.sleep(150);
+      Log.i("CloneFix", "probe0: " + tag + " -> OK frames[" + pA + "]=" + cnt[0] + " frames[" + pB + "]=" + cnt[1]);
+    } catch (Throwable t) {
+      Log.i("CloneFix", "probe0: " + tag + " -> EXCECAO " + t);
+    } finally {
+      try { if (sess != null) sess.close(); } catch (Throwable ignored) { }
+      try { if (dev != null) dev.close(); } catch (Throwable ignored) { }
+      try { if (rA != null) rA.close(); } catch (Throwable ignored) { }
+      try { if (rB != null) rB.close(); } catch (Throwable ignored) { }
+    }
+  }
+
+  private static void probeConcPhys(CameraManager cm, android.os.Handler h, final String tag, final String phys0) {
+    android.hardware.camera2.CameraDevice d0 = null, d1 = null;
+    android.hardware.camera2.CameraCaptureSession s0 = null, s1 = null;
+    android.media.ImageReader r0 = null, r1 = null;
+    try {
+      d0 = openSync(cm, "0", h);
+      if (d0 == null) { Log.i("CloneFix", "probe0: " + tag + " -> open(0) null"); return; }
+      d1 = openSync(cm, "1", h);
+      if (d1 == null) { Log.i("CloneFix", "probe0: " + tag + " -> open(1) null"); return; }
+      r0 = android.media.ImageReader.newInstance(1280, 720, android.graphics.ImageFormat.YUV_420_888, 3);
+      r1 = android.media.ImageReader.newInstance(1280, 720, android.graphics.ImageFormat.YUV_420_888, 3);
+      final int[] cnt = { 0, 0 };
+      r0.setOnImageAvailableListener(new android.media.ImageReader.OnImageAvailableListener() {
+        public void onImageAvailable(android.media.ImageReader r) {
+          android.media.Image im = r.acquireLatestImage(); if (im != null) { cnt[0]++; im.close(); }
+        }
+      }, h);
+      r1.setOnImageAvailableListener(new android.media.ImageReader.OnImageAvailableListener() {
+        public void onImageAvailable(android.media.ImageReader r) {
+          android.media.Image im = r.acquireLatestImage(); if (im != null) { cnt[1]++; im.close(); }
+        }
+      }, h);
+      android.hardware.camera2.params.OutputConfiguration o0 = new android.hardware.camera2.params.OutputConfiguration(r0.getSurface());
+      o0.setPhysicalCameraId(phys0);
+      android.hardware.camera2.params.OutputConfiguration o1 = new android.hardware.camera2.params.OutputConfiguration(r1.getSurface());
+      final java.util.concurrent.CountDownLatch l0 = new java.util.concurrent.CountDownLatch(1);
+      final java.util.concurrent.CountDownLatch l1 = new java.util.concurrent.CountDownLatch(1);
+      final android.hardware.camera2.CameraCaptureSession[] sa = new android.hardware.camera2.CameraCaptureSession[2];
+      final boolean[] fail = { false, false };
+      java.util.concurrent.Executor ex = new java.util.concurrent.Executor() { public void execute(Runnable r) { h.post(r); } };
+      d0.createCaptureSession(new android.hardware.camera2.params.SessionConfiguration(
+          android.hardware.camera2.params.SessionConfiguration.SESSION_REGULAR, java.util.Arrays.asList(o0), ex,
+          new android.hardware.camera2.CameraCaptureSession.StateCallback() {
+            public void onConfigured(android.hardware.camera2.CameraCaptureSession s) { sa[0] = s; l0.countDown(); }
+            public void onConfigureFailed(android.hardware.camera2.CameraCaptureSession s) { fail[0] = true; l0.countDown(); }
+          }));
+      l0.await(5, java.util.concurrent.TimeUnit.SECONDS);
+      d1.createCaptureSession(new android.hardware.camera2.params.SessionConfiguration(
+          android.hardware.camera2.params.SessionConfiguration.SESSION_REGULAR, java.util.Arrays.asList(o1), ex,
+          new android.hardware.camera2.CameraCaptureSession.StateCallback() {
+            public void onConfigured(android.hardware.camera2.CameraCaptureSession s) { sa[1] = s; l1.countDown(); }
+            public void onConfigureFailed(android.hardware.camera2.CameraCaptureSession s) { fail[1] = true; l1.countDown(); }
+          }));
+      l1.await(5, java.util.concurrent.TimeUnit.SECONDS);
+      s0 = sa[0]; s1 = sa[1];
+      if (s0 == null || fail[0] || s1 == null || fail[1]) {
+        Log.i("CloneFix", "probe0: " + tag + " -> configFail c0=" + fail[0] + " c1=" + fail[1]);
+        return;
+      }
+      CaptureRequest.Builder b0 = d0.createCaptureRequest(android.hardware.camera2.CameraDevice.TEMPLATE_PREVIEW);
+      b0.addTarget(r0.getSurface());
+      CaptureRequest.Builder b1 = d1.createCaptureRequest(android.hardware.camera2.CameraDevice.TEMPLATE_PREVIEW);
+      b1.addTarget(r1.getSurface());
+      s0.setRepeatingRequest(b0.build(), null, h);
+      s1.setRepeatingRequest(b1.build(), null, h);
+      Thread.sleep(1200);
+      s0.stopRepeating(); s1.stopRepeating();
+      Thread.sleep(150);
+      Log.i("CloneFix", "probe0: " + tag + " -> OK frames[0/" + phys0 + "]=" + cnt[0] + " frames[1]=" + cnt[1]);
+    } catch (Throwable t) {
+      Log.i("CloneFix", "probe0: " + tag + " -> EXCECAO " + t);
+    } finally {
+      try { if (s1 != null) s1.close(); } catch (Throwable ignored) { }
+      try { if (s0 != null) s0.close(); } catch (Throwable ignored) { }
+      try { if (d1 != null) d1.close(); } catch (Throwable ignored) { }
+      try { if (d0 != null) d0.close(); } catch (Throwable ignored) { }
+      try { if (r1 != null) r1.close(); } catch (Throwable ignored) { }
+      try { if (r0 != null) r0.close(); } catch (Throwable ignored) { }
+    }
+  }
+
+  /** Sonda com saidas REAIS da Gravacao Dupla (previa 1080p + encoder 1080p/4K) em Cam0(phys 2/5/6/7) + Cam1(FRONT) + 30s sustentado. */
+  public static void probeCam0Real(final android.content.Context ctx) {
+    new Thread(new Runnable() {
+      public void run() {
+        android.os.HandlerThread ht = new android.os.HandlerThread("probeReal");
+        ht.start();
+        final android.os.Handler h = new android.os.Handler(ht.getLooper());
+        try {
+          CameraManager cm = (CameraManager) ctx.getSystemService("camera");
+          String[] physIds = { "2", "5", "6", "7" };
+          boolean uw4k = false;
+          for (String pid : physIds) {
+            boolean ok4k = probeConcDualOut(cm, h, "4K_p" + pid, pid, 1920, 1080, 3840, 2160, 2500);
+            if ("2".equals(pid)) uw4k = ok4k;
+            Thread.sleep(350);
+            probeConcDualOut(cm, h, "1080p_p" + pid, pid, 1920, 1080, 1920, 1080, 2500);
+            Thread.sleep(350);
+          }
+          // Soak 30s na UW (phys 2) + Frontal (1) na maior resolucao que passou
+          int ew = uw4k ? 3840 : 1920, eh = uw4k ? 2160 : 1080;
+          probeConcDualOut(cm, h, "SOAK30s_p2_" + (uw4k ? "4K" : "1080p"), "2", 1920, 1080, ew, eh, 30000);
+          Log.i("CloneFix", "probeReal: FIM");
+        } catch (Throwable t) {
+          Log.e("CloneFix", "probeReal: erro geral " + t);
+        } finally {
+          ht.quitSafely();
+        }
+      }
+    }, "probeReal-main").start();
+  }
+
+  private static boolean probeConcDualOut(CameraManager cm, android.os.Handler h,
+      final String tag, final String phys0, int pw, int ph, int ew, int eh, long durMs) {
+    android.hardware.camera2.CameraDevice d0 = null, d1 = null;
+    android.hardware.camera2.CameraCaptureSession s0 = null, s1 = null;
+    android.media.ImageReader p0 = null, e0 = null, p1 = null, e1 = null;
+    try {
+      d0 = openSync(cm, "0", h);
+      if (d0 == null) { Log.i("CloneFix", "probeReal: " + tag + " -> open(0) null"); return false; }
+      d1 = openSync(cm, "1", h);
+      if (d1 == null) { Log.i("CloneFix", "probeReal: " + tag + " -> open(1) null"); return false; }
+      p0 = android.media.ImageReader.newInstance(pw, ph, android.graphics.ImageFormat.PRIVATE, 3);
+      e0 = android.media.ImageReader.newInstance(ew, eh, android.graphics.ImageFormat.PRIVATE, 3);
+      p1 = android.media.ImageReader.newInstance(pw, ph, android.graphics.ImageFormat.PRIVATE, 3);
+      e1 = android.media.ImageReader.newInstance(ew, eh, android.graphics.ImageFormat.PRIVATE, 3);
+      final int[] cnt = { 0, 0, 0, 0 };
+      final long[] lastTs = { 0, 0, 0, 0 };
+      final long[] maxGap = { 0, 0, 0, 0 };
+      android.media.ImageReader[] rds = { p0, e0, p1, e1 };
+      for (int i = 0; i < 4; i++) {
+        final int idx = i;
+        rds[i].setOnImageAvailableListener(new android.media.ImageReader.OnImageAvailableListener() {
+          public void onImageAvailable(android.media.ImageReader r) {
+            android.media.Image im = r.acquireLatestImage();
+            if (im != null) {
+              long now = android.os.SystemClock.elapsedRealtime();
+              if (lastTs[idx] > 0) {
+                long g = now - lastTs[idx];
+                if (g > maxGap[idx]) maxGap[idx] = g;
+              }
+              lastTs[idx] = now;
+              cnt[idx]++;
+              im.close();
+            }
+          }
+        }, h);
+      }
+      android.hardware.camera2.params.OutputConfiguration op0 = new android.hardware.camera2.params.OutputConfiguration(p0.getSurface());
+      op0.setPhysicalCameraId(phys0);
+      android.hardware.camera2.params.OutputConfiguration oe0 = new android.hardware.camera2.params.OutputConfiguration(e0.getSurface());
+      oe0.setPhysicalCameraId(phys0);
+      android.hardware.camera2.params.OutputConfiguration op1 = new android.hardware.camera2.params.OutputConfiguration(p1.getSurface());
+      android.hardware.camera2.params.OutputConfiguration oe1 = new android.hardware.camera2.params.OutputConfiguration(e1.getSurface());
+      final java.util.concurrent.CountDownLatch l0 = new java.util.concurrent.CountDownLatch(1);
+      final java.util.concurrent.CountDownLatch l1 = new java.util.concurrent.CountDownLatch(1);
+      final android.hardware.camera2.CameraCaptureSession[] sa = new android.hardware.camera2.CameraCaptureSession[2];
+      final boolean[] fail = { false, false };
+      java.util.concurrent.Executor ex = new java.util.concurrent.Executor() { public void execute(Runnable r) { h.post(r); } };
+      d0.createCaptureSession(new android.hardware.camera2.params.SessionConfiguration(
+          android.hardware.camera2.params.SessionConfiguration.SESSION_REGULAR, java.util.Arrays.asList(op0, oe0), ex,
+          new android.hardware.camera2.CameraCaptureSession.StateCallback() {
+            public void onConfigured(android.hardware.camera2.CameraCaptureSession s) { sa[0] = s; l0.countDown(); }
+            public void onConfigureFailed(android.hardware.camera2.CameraCaptureSession s) { fail[0] = true; l0.countDown(); }
+          }));
+      l0.await(5, java.util.concurrent.TimeUnit.SECONDS);
+      d1.createCaptureSession(new android.hardware.camera2.params.SessionConfiguration(
+          android.hardware.camera2.params.SessionConfiguration.SESSION_REGULAR, java.util.Arrays.asList(op1, oe1), ex,
+          new android.hardware.camera2.CameraCaptureSession.StateCallback() {
+            public void onConfigured(android.hardware.camera2.CameraCaptureSession s) { sa[1] = s; l1.countDown(); }
+            public void onConfigureFailed(android.hardware.camera2.CameraCaptureSession s) { fail[1] = true; l1.countDown(); }
+          }));
+      l1.await(5, java.util.concurrent.TimeUnit.SECONDS);
+      s0 = sa[0]; s1 = sa[1];
+      if (s0 == null || fail[0] || s1 == null || fail[1]) {
+        Log.i("CloneFix", "probeReal: " + tag + " -> configFail c0=" + fail[0] + " c1=" + fail[1]);
+        return false;
+      }
+      CaptureRequest.Builder b0 = d0.createCaptureRequest(android.hardware.camera2.CameraDevice.TEMPLATE_RECORD);
+      b0.addTarget(p0.getSurface()); b0.addTarget(e0.getSurface());
+      b0.set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, new android.util.Range<Integer>(30, 30));
+      CaptureRequest.Builder b1 = d1.createCaptureRequest(android.hardware.camera2.CameraDevice.TEMPLATE_RECORD);
+      b1.addTarget(p1.getSurface()); b1.addTarget(e1.getSurface());
+      b1.set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, new android.util.Range<Integer>(30, 30));
+      long t0 = android.os.SystemClock.elapsedRealtime();
+      s0.setRepeatingRequest(b0.build(), null, h);
+      s1.setRepeatingRequest(b1.build(), null, h);
+      Thread.sleep(durMs);
+      s0.stopRepeating(); s1.stopRepeating();
+      long dt = android.os.SystemClock.elapsedRealtime() - t0;
+      Thread.sleep(150);
+      float fps0 = cnt[1] * 1000f / Math.max(1L, dt);
+      float fps1 = cnt[3] * 1000f / Math.max(1L, dt);
+      Log.i("CloneFix", String.format(java.util.Locale.US,
+          "probeReal: %s (%dx%d+%dx%d, %.1fs) -> OK cam0[p=%d e=%d %.1ffps maxGap=%dms] cam1[p=%d e=%d %.1ffps maxGap=%dms]",
+          tag, pw, ph, ew, eh, dt / 1000f, cnt[0], cnt[1], fps0, maxGap[1], cnt[2], cnt[3], fps1, maxGap[3]));
+      return cnt[1] > 10 && cnt[3] > 10;
+    } catch (Throwable t) {
+      Log.i("CloneFix", "probeReal: " + tag + " -> EXCECAO " + t);
+      return false;
+    } finally {
+      try { if (s1 != null) s1.close(); } catch (Throwable ignored) { }
+      try { if (s0 != null) s0.close(); } catch (Throwable ignored) { }
+      try { if (d1 != null) d1.close(); } catch (Throwable ignored) { }
+      try { if (d0 != null) d0.close(); } catch (Throwable ignored) { }
+      try { if (e1 != null) e1.close(); } catch (Throwable ignored) { }
+      try { if (p1 != null) p1.close(); } catch (Throwable ignored) { }
+      try { if (e0 != null) e0.close(); } catch (Throwable ignored) { }
+      try { if (p0 != null) p0.close(); } catch (Throwable ignored) { }
+    }
+  }
+
+  /** Passo 2 (2 traseiras em 1 CameraDevice "0"): testa 2 saidas (prevA+prevB), 3 saidas, 4 saidas e soak 30s com sincronia de timestamp. */
+  public static void probeRear2(final android.content.Context ctx) {
+    new Thread(new Runnable() {
+      public void run() {
+        android.os.HandlerThread ht = new android.os.HandlerThread("probeRear2");
+        ht.start();
+        final android.os.Handler h = new android.os.Handler(ht.getLooper());
+        try {
+          CameraManager cm = (CameraManager) ctx.getSystemService("camera");
+          String[][] pairs = {
+            { "UW+W", "2", "5" },
+            { "UW+T3", "2", "6" },
+            { "W+T5", "5", "7" },
+            { "T3+T5", "6", "7" }
+          };
+          // 1) 2 saidas fisicas (prevA + prevB, caminho arquivo unico mesclado)
+          boolean uwW4k2 = false;
+          for (String[] pr : pairs) {
+            boolean ok1080 = probeSingleDevRear(cm, h, "2out_1080p_" + pr[0],
+                new String[] { pr[1], pr[2] }, new int[][] { {1920,1080}, {1920,1080} }, 2500);
+            Thread.sleep(300);
+            boolean ok4k = probeSingleDevRear(cm, h, "2out_4K_" + pr[0],
+                new String[] { pr[1], pr[2] }, new int[][] { {3840,2160}, {3840,2160} }, 2500);
+            if ("UW+W".equals(pr[0])) uwW4k2 = ok4k;
+            Thread.sleep(300);
+          }
+          // 2) 3 saidas fisicas (prevA + prevB + 1 encoder) em UW+W
+          probeSingleDevRear(cm, h, "3out_1080p_UW+W",
+              new String[] { "2", "5", "2" }, new int[][] { {1920,1080}, {1920,1080}, {1920,1080} }, 2500);
+          Thread.sleep(300);
+          probeSingleDevRear(cm, h, "3out_4Kenc_UW+W",
+              new String[] { "2", "5", "2" }, new int[][] { {1920,1080}, {1920,1080}, {3840,2160} }, 2500);
+          Thread.sleep(300);
+          // 3) 4 saidas fisicas (prevA + encA + prevB + encB, arquivos separados)
+          probeSingleDevRear(cm, h, "4out_1080p_UW+W",
+              new String[] { "2", "2", "5", "5" }, new int[][] { {1920,1080}, {1920,1080}, {1920,1080}, {1920,1080} }, 2500);
+          Thread.sleep(300);
+          probeSingleDevRear(cm, h, "4out_4K_UW+W",
+              new String[] { "2", "2", "5", "5" }, new int[][] { {1920,1080}, {3840,2160}, {1920,1080}, {3840,2160} }, 2500);
+          Thread.sleep(300);
+          // 4) Soak 30s no alvo principal (2 saidas UW+W na maior resolucao que passou) com medicao de sincronia
+          int w = uwW4k2 ? 3840 : 1920, htPx = uwW4k2 ? 2160 : 1080;
+          probeSingleDevRear(cm, h, "SOAK30s_2out_" + (uwW4k2 ? "4K" : "1080p") + "_UW+W",
+              new String[] { "2", "5" }, new int[][] { {w,htPx}, {w,htPx} }, 30000);
+          Log.i("CloneFix", "probeRear2: FIM");
+        } catch (Throwable t) {
+          Log.e("CloneFix", "probeRear2: erro geral " + t);
+        } finally {
+          ht.quitSafely();
+        }
+      }
+    }, "probeRear2-main").start();
+  }
+
+  private static boolean probeSingleDevRear(CameraManager cm, android.os.Handler h,
+      final String tag, final String[] physIds, final int[][] sizes, long durMs) {
+    android.hardware.camera2.CameraDevice dev = null;
+    android.hardware.camera2.CameraCaptureSession sess = null;
+    final int n = physIds.length;
+    android.media.ImageReader[] rds = new android.media.ImageReader[n];
+    try {
+      dev = openSync(cm, "0", h);
+      if (dev == null) { Log.i("CloneFix", "probeRear2: " + tag + " -> open(0) null"); return false; }
+      final int[] cnt = new int[n];
+      final long[] lastWall = new long[n];
+      final long[] maxGap = new long[n];
+      final long[] lastImgTs = new long[n];
+      final long[] syncSumUs = { 0 };
+      final long[] syncMaxUs = { 0 };
+      final int[] syncCnt = { 0 };
+      // indice do 1o stream da lente B (diferente de physIds[0])
+      int bIdxTmp = 1;
+      for (int i = 1; i < n; i++) { if (!physIds[i].equals(physIds[0])) { bIdxTmp = i; break; } }
+      final int bIdx = bIdxTmp;
+      java.util.ArrayList<android.hardware.camera2.params.OutputConfiguration> outs =
+          new java.util.ArrayList<android.hardware.camera2.params.OutputConfiguration>();
+      for (int i = 0; i < n; i++) {
+        final int idx = i;
+        rds[i] = android.media.ImageReader.newInstance(sizes[i][0], sizes[i][1], android.graphics.ImageFormat.PRIVATE, 3);
+        rds[i].setOnImageAvailableListener(new android.media.ImageReader.OnImageAvailableListener() {
+          public void onImageAvailable(android.media.ImageReader r) {
+            android.media.Image im = r.acquireLatestImage();
+            if (im != null) {
+              long now = android.os.SystemClock.elapsedRealtime();
+              if (lastWall[idx] > 0) {
+                long g = now - lastWall[idx];
+                if (g > maxGap[idx]) maxGap[idx] = g;
+              }
+              lastWall[idx] = now;
+              long ts = im.getTimestamp();
+              lastImgTs[idx] = ts;
+              cnt[idx]++;
+              if (idx == bIdx && lastImgTs[0] > 0 && ts > 0) {
+                long diffUs = Math.abs(ts - lastImgTs[0]) / 1000L;
+                if (diffUs < 500000L) {
+                  syncSumUs[0] += diffUs;
+                  if (diffUs > syncMaxUs[0]) syncMaxUs[0] = diffUs;
+                  syncCnt[0]++;
+                }
+              }
+              im.close();
+            }
+          }
+        }, h);
+        android.hardware.camera2.params.OutputConfiguration oc =
+            new android.hardware.camera2.params.OutputConfiguration(rds[i].getSurface());
+        oc.setPhysicalCameraId(physIds[i]);
+        outs.add(oc);
+      }
+      final java.util.concurrent.CountDownLatch cl = new java.util.concurrent.CountDownLatch(1);
+      final android.hardware.camera2.CameraCaptureSession[] sa = new android.hardware.camera2.CameraCaptureSession[1];
+      final boolean[] failed = { false };
+      android.hardware.camera2.params.SessionConfiguration sc = new android.hardware.camera2.params.SessionConfiguration(
+          android.hardware.camera2.params.SessionConfiguration.SESSION_REGULAR, outs,
+          new java.util.concurrent.Executor() { public void execute(Runnable r) { h.post(r); } },
+          new android.hardware.camera2.CameraCaptureSession.StateCallback() {
+            public void onConfigured(android.hardware.camera2.CameraCaptureSession s) { sa[0] = s; cl.countDown(); }
+            public void onConfigureFailed(android.hardware.camera2.CameraCaptureSession s) { failed[0] = true; cl.countDown(); }
+          });
+      boolean sup = false;
+      try { sup = dev.isSessionConfigurationSupported(sc); } catch (Throwable t) { sup = false; }
+      dev.createCaptureSession(sc);
+      cl.await(5, java.util.concurrent.TimeUnit.SECONDS);
+      sess = sa[0];
+      if (sess == null || failed[0]) {
+        Log.i("CloneFix", "probeRear2: " + tag + " supported=" + sup + " -> onConfigureFailed");
+        return false;
+      }
+      java.util.HashSet<String> pset = new java.util.HashSet<String>(java.util.Arrays.asList(physIds));
+      CaptureRequest.Builder rb = dev.createCaptureRequest(android.hardware.camera2.CameraDevice.TEMPLATE_RECORD, pset);
+      for (int i = 0; i < n; i++) rb.addTarget(rds[i].getSurface());
+      rb.set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, new android.util.Range<Integer>(30, 30));
+      long t0 = android.os.SystemClock.elapsedRealtime();
+      sess.setRepeatingRequest(rb.build(), null, h);
+      Thread.sleep(durMs);
+      sess.stopRepeating();
+      long dt = android.os.SystemClock.elapsedRealtime() - t0;
+      Thread.sleep(150);
+      StringBuilder sb = new StringBuilder();
+      sb.append("probeRear2: ").append(tag).append(" supported=").append(sup)
+        .append(String.format(java.util.Locale.US, " (%.1fs) -> OK", dt / 1000f));
+      for (int i = 0; i < n; i++) {
+        float fps = cnt[i] * 1000f / Math.max(1L, dt);
+        sb.append(String.format(java.util.Locale.US, " s%d[p%s %dx%d n=%d %.1ffps gap=%dms]",
+            i, physIds[i], sizes[i][0], sizes[i][1], cnt[i], fps, maxGap[i]));
+      }
+      if (syncCnt[0] > 0) {
+        sb.append(String.format(java.util.Locale.US, " syncAvg=%.2fms syncMax=%.2fms",
+            (syncSumUs[0] / (double) syncCnt[0]) / 1000.0, syncMaxUs[0] / 1000.0));
+      }
+      Log.i("CloneFix", sb.toString());
+      return cnt[0] > 10 && cnt[bIdx] > 10;
+    } catch (Throwable t) {
+      Log.i("CloneFix", "probeRear2: " + tag + " -> EXCECAO " + t);
+      return false;
+    } finally {
+      try { if (sess != null) sess.close(); } catch (Throwable ignored) { }
+      try { if (dev != null) dev.close(); } catch (Throwable ignored) { }
+      for (int i = 0; i < n; i++) { try { if (rds[i] != null) rds[i].close(); } catch (Throwable ignored) { } }
+    }
+  }
+
+  // ---- Sonda de limite maximo de lentes simultaneas (Fx.probeMax, chave debug.clone.probemax) ----
+  private static void pmLog(String s) { Log.i("ProbeMax", s); }
+
+  private static float pmBatTemp(android.content.Context ctx) {
+    try {
+      android.content.Intent bi = ctx.registerReceiver(null, new android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED));
+      if (bi != null) return bi.getIntExtra("temperature", -1) / 10f;
+    } catch (Throwable ignored) { }
+    return -1f;
+  }
+
+  private static int pmThermalStatus(android.content.Context ctx) {
+    try {
+      android.os.PowerManager pm = (android.os.PowerManager) ctx.getSystemService("power");
+      if (pm != null) return pm.getCurrentThermalStatus();
+    } catch (Throwable ignored) { }
+    return -1;
+  }
+
+  private static void pmCoolGuard(android.content.Context ctx) {
+    try {
+      for (int i = 0; i < 18; i++) {
+        float bt = pmBatTemp(ctx);
+        int th = pmThermalStatus(ctx);
+        if (th < 2 && bt < 42.0f) return; // 2 = THERMAL_STATUS_MODERATE
+        pmLog("COOLING: thermal=" + th + " bat=" + bt + "C -> aguardando 10s");
+        Thread.sleep(10000);
+      }
+    } catch (Throwable ignored) { }
+  }
+
+  public static void probeMax(final android.content.Context ctx, final int phase) {
+    if (prop("debug.clone.probemax", 1f) == 0f) { pmLog("desligado (debug.clone.probemax=0)"); return; }
+    new Thread(new Runnable() {
+      public void run() {
+        android.os.HandlerThread ht = new android.os.HandlerThread("probemax");
+        ht.start();
+        final android.os.Handler h = new android.os.Handler(ht.getLooper());
+        try {
+          CameraManager cm = (CameraManager) ctx.getSystemService("camera");
+          pmLog("=== PROBEMAX FASE " + phase + " INICIO (bat=" + pmBatTemp(ctx) + "C thermal=" + pmThermalStatus(ctx) + ") ===");
+          if (phase == 0) pmPhase0(cm);
+          else if (phase == 1) pmPhase1(ctx, cm, h);
+          else if (phase == 2) pmPhase2(ctx, cm, h);
+          else if (phase == 3) pmPhase3(ctx, cm, h);
+          else if (phase == 4) pmPhase4(ctx, cm, h);
+          else if (phase == 5) pmPhase5(ctx, cm, h);
+          else if (phase == 6) pmPhase6(ctx, cm, h);
+          else if (phase == 7) pmPhase7(ctx, cm, h);
+          pmLog("=== PROBEMAX FASE " + phase + " FIM (bat=" + pmBatTemp(ctx) + "C thermal=" + pmThermalStatus(ctx) + ") ===");
+        } catch (Throwable t) {
+          pmLog("PROBEMAX ERRO GERAL FASE " + phase + ": " + t);
+        } finally {
+          ht.quitSafely();
+        }
+      }
+    }, "probemax-p" + phase).start();
+  }
+
+  private static boolean hasSize(android.util.Size[] arr, int w, int h) {
+    if (arr == null) return false;
+    for (android.util.Size s : arr) if (s.getWidth() == w && s.getHeight() == h) return true;
+    return false;
+  }
+
+  private static String maxSizeStr(android.util.Size[] arr) {
+    if (arr == null || arr.length == 0) return "none";
+    android.util.Size best = arr[0];
+    for (android.util.Size s : arr) {
+      if ((long) s.getWidth() * s.getHeight() > (long) best.getWidth() * best.getHeight()) best = s;
+    }
+    return best.getWidth() + "x" + best.getHeight();
+  }
+
+  /** Fase 0: leitura pura sem abrir camera. */
+  private static void pmPhase0(CameraManager cm) {
+    try {
+      pmLog("P0 cameraIdList=" + java.util.Arrays.toString(cm.getCameraIdList()));
+      pmLog("P0 concurrentIds=" + cm.getConcurrentCameraIds());
+      String[] ids = { "0", "2", "5", "6", "7", "1", "3" };
+      for (String id : ids) {
+        try {
+          CameraCharacteristics cc = cm.getCameraCharacteristics(id);
+          float[] fl = cc.get(CameraCharacteristics.LENS_INFO_AVAILABLE_FOCAL_LENGTHS);
+          android.hardware.camera2.params.StreamConfigurationMap map =
+              cc.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP);
+          android.util.Size[] priv = map != null ? map.getOutputSizes(android.graphics.ImageFormat.PRIVATE) : null;
+          android.util.Size[] yuv = map != null ? map.getOutputSizes(android.graphics.ImageFormat.YUV_420_888) : null;
+          android.hardware.camera2.params.MandatoryStreamCombination[] mand =
+              cc.get(CameraCharacteristics.SCALER_MANDATORY_STREAM_COMBINATIONS);
+          android.hardware.camera2.params.MandatoryStreamCombination[] mandC =
+              cc.get(CameraCharacteristics.SCALER_MANDATORY_CONCURRENT_STREAM_COMBINATIONS);
+          android.hardware.camera2.params.StreamConfigurationMap maxMap = null;
+          try { maxMap = cc.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP_MAXIMUM_RESOLUTION); } catch (Throwable ignored) { }
+          android.util.Size[] maxPriv = maxMap != null ? maxMap.getOutputSizes(android.graphics.ImageFormat.PRIVATE) : null;
+          boolean uhr = false;
+          int[] capsArr = cc.get(CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES);
+          if (capsArr != null) for (int cv : capsArr) if (cv == 16) uhr = true; // ULTRA_HIGH_RESOLUTION_SENSOR=16
+          boolean sam8k = pmHasSamsung8k(cc);
+          pmLog("P0_CAM id=" + id
+              + " focal=" + java.util.Arrays.toString(fl)
+              + " PRIV[max=" + maxSizeStr(priv)
+              + " 720p=" + hasSize(priv, 1280, 720)
+              + " 1080p=" + hasSize(priv, 1920, 1080)
+              + " 4K=" + hasSize(priv, 3840, 2160)
+              + " 8K=" + hasSize(priv, 7680, 4320) + "]"
+              + " MAXRES[8K=" + hasSize(maxPriv, 7680, 4320) + " max=" + maxSizeStr(maxPriv) + "]"
+              + " UHR=" + uhr + " samVid8K=" + sam8k
+              + " YUV[max=" + maxSizeStr(yuv) + " 4K=" + hasSize(yuv, 3840, 2160) + "]"
+              + " mand=" + (mand != null ? mand.length : 0)
+              + " mandConc=" + (mandC != null ? mandC.length : 0));
+        } catch (Throwable t) {
+          pmLog("P0_CAM id=" + id + " ERRO=" + t);
+        }
+      }
+      // MediaCodecList (encoders HEVC e AVC)
+      android.media.MediaCodecList mcl = new android.media.MediaCodecList(android.media.MediaCodecList.REGULAR_CODECS);
+      String[] mimes = { "video/hevc", "video/avc" };
+      for (android.media.MediaCodecInfo info : mcl.getCodecInfos()) {
+        if (!info.isEncoder()) continue;
+        for (String mime : mimes) {
+          boolean match = false;
+          for (String t : info.getSupportedTypes()) if (t.equalsIgnoreCase(mime)) match = true;
+          if (!match) continue;
+          try {
+            android.media.MediaCodecInfo.CodecCapabilities caps = info.getCapabilitiesForType(mime);
+            android.media.MediaCodecInfo.VideoCapabilities vc = caps.getVideoCapabilities();
+            int maxInst = caps.getMaxSupportedInstances();
+            boolean uhd60 = vc.areSizeAndRateSupported(3840, 2160, 60.0);
+            boolean k8_30 = vc.areSizeAndRateSupported(7680, 4320, 30.0);
+            java.util.List<android.media.MediaCodecInfo.VideoCapabilities.PerformancePoint> pps = vc.getSupportedPerformancePoints();
+            pmLog("P0_CODEC name=" + info.getName()
+                + " mime=" + mime
+                + " hw=" + info.isHardwareAccelerated()
+                + " maxInst=" + maxInst
+                + " 4K60=" + uhd60
+                + " 8K30=" + k8_30
+                + " perfPts=" + (pps != null ? pps.toString() : "null"));
+          } catch (Throwable t) {
+            pmLog("P0_CODEC name=" + info.getName() + " mime=" + mime + " ERRO=" + t);
+          }
+        }
+      }
+    } catch (Throwable t) {
+      pmLog("P0 ERRO=" + t);
+    }
+  }
+
+  /** Testa N fluxos fisicos na camera 0 (+ opcionalmente camera concorrente concId=1 ou 3). Retorna true se abriu e entregou quadros em todos os fluxos. */
+  private static boolean pmRunCase(android.content.Context ctx, CameraManager cm, android.os.Handler h,
+      final String combo, final String resLabel, final String[] phys0, final int[][] sz0,
+      final String concId, final int[] szConc, final long durMs, final boolean withEncoders) {
+    pmCoolGuard(ctx);
+    float bat0 = pmBatTemp(ctx);
+    int th0 = pmThermalStatus(ctx);
+    android.hardware.camera2.CameraDevice d0 = null, dC = null;
+    android.hardware.camera2.CameraCaptureSession s0 = null, sC = null;
+    final int n0 = phys0.length;
+    final int nTot = n0 + (concId != null ? 1 : 0);
+    android.media.ImageReader[] rds = new android.media.ImageReader[nTot];
+    android.media.MediaCodec[] encs = new android.media.MediaCodec[nTot];
+    android.view.Surface[] surfs = new android.view.Surface[nTot];
+    final int[] cnt = new int[nTot];
+    final long[] lastWall = new long[nTot];
+    final long[] maxGap = new long[nTot];
+    final long[] lastTs = new long[nTot];
+    final long[] syncSumUs = { 0 };
+    final long[] syncMaxUs = { 0 };
+    final int[] syncCnt = { 0 };
+    final boolean[] encFail = { false };
+    final int[] encFrames = new int[nTot];
+    final boolean[] stopFlag = { false };
+    String fmtUsed = withEncoders ? "HEVC_SURFACE" : "PRIVATE";
+    String supStr = "false";
+    String errStr = "";
+    try {
+      d0 = openSync(cm, "0", h);
+      if (d0 == null) { errStr = "open(0)_null"; return false; }
+      if (concId != null) {
+        dC = openSync(cm, concId, h);
+        if (dC == null) { errStr = "open(" + concId + ")_null"; return false; }
+      }
+      for (int i = 0; i < nTot; i++) {
+        final int idx = i;
+        int w = (i < n0) ? sz0[i][0] : szConc[0];
+        int htPx = (i < n0) ? sz0[i][1] : szConc[1];
+        if (withEncoders) {
+          try {
+            android.media.MediaCodec mc = android.media.MediaCodec.createEncoderByType("video/hevc");
+            android.media.MediaFormat mf = android.media.MediaFormat.createVideoFormat("video/hevc", w, htPx);
+            mf.setInteger(android.media.MediaFormat.KEY_COLOR_FORMAT,
+                android.media.MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface);
+            int br = (w >= 7680) ? 45000000 : (w >= 3840) ? 20000000 : (w >= 1920) ? 8000000 : 4000000;
+            mf.setInteger(android.media.MediaFormat.KEY_BIT_RATE, br);
+            mf.setInteger(android.media.MediaFormat.KEY_FRAME_RATE, 30);
+            mf.setInteger(android.media.MediaFormat.KEY_I_FRAME_INTERVAL, 2);
+            mc.configure(mf, null, null, android.media.MediaCodec.CONFIGURE_FLAG_ENCODE);
+            surfs[i] = mc.createInputSurface();
+            mc.start();
+            encs[i] = mc;
+            new Thread(new Runnable() {
+              public void run() {
+                android.media.MediaCodec.BufferInfo bi = new android.media.MediaCodec.BufferInfo();
+                while (!stopFlag[0]) {
+                  try {
+                    int out = encs[idx].dequeueOutputBuffer(bi, 50000);
+                    if (out >= 0) {
+                      if ((bi.flags & android.media.MediaCodec.BUFFER_FLAG_CODEC_CONFIG) == 0 && bi.size > 0) {
+                        long now = android.os.SystemClock.elapsedRealtime();
+                        if (lastWall[idx] > 0) { long g = now - lastWall[idx]; if (g > maxGap[idx]) maxGap[idx] = g; }
+                        lastWall[idx] = now;
+                        lastTs[idx] = bi.presentationTimeUs * 1000L;
+                        encFrames[idx]++;
+                        cnt[idx]++;
+                        if (idx == nTot - 1) pmAccumSync(lastTs, syncSumUs, syncMaxUs, syncCnt);
+                      }
+                      encs[idx].releaseOutputBuffer(out, false);
+                    }
+                  } catch (Throwable ignored) { break; }
+                }
+              }
+            }, "pm-enc-" + idx).start();
+          } catch (Throwable t) {
+            encFail[0] = true;
+            errStr = "enc" + idx + "_fail:" + t.getClass().getSimpleName();
+            return false;
+          }
+        } else {
+          rds[i] = android.media.ImageReader.newInstance(w, htPx, android.graphics.ImageFormat.PRIVATE, 3);
+          rds[i].setOnImageAvailableListener(new android.media.ImageReader.OnImageAvailableListener() {
+            public void onImageAvailable(android.media.ImageReader r) {
+              android.media.Image im = r.acquireLatestImage();
+              if (im != null) {
+                long now = android.os.SystemClock.elapsedRealtime();
+                if (lastWall[idx] > 0) { long g = now - lastWall[idx]; if (g > maxGap[idx]) maxGap[idx] = g; }
+                lastWall[idx] = now;
+                lastTs[idx] = im.getTimestamp();
+                cnt[idx]++;
+                if (idx == nTot - 1) pmAccumSync(lastTs, syncSumUs, syncMaxUs, syncCnt);
+                im.close();
+              }
+            }
+          }, h);
+          surfs[i] = rds[i].getSurface();
+        }
+      }
+      java.util.ArrayList<android.hardware.camera2.params.OutputConfiguration> outs0 =
+          new java.util.ArrayList<android.hardware.camera2.params.OutputConfiguration>();
+      for (int i = 0; i < n0; i++) {
+        android.hardware.camera2.params.OutputConfiguration oc = new android.hardware.camera2.params.OutputConfiguration(surfs[i]);
+        oc.setPhysicalCameraId(phys0[i]);
+        outs0.add(oc);
+      }
+      final java.util.concurrent.CountDownLatch l0 = new java.util.concurrent.CountDownLatch(1);
+      final android.hardware.camera2.CameraCaptureSession[] sa = new android.hardware.camera2.CameraCaptureSession[2];
+      final boolean[] fail = { false, false };
+      java.util.concurrent.Executor ex = new java.util.concurrent.Executor() { public void execute(Runnable r) { h.post(r); } };
+      android.hardware.camera2.params.SessionConfiguration sc0 = new android.hardware.camera2.params.SessionConfiguration(
+          android.hardware.camera2.params.SessionConfiguration.SESSION_REGULAR, outs0, ex,
+          new android.hardware.camera2.CameraCaptureSession.StateCallback() {
+            public void onConfigured(android.hardware.camera2.CameraCaptureSession s) { sa[0] = s; l0.countDown(); }
+            public void onConfigureFailed(android.hardware.camera2.CameraCaptureSession s) { fail[0] = true; l0.countDown(); }
+          });
+      boolean sup0 = false;
+      try { sup0 = d0.isSessionConfigurationSupported(sc0); } catch (Throwable ignored) { }
+      supStr = String.valueOf(sup0);
+      d0.createCaptureSession(sc0);
+      l0.await(5, java.util.concurrent.TimeUnit.SECONDS);
+      s0 = sa[0];
+      if (s0 == null || fail[0]) { errStr = "cam0_configFail"; return false; }
+
+      if (concId != null) {
+        android.hardware.camera2.params.OutputConfiguration ocC = new android.hardware.camera2.params.OutputConfiguration(surfs[n0]);
+        final java.util.concurrent.CountDownLatch lC = new java.util.concurrent.CountDownLatch(1);
+        android.hardware.camera2.params.SessionConfiguration scC = new android.hardware.camera2.params.SessionConfiguration(
+            android.hardware.camera2.params.SessionConfiguration.SESSION_REGULAR, java.util.Arrays.asList(ocC), ex,
+            new android.hardware.camera2.CameraCaptureSession.StateCallback() {
+              public void onConfigured(android.hardware.camera2.CameraCaptureSession s) { sa[1] = s; lC.countDown(); }
+              public void onConfigureFailed(android.hardware.camera2.CameraCaptureSession s) { fail[1] = true; lC.countDown(); }
+            });
+        boolean supC = false;
+        try { supC = dC.isSessionConfigurationSupported(scC); } catch (Throwable ignored) { }
+        supStr = sup0 + "+" + supC;
+        dC.createCaptureSession(scC);
+        lC.await(5, java.util.concurrent.TimeUnit.SECONDS);
+        sC = sa[1];
+        if (sC == null || fail[1]) { errStr = "cam" + concId + "_configFail"; return false; }
+      }
+
+      java.util.HashSet<String> pset = new java.util.HashSet<String>(java.util.Arrays.asList(phys0));
+      CaptureRequest.Builder b0 = d0.createCaptureRequest(android.hardware.camera2.CameraDevice.TEMPLATE_RECORD, pset);
+      for (int i = 0; i < n0; i++) b0.addTarget(surfs[i]);
+      b0.set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, new android.util.Range<Integer>(30, 30));
+      CaptureRequest.Builder bC = null;
+      if (concId != null) {
+        bC = dC.createCaptureRequest(android.hardware.camera2.CameraDevice.TEMPLATE_RECORD);
+        bC.addTarget(surfs[n0]);
+        bC.set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, new android.util.Range<Integer>(30, 30));
+      }
+      long runMs = (!sup0 && durMs > 5000) ? 5000 : durMs;
+      long t0 = android.os.SystemClock.elapsedRealtime();
+      s0.setRepeatingRequest(b0.build(), null, h);
+      if (sC != null) sC.setRepeatingRequest(bC.build(), null, h);
+      if (runMs >= 30000) {
+        long rem = runMs;
+        int sec = 0;
+        while (rem > 0) {
+          long step = Math.min(10000L, rem);
+          Thread.sleep(step);
+          rem -= step; sec += (int) (step / 1000L);
+          StringBuilder pr = new StringBuilder("STAB_TICK " + combo + " " + resLabel + " t=" + sec + "s");
+          for (int i = 0; i < nTot; i++) pr.append(" f").append(i).append("=").append(cnt[i]);
+          pr.append(" bat=").append(pmBatTemp(ctx)).append("C th=").append(pmThermalStatus(ctx));
+          pmLog(pr.toString());
+        }
+      } else {
+        Thread.sleep(runMs);
+      }
+      try { s0.stopRepeating(); } catch (Throwable ignored) { }
+      if (sC != null) try { sC.stopRepeating(); } catch (Throwable ignored) { }
+      long dt = android.os.SystemClock.elapsedRealtime() - t0;
+      Thread.sleep(150);
+      boolean allOk = true;
+      for (int i = 0; i < nTot; i++) if (cnt[i] < 5) allOk = false;
+      float bat1 = pmBatTemp(ctx);
+      int th1 = pmThermalStatus(ctx);
+      StringBuilder fpsSb = new StringBuilder();
+      StringBuilder gapSb = new StringBuilder();
+      for (int i = 0; i < nTot; i++) {
+        if (i > 0) { fpsSb.append("/"); gapSb.append("/"); }
+        fpsSb.append(String.format(java.util.Locale.US, "%.1f(%d)", cnt[i] * 1000f / Math.max(1L, dt), cnt[i]));
+        gapSb.append(maxGap[i]).append("ms");
+      }
+      String syncStr = syncCnt[0] > 0
+          ? String.format(java.util.Locale.US, "%.1f/%.1fms", (syncSumUs[0] / (double) syncCnt[0]) / 1000.0, syncMaxUs[0] / 1000.0)
+          : "-";
+      pmLog("PROBEMAX_CSV|" + combo + "|" + resLabel + "|" + fmtUsed + "|" + supStr + "|" + (allOk ? "SIM" : "POUCOS_Q")
+          + "|" + fpsSb + "|" + gapSb + "|" + syncStr + "|" + (withEncoders ? (encFail[0] ? "NAO" : "SIM") : "-")
+          + "|" + bat0 + "C(t" + th0 + ")->" + bat1 + "C(t" + th1 + ")|" + errStr);
+      return allOk;
+    } catch (Throwable t) {
+      errStr = t.getClass().getSimpleName() + ":" + t.getMessage();
+      return false;
+    } finally {
+      stopFlag[0] = true;
+      if (!errStr.isEmpty()) {
+        float bat1 = pmBatTemp(ctx);
+        int th1 = pmThermalStatus(ctx);
+        pmLog("PROBEMAX_CSV|" + combo + "|" + resLabel + "|" + fmtUsed + "|" + supStr + "|NAO|-|-|-|"
+            + (withEncoders ? "NAO" : "-") + "|" + bat0 + "C(t" + th0 + ")->" + bat1 + "C(t" + th1 + ")|" + errStr);
+      }
+      try { if (sC != null) sC.close(); } catch (Throwable ignored) { }
+      try { if (s0 != null) s0.close(); } catch (Throwable ignored) { }
+      try { if (dC != null) dC.close(); } catch (Throwable ignored) { }
+      try { if (d0 != null) d0.close(); } catch (Throwable ignored) { }
+      for (int i = 0; i < nTot; i++) {
+        try { if (encs[i] != null) { encs[i].stop(); encs[i].release(); } } catch (Throwable ignored) { }
+        try { if (rds[i] != null) rds[i].close(); } catch (Throwable ignored) { }
+      }
+    }
+  }
+
+  private static void pmAccumSync(long[] ts, long[] sumUs, long[] maxUs, int[] cnt) {
+    long mn = Long.MAX_VALUE, mx = 0;
+    for (long t : ts) { if (t <= 0) return; if (t < mn) mn = t; if (t > mx) mx = t; }
+    long d = (mx - mn) / 1000L;
+    if (d < 500000L) { sumUs[0] += d; if (d > maxUs[0]) maxUs[0] = d; cnt[0]++; }
+  }
+
+  private static int[][] repSz(int n, int w, int h) {
+    int[][] r = new int[n][2]; for (int i = 0; i < n; i++) { r[i][0] = w; r[i][1] = h; } return r;
+  }
+
+  private static void pmPhase1(android.content.Context ctx, CameraManager cm, android.os.Handler h) throws Exception {
+    String[][] combos = {
+      { "UW+W+T3", "2", "5", "6" },
+      { "UW+W+T5", "2", "5", "7" },
+      { "UW+T3+T5", "2", "6", "7" },
+      { "W+T3+T5", "5", "6", "7" }
+    };
+    int[][] ladder = { {1280,720}, {1920,1080}, {3840,2160} };
+    String[] lnames = { "720p", "1080p", "4K" };
+    for (String[] c : combos) {
+      String[] p = { c[1], c[2], c[3] };
+      for (int i = 0; i < ladder.length; i++) {
+        boolean ok = pmRunCase(ctx, cm, h, "F1_" + c[0], lnames[i], p, repSz(3, ladder[i][0], ladder[i][1]), null, null, 10000, false);
+        Thread.sleep(350);
+        if (!ok) break;
+      }
+    }
+  }
+
+  private static void pmPhase2(android.content.Context ctx, CameraManager cm, android.os.Handler h) throws Exception {
+    String[] p4 = { "2", "5", "6", "7" };
+    int[][] ladder = { {1280,720}, {1920,1080}, {3840,2160} };
+    String[] lnames = { "720p", "1080p", "4K" };
+    int best = -1;
+    for (int i = 0; i < ladder.length; i++) {
+      boolean ok = pmRunCase(ctx, cm, h, "F2_UW+W+T3+T5", lnames[i], p4, repSz(4, ladder[i][0], ladder[i][1]), null, null, 10000, false);
+      Thread.sleep(350);
+      if (ok) best = i; else break;
+    }
+    if (best >= 0) {
+      String[] p5 = { "2", "5", "6", "7", "5" };
+      pmRunCase(ctx, cm, h, "F2_4TRAS+1ENC", lnames[best], p5, repSz(5, ladder[best][0], ladder[best][1]), null, null, 10000, false);
+    }
+  }
+
+  private static void pmPhase3(android.content.Context ctx, CameraManager cm, android.os.Handler h) throws Exception {
+    String[][] combos = {
+      { "UW+W+F", "2", "5" },
+      { "W+T5+F", "5", "7" },
+      { "UW+T5+F", "2", "7" },
+      { "UW+W+T5+F", "2", "5", "7" },
+      { "UW+W+T3+T5+F", "2", "5", "6", "7" }
+    };
+    int[][] ladder = { {1280,720}, {1920,1080}, {3840,2160} };
+    String[] lnames = { "720p", "1080p", "4K" };
+    String bestCombo = null; String[] bestP = null; int bestIdx = -1;
+    for (String[] c : combos) {
+      String[] p = java.util.Arrays.copyOfRange(c, 1, c.length);
+      for (int i = 0; i < ladder.length; i++) {
+        boolean ok = pmRunCase(ctx, cm, h, "F3_" + c[0], lnames[i], p, repSz(p.length, ladder[i][0], ladder[i][1]), "1", ladder[i], 10000, false);
+        Thread.sleep(400);
+        if (ok) { if (p.length > (bestP != null ? bestP.length : 0) || (p.length == bestP.length && i > bestIdx)) { bestCombo = c[0]; bestP = p; bestIdx = i; } }
+        else break;
+      }
+    }
+    if (bestP != null) {
+      pmRunCase(ctx, cm, h, "F3_CAM3_" + bestCombo, lnames[bestIdx], bestP, repSz(bestP.length, ladder[bestIdx][0], ladder[bestIdx][1]), "3", ladder[bestIdx], 10000, false);
+    }
+  }
+
+  private static boolean pmHasSamsung8k(CameraCharacteristics cc) {
+    try {
+      for (CameraCharacteristics.Key<?> k : cc.getKeys()) {
+        String nm = k.getName();
+        if (nm != null && (nm.contains("availableVideoConfigurations") || nm.contains("availableStreamConfigurations") || nm.contains("Highres"))) {
+          Object v = cc.get(k);
+          if (v instanceof int[]) {
+            int[] a = (int[]) v;
+            for (int i = 0; i + 1 < a.length; i++) if (a[i] == 7680 && a[i + 1] == 4320) return true;
+          }
+        }
+      }
+    } catch (Throwable ignored) { }
+    return false;
+  }
+
+  private static void pmPhase4(android.content.Context ctx, CameraManager cm, android.os.Handler h) throws Exception {
+    java.util.ArrayList<String> k8 = new java.util.ArrayList<String>();
+    for (String id : new String[] { "2", "5", "6", "7" }) {
+      try {
+        CameraCharacteristics cc = cm.getCameraCharacteristics(id);
+        android.hardware.camera2.params.StreamConfigurationMap m = cc.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP);
+        android.hardware.camera2.params.StreamConfigurationMap mm = null;
+        try { mm = cc.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP_MAXIMUM_RESOLUTION); } catch (Throwable ignored) { }
+        boolean ok = (m != null && hasSize(m.getOutputSizes(android.graphics.ImageFormat.PRIVATE), 7680, 4320))
+            || (mm != null && hasSize(mm.getOutputSizes(android.graphics.ImageFormat.PRIVATE), 7680, 4320))
+            || pmHasSamsung8k(cc);
+        if (ok) k8.add(id);
+        else pmLog("PROBEMAX_CSV|F4_8K_p" + id + "|8K|PRIVATE|-|-|-|-|-|-|-|descartado pela Fase 0");
+      } catch (Throwable ignored) { }
+    }
+    pmLog("F4_8K_CANDIDATES=" + k8);
+    for (String id : k8) {
+      pmRunCase(ctx, cm, h, "F4_1x8K_p" + id, "8K", new String[] { id }, new int[][] { {7680,4320} }, null, null, 10000, false);
+      Thread.sleep(400);
+    }
+    String[][] pairs = { { "W+T5", "5", "7" }, { "W+UW", "5", "2" }, { "UW+T5", "2", "7" } };
+    for (String[] pr : pairs) {
+      if (k8.contains(pr[1]) && k8.contains(pr[2])) {
+        pmRunCase(ctx, cm, h, "F4_2x8K_" + pr[0], "8K+8K", new String[] { pr[1], pr[2] }, new int[][] { {7680,4320}, {7680,4320} }, null, null, 10000, false);
+        Thread.sleep(400);
+      } else {
+        pmLog("PROBEMAX_CSV|F4_2x8K_" + pr[0] + "|8K+8K|PRIVATE|-|-|-|-|-|-|-|descartado pela Fase 0");
+      }
+    }
+    if (k8.contains("5")) {
+      pmRunCase(ctx, cm, h, "F4_W8K+UW4K", "8K+4K", new String[] { "5", "2" }, new int[][] { {7680,4320}, {3840,2160} }, null, null, 10000, false);
+      Thread.sleep(400);
+      pmRunCase(ctx, cm, h, "F4_W8K+F1080p", "8K+1080p", new String[] { "5" }, new int[][] { {7680,4320} }, "1", new int[] {1920,1080}, 10000, false);
+    }
+  }
+
+  private static void pmPhase5(android.content.Context ctx, CameraManager cm, android.os.Handler h) throws Exception {
+    pmRunCase(ctx, cm, h, "F5_ENC_2x4K_UW+W", "4K", new String[] { "2", "5" }, repSz(2, 3840, 2160), null, null, 10000, true);
+    Thread.sleep(400);
+    pmRunCase(ctx, cm, h, "F5_ENC_3x1080p_UW+W+T5", "1080p", new String[] { "2", "5", "7" }, repSz(3, 1920, 1080), null, null, 10000, true);
+    Thread.sleep(400);
+    pmRunCase(ctx, cm, h, "F5_ENC_4x1080p_4TRAS", "1080p", new String[] { "2", "5", "6", "7" }, repSz(4, 1920, 1080), null, null, 10000, true);
+    Thread.sleep(400);
+    pmRunCase(ctx, cm, h, "F5_ENC_2T+F_1080p", "1080p", new String[] { "2", "5" }, repSz(2, 1920, 1080), "1", new int[] {1920,1080}, 10000, true);
+    Thread.sleep(400);
+    // Borda do orcamento HW (8K30 = 4K120 = 4x4K30):
+    pmRunCase(ctx, cm, h, "F5_ENC_4x4K30_4TRAS", "4K", new String[] { "2", "5", "6", "7" }, repSz(4, 3840, 2160), null, null, 10000, true);
+    Thread.sleep(400);
+    pmRunCase(ctx, cm, h, "F5_ENC_3x4K+1080p", "3x4K+1080p", new String[] { "2", "5", "7", "6" },
+        new int[][] { {3840,2160}, {3840,2160}, {3840,2160}, {1920,1080} }, null, null, 10000, true);
+    Thread.sleep(400);
+    pmRunCase(ctx, cm, h, "F5_ENC_1x8K30_W", "8K", new String[] { "5" }, new int[][] { {7680,4320} }, null, null, 10000, true);
+    Thread.sleep(400);
+    pmRunCase(ctx, cm, h, "F5_ENC_8K30+1080p_W+F", "8K+1080p", new String[] { "5" }, new int[][] { {7680,4320} }, "1", new int[] {1920,1080}, 10000, true);
+  }
+
+  private static void pmPhase6(android.content.Context ctx, CameraManager cm, android.os.Handler h) throws Exception {
+    pmRunCase(ctx, cm, h, "F6_STAB60s_2x4K_UW+W", "4K", new String[] { "2", "5" }, repSz(2, 3840, 2160), null, null, 60000, true);
+    Thread.sleep(1000);
+    pmRunCase(ctx, cm, h, "F6_STAB60s_3x1080p_UW+W+T5", "1080p", new String[] { "2", "5", "7" }, repSz(3, 1920, 1080), null, null, 60000, true);
+    Thread.sleep(1000);
+    pmRunCase(ctx, cm, h, "F6_STAB60s_2T+F_1080p", "1080p", new String[] { "2", "5" }, repSz(2, 1920, 1080), "1", new int[] {1920,1080}, 60000, true);
+  }
+
+  /** Fase 7: confirmacoes rapidas (1: UW+W+T5 1080p PRIVATE [30,30]; 2: 3x4K30 HEVC 30s; 3: 8K vs 4K detalhe). */
+  private static void pmPhase7(android.content.Context ctx, CameraManager cm, android.os.Handler h) throws Exception {
+    // 1) UW+W+T5 1080p PRIVATE com [30,30] (ja setado em pmRunCase) + 10s
+    pmRunCase(ctx, cm, h, "F7_1_UW+W+T5_PRIV_3030", "1080p", new String[] { "2", "5", "7" }, repSz(3, 1920, 1080), null, null, 10000, false);
+    Thread.sleep(400);
+    // 2) 3 lentes com 3 codificadores 4K30 por 30s
+    pmRunCase(ctx, cm, h, "F7_2a_3x4K30_UW+W+T5", "4K", new String[] { "2", "5", "7" }, repSz(3, 3840, 2160), null, null, 30000, true);
+    Thread.sleep(500);
+    pmRunCase(ctx, cm, h, "F7_2b_3x4K30_UW+W+F", "4K", new String[] { "2", "5" }, repSz(2, 3840, 2160), "1", new int[] {3840,2160}, 30000, true);
+    Thread.sleep(500);
+    // 3) Gravar 10s em 8K (7680x4320) e 5s em 4K (3840x2160) no fisico 5 fora da DCIM + extrair recortes
+    java.io.File dir = ctx.getExternalFilesDir(null);
+    java.io.File f8k = new java.io.File(dir, "test_phys5_8k.mp4");
+    java.io.File f4k = new java.io.File(dir, "test_phys5_4k.mp4");
+    pmRecordPhys5(ctx, cm, h, 7680, 4320, 60000000, 10000, f8k);
+    Thread.sleep(400);
+    pmRecordPhys5(ctx, cm, h, 3840, 2160, 30000000, 5000, f4k);
+    // Extrair frame + recorte central 1:1 (800x800 do 8K vs 400x400 ampliado 2x do 4K)
+    pmCompareFrames(f8k, f4k, new java.io.File(dir, "crop_8k_vs_4k.png"));
+  }
+
+  private static void pmRecordPhys5(android.content.Context ctx, CameraManager cm, android.os.Handler h,
+      int w, int htPx, int bitrate, long durMs, java.io.File outFile) {
+    android.hardware.camera2.CameraDevice dev = null;
+    android.hardware.camera2.CameraCaptureSession sess = null;
+    android.media.MediaCodec mc = null;
+    android.media.MediaMuxer mux = null;
+    final boolean[] stop = { false };
+    final int[] frames = { 0 };
+    try {
+      if (outFile.exists()) outFile.delete();
+      mc = android.media.MediaCodec.createEncoderByType("video/hevc");
+      android.media.MediaFormat mf = android.media.MediaFormat.createVideoFormat("video/hevc", w, htPx);
+      mf.setInteger(android.media.MediaFormat.KEY_COLOR_FORMAT,
+          android.media.MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface);
+      mf.setInteger(android.media.MediaFormat.KEY_BIT_RATE, bitrate);
+      mf.setInteger(android.media.MediaFormat.KEY_FRAME_RATE, 30);
+      mf.setInteger(android.media.MediaFormat.KEY_I_FRAME_INTERVAL, 1);
+      mc.configure(mf, null, null, android.media.MediaCodec.CONFIGURE_FLAG_ENCODE);
+      android.view.Surface surf = mc.createInputSurface();
+      mc.start();
+      mux = new android.media.MediaMuxer(outFile.getAbsolutePath(), android.media.MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4);
+      final android.media.MediaCodec fmc = mc;
+      final android.media.MediaMuxer fmux = mux;
+      final int[] track = { -1 };
+      final boolean[] started = { false };
+      Thread drain = new Thread(new Runnable() {
+        public void run() {
+          android.media.MediaCodec.BufferInfo bi = new android.media.MediaCodec.BufferInfo();
+          while (!stop[0]) {
+            try {
+              int idx = fmc.dequeueOutputBuffer(bi, 50000);
+              if (idx == android.media.MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
+                track[0] = fmux.addTrack(fmc.getOutputFormat());
+                fmux.start();
+                started[0] = true;
+              } else if (idx >= 0) {
+                java.nio.ByteBuffer buf = fmc.getOutputBuffer(idx);
+                if (started[0] && (bi.flags & android.media.MediaCodec.BUFFER_FLAG_CODEC_CONFIG) == 0 && bi.size > 0 && buf != null) {
+                  buf.position(bi.offset);
+                  buf.limit(bi.offset + bi.size);
+                  fmux.writeSampleData(track[0], buf, bi);
+                  frames[0]++;
+                }
+                fmc.releaseOutputBuffer(idx, false);
+              }
+            } catch (Throwable ignored) { break; }
+          }
+        }
+      }, "pm-mux");
+      drain.start();
+      dev = openSync(cm, "0", h);
+      android.hardware.camera2.params.OutputConfiguration oc = new android.hardware.camera2.params.OutputConfiguration(surf);
+      oc.setPhysicalCameraId("5");
+      final java.util.concurrent.CountDownLatch cl = new java.util.concurrent.CountDownLatch(1);
+      final android.hardware.camera2.CameraCaptureSession[] sa = new android.hardware.camera2.CameraCaptureSession[1];
+      dev.createCaptureSession(new android.hardware.camera2.params.SessionConfiguration(
+          android.hardware.camera2.params.SessionConfiguration.SESSION_REGULAR, java.util.Arrays.asList(oc),
+          new java.util.concurrent.Executor() { public void execute(Runnable r) { h.post(r); } },
+          new android.hardware.camera2.CameraCaptureSession.StateCallback() {
+            public void onConfigured(android.hardware.camera2.CameraCaptureSession s) { sa[0] = s; cl.countDown(); }
+            public void onConfigureFailed(android.hardware.camera2.CameraCaptureSession s) { cl.countDown(); }
+          }));
+      cl.await(5, java.util.concurrent.TimeUnit.SECONDS);
+      sess = sa[0];
+      if (sess == null) { pmLog("F7_REC " + w + "x" + htPx + " configFail"); return; }
+      CaptureRequest.Builder rb = dev.createCaptureRequest(android.hardware.camera2.CameraDevice.TEMPLATE_RECORD,
+          new java.util.HashSet<String>(java.util.Arrays.asList("5")));
+      rb.addTarget(surf);
+      rb.set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, new android.util.Range<Integer>(30, 30));
+      sess.setRepeatingRequest(rb.build(), null, h);
+      Thread.sleep(durMs);
+      sess.stopRepeating();
+      Thread.sleep(200);
+      stop[0] = true;
+      drain.join(2000);
+      if (started[0]) { try { fmux.stop(); } catch (Throwable ignored) { } }
+      pmLog("F7_REC " + outFile.getName() + " " + w + "x" + htPx + " frames=" + frames[0] + " bytes=" + outFile.length());
+    } catch (Throwable t) {
+      pmLog("F7_REC " + w + "x" + htPx + " ERRO=" + t);
+    } finally {
+      stop[0] = true;
+      try { if (sess != null) sess.close(); } catch (Throwable ignored) { }
+      try { if (dev != null) dev.close(); } catch (Throwable ignored) { }
+      try { if (mc != null) { mc.stop(); mc.release(); } } catch (Throwable ignored) { }
+      try { if (mux != null) mux.release(); } catch (Throwable ignored) { }
+    }
+  }
+
+  private static void pmCompareFrames(java.io.File f8k, java.io.File f4k, java.io.File outPng) {
+    try {
+      android.media.MediaMetadataRetriever r8 = new android.media.MediaMetadataRetriever();
+      r8.setDataSource(f8k.getAbsolutePath());
+      String w8 = r8.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH);
+      String h8 = r8.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT);
+      String d8 = r8.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION);
+      android.graphics.Bitmap b8 = r8.getFrameAtTime(3000000L, android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC);
+      r8.release();
+
+      android.media.MediaMetadataRetriever r4 = new android.media.MediaMetadataRetriever();
+      r4.setDataSource(f4k.getAbsolutePath());
+      String w4 = r4.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH);
+      String h4 = r4.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT);
+      String d4 = r4.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION);
+      android.graphics.Bitmap b4 = r4.getFrameAtTime(2000000L, android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC);
+      r4.release();
+
+      pmLog("F7_META 8K=" + w8 + "x" + h8 + " dur=" + d8 + "ms bmp=" + (b8 != null ? b8.getWidth() + "x" + b8.getHeight() : "null")
+          + " | 4K=" + w4 + "x" + h4 + " dur=" + d4 + "ms bmp=" + (b4 != null ? b4.getWidth() + "x" + b4.getHeight() : "null"));
+      if (b8 != null && b4 != null) {
+        // Recorte central: 800x800 do 8K vs 400x400 do 4K escalado 2x (800x800) lado a lado + metrica de nitidez (gradiente medio)
+        android.graphics.Bitmap c8 = android.graphics.Bitmap.createBitmap(b8, (b8.getWidth() - 800) / 2, (b8.getHeight() - 800) / 2, 800, 800);
+        android.graphics.Bitmap c4raw = android.graphics.Bitmap.createBitmap(b4, (b4.getWidth() - 400) / 2, (b4.getHeight() - 400) / 2, 400, 400);
+        android.graphics.Bitmap c4 = android.graphics.Bitmap.createScaledBitmap(c4raw, 800, 800, true);
+        double s8 = pmSharpness(c8), s4 = pmSharpness(c4);
+        pmLog(String.format(java.util.Locale.US, "F7_DETAIL sharp8K=%.2f sharp4K_up2x=%.2f ratio=%.2fx", s8, s4, s8 / Math.max(0.01, s4)));
+        android.graphics.Bitmap side = android.graphics.Bitmap.createBitmap(1620, 840, android.graphics.Bitmap.Config.ARGB_8888);
+        android.graphics.Canvas cv = new android.graphics.Canvas(side);
+        cv.drawColor(0xFF000000);
+        cv.drawBitmap(c8, 0, 40, null);
+        cv.drawBitmap(c4, 820, 40, null);
+        android.graphics.Paint pt = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        pt.setColor(0xFFFFFFFF); pt.setTextSize(28f);
+        cv.drawText("8K phys5 (100% crop 800x800) sharp=" + String.format(java.util.Locale.US, "%.1f", s8), 10, 30, pt);
+        cv.drawText("4K phys5 (400x400 -> 2x) sharp=" + String.format(java.util.Locale.US, "%.1f", s4), 830, 30, pt);
+        java.io.FileOutputStream fos = new java.io.FileOutputStream(outPng);
+        side.compress(android.graphics.Bitmap.CompressFormat.PNG, 95, fos);
+        fos.close();
+        pmLog("F7_CROP salvo=" + outPng.getAbsolutePath() + " bytes=" + outPng.length());
+        b8.recycle(); b4.recycle(); c8.recycle(); c4raw.recycle(); c4.recycle(); side.recycle();
+      }
+    } catch (Throwable t) {
+      pmLog("F7_COMPARE ERRO=" + t);
+    }
+  }
+
+  private static double pmSharpness(android.graphics.Bitmap b) {
+    int w = b.getWidth(), h = b.getHeight();
+    int[] px = new int[w * h];
+    b.getPixels(px, 0, w, 0, 0, w, h);
+    double sum = 0;
+    for (int y = 0; y < h - 1; y++) {
+      int row = y * w;
+      for (int x = 0; x < w - 1; x++) {
+        int c = px[row + x], r = px[row + x + 1], d = px[row + w + x];
+        int l0 = ((c >> 16) & 255) + ((c >> 8) & 255) + (c & 255);
+        int lr = ((r >> 16) & 255) + ((r >> 8) & 255) + (r & 255);
+        int ld = ((d >> 16) & 255) + ((d >> 8) & 255) + (d & 255);
+        sum += Math.abs(l0 - lr) + Math.abs(l0 - ld);
+      }
+    }
+    return sum / ((double) (w - 1) * (h - 1));
+  }
+}

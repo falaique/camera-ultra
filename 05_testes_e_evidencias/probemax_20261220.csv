@@ -1,0 +1,44 @@
+combinacao,resolucao,formato,supported,abriu,fps_por_fluxo,maxGap,dessincronia_media_max,encoder_ok,temp_antes_depois,erro
+F1_UW+W+T3,720p,PRIVATE,true,SIM,20.2(202)/20.3(203)/20.2(202),100ms/116ms/102ms,49.5/133.3ms,-,35.5C(t0)->35.5C(t0),
+F1_UW+W+T3,1080p,PRIVATE,true,SIM,20.1(201)/20.2(202)/20.2(202),100ms/100ms/106ms,39.8/133.3ms,-,35.5C(t0)->35.5C(t0),
+F1_UW+W+T3,4K,PRIVATE,true,SIM,19.5(195)/19.4(194)/19.5(195),98ms/105ms/118ms,53.0/133.3ms,-,35.5C(t0)->35.5C(t0),
+F1_UW+W+T5,720p,PRIVATE,true,SIM,19.4(194)/19.4(194)/19.5(195),98ms/86ms/113ms,39.6/133.3ms,-,35.5C(t0)->35.5C(t0),
+F1_UW+W+T5,1080p,PRIVATE,true,SIM,19.4(194)/19.5(195)/19.5(195),98ms/106ms/103ms,42.4/133.3ms,-,35.5C(t0)->35.5C(t0),
+F1_UW+W+T5,4K,PRIVATE,true,SIM,19.5(195)/19.6(196)/19.5(195),119ms/105ms/102ms,41.4/166.6ms,-,35.5C(t0)->35.5C(t0),
+F1_UW+T3+T5,720p,PRIVATE,true,SIM,19.5(195)/19.5(195)/19.4(194),98ms/105ms/105ms,41.3/133.3ms,-,35.5C(t0)->35.5C(t0),
+F1_UW+T3+T5,1080p,PRIVATE,true,SIM,19.5(195)/19.5(195)/19.5(195),82ms/111ms/101ms,35.1/133.4ms,-,35.5C(t0)->35.5C(t0),
+F1_UW+T3+T5,4K,PRIVATE,true,SIM,19.3(193)/19.4(194)/19.4(194),102ms/105ms/103ms,41.6/100.0ms,-,35.5C(t0)->36.3C(t0),
+F1_W+T3+T5,720p,PRIVATE,true,SIM,20.0(200)/20.1(201)/20.1(201),100ms/102ms/94ms,26.9/100.0ms,-,36.3C(t0)->36.3C(t0),
+F1_W+T3+T5,1080p,PRIVATE,true,SIM,20.0(200)/20.1(201)/20.0(200),102ms/98ms/98ms,35.5/133.3ms,-,36.3C(t0)->36.3C(t0),
+F1_W+T3+T5,4K,PRIVATE,true,SIM,19.9(199)/19.9(199)/20.0(200),99ms/104ms/99ms,32.5/133.4ms,-,36.3C(t0)->36.3C(t0),
+F2_UW+W+T3+T5,720p,PRIVATE,true,POUCOS_Q,0.0(0)/0.0(0)/0.0(0)/0.0(0),0ms/0ms/0ms/0ms,-,-,36.3C(t0)->36.3C(t0),
+F3_UW+W+F,720p,PRIVATE,true+true,SIM,20.3(203)/20.3(203)/20.7(207),116ms/101ms/135ms,51.0/145.1ms,-,36.3C(t0)->36.6C(t0),
+F3_UW+W+F,1080p,PRIVATE,true+true,SIM,19.6(196)/19.6(196)/20.5(205),120ms/115ms/106ms,50.5/107.7ms,-,36.6C(t0)->36.6C(t0),
+F3_UW+W+F,4K,PRIVATE,true+true,SIM,19.5(195)/19.5(195)/20.4(204),117ms/103ms/101ms,53.4/122.0ms,-,36.6C(t0)->36.6C(t0),
+F3_W+T5+F,720p,PRIVATE,true+true,SIM,20.1(201)/20.1(201)/20.4(204),102ms/116ms/100ms,49.0/116.2ms,-,36.6C(t0)->36.6C(t0),
+F3_W+T5+F,1080p,PRIVATE,true+true,SIM,20.1(201)/20.1(201)/20.4(204),120ms/100ms/117ms,52.5/135.9ms,-,36.6C(t0)->36.6C(t0),
+F3_W+T5+F,4K,PRIVATE,true+true,SIM,20.2(202)/20.2(202)/20.2(202),101ms/131ms/105ms,53.1/123.6ms,-,36.6C(t0)->36.6C(t0),
+F3_UW+T5+F,720p,PRIVATE,true+true,SIM,19.5(195)/19.5(195)/19.9(199),116ms/117ms/119ms,58.9/148.2ms,-,36.6C(t0)->36.6C(t0),
+F3_UW+T5+F,1080p,PRIVATE,true+true,SIM,19.6(196)/19.6(196)/19.9(199),134ms/121ms/116ms,54.5/116.4ms,-,36.6C(t0)->36.6C(t0),
+F3_UW+T5+F,4K,PRIVATE,true+true,SIM,19.6(196)/19.5(195)/19.7(197),114ms/121ms/115ms,54.7/145.2ms,-,36.6C(t0)->36.6C(t0),
+F3_UW+W+T5+F,720p,PRIVATE,true+true,POUCOS_Q,0.0(0)/0.0(0)/0.0(0)/0.0(0),0ms/0ms/0ms/0ms,-,-,36.6C(t0)->36.6C(t0),
+F3_UW+W+T3+T5+F,720p,PRIVATE,true+true,POUCOS_Q,0.0(0)/0.0(0)/0.0(0)/0.0(0)/0.0(0),0ms/0ms/0ms/0ms/0ms,-,-,36.6C(t0)->36.6C(t0),
+F3_CAM3_UW+W+F,4K,PRIVATE,true+true,NAO,-,-,-,-,36.6C(t0)->36.6C(t0),cam3_configFail
+F4_8K_p2,8K,PRIVATE,-,-,-,-,-,-,-,descartado pela Fase 0
+F4_8K_p5,8K,PRIVATE,-,-,-,-,-,-,-,descartado pela Fase 0
+F4_8K_p6,8K,PRIVATE,-,-,-,-,-,-,-,descartado pela Fase 0
+F4_8K_p7,8K,PRIVATE,-,-,-,-,-,-,-,descartado pela Fase 0
+F4_2x8K_W+T5,8K+8K,PRIVATE,-,-,-,-,-,-,-,descartado pela Fase 0
+F4_2x8K_W+UW,8K+8K,PRIVATE,-,-,-,-,-,-,-,descartado pela Fase 0
+F4_2x8K_UW+T5,8K+8K,PRIVATE,-,-,-,-,-,-,-,descartado pela Fase 0
+F5_ENC_2x4K_UW+W,4K,HEVC_SURFACE,true,SIM,29.7(297)/29.7(297),69ms/90ms,1.9/33.3ms,SIM,36.6C(t0)->36.6C(t0),
+F5_ENC_3x1080p_UW+W+T5,1080p,HEVC_SURFACE,true,SIM,29.3(293)/29.3(293)/29.2(292),73ms/92ms/78ms,26.9/66.6ms,SIM,36.6C(t0)->36.6C(t0),
+F5_ENC_4x1080p_4TRAS,1080p,HEVC_SURFACE,true,POUCOS_Q,0.0(0)/0.0(0)/0.0(0)/0.0(0),0ms/0ms/0ms/0ms,-,SIM,36.6C(t0)->36.6C(t0),
+F5_ENC_2T+F_1080p,1080p,HEVC_SURFACE,true+true,SIM,29.4(294)/29.5(295)/29.4(294),73ms/84ms/60ms,30.4/71.7ms,SIM,36.6C(t0)->36.6C(t0),
+F5_ENC_4x4K30_4TRAS,4K,HEVC_SURFACE,true,POUCOS_Q,0.0(0)/0.0(0)/0.0(0)/0.0(0),0ms/0ms/0ms/0ms,-,SIM,36.6C(t0)->36.6C(t0),
+F5_ENC_3x4K+1080p,3x4K+1080p,HEVC_SURFACE,true,POUCOS_Q,0.0(0)/0.0(0)/0.0(0)/0.0(0),0ms/0ms/0ms/0ms,-,SIM,36.6C(t0)->36.6C(t0),
+F5_ENC_1x8K30_W,8K,HEVC_SURFACE,true,SIM,29.2(292),61ms,0.0/0.0ms,SIM,36.6C(t0)->36.6C(t0),
+F5_ENC_8K30+1080p_W+F,8K+1080p,HEVC_SURFACE,true+true,SIM,29.2(292)/29.2(292),66ms/99ms,57.7/95.5ms,SIM,36.6C(t0)->36.6C(t0),
+F6_STAB60s_2x4K_UW+W,4K,HEVC_SURFACE,true,SIM,29.9(1797)/30.0(1798),86ms/85ms,17.3/66.6ms,SIM,36.6C(t0)->36.6C(t0),
+F6_STAB60s_3x1080p_UW+W+T5,1080p,HEVC_SURFACE,true,SIM,29.9(1796)/29.9(1797)/29.9(1797),102ms/100ms/103ms,31.6/66.6ms,SIM,36.6C(t0)->37.6C(t0),
+F6_STAB60s_2T+F_1080p,1080p,HEVC_SURFACE,true+true,SIM,29.9(1795)/29.9(1796)/29.9(1796),92ms/77ms/70ms,30.9/68.9ms,SIM,37.6C(t0)->37.6C(t1),

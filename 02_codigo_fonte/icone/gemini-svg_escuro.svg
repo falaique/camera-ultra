@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    
+    <linearGradient id="squircleGradDark" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#343A40" />
+      <stop offset="45%" stop-color="#262A2E" />
+      <stop offset="100%" stop-color="#181B1E" />
+    </linearGradient>
+
+    
+    <filter id="lensShadowDark" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="6" stdDeviation="6" flood-color="#000000" flood-opacity="0.32" />
+    </filter>
+
+    
+    <linearGradient id="darkTitaniumRing" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#767C85" />
+      <stop offset="35%" stop-color="#A5ABB5" />
+      <stop offset="70%" stop-color="#53585F" />
+      <stop offset="100%" stop-color="#303338" />
+    </linearGradient>
+
+    
+    <radialGradient id="lensGlassDark" cx="45%" cy="45%" r="55%">
+      <stop offset="0%" stop-color="#141B24" />
+      <stop offset="65%" stop-color="#090D12" />
+      <stop offset="100%" stop-color="#020305" />
+    </radialGradient>
+
+    
+    <radialGradient id="lensReflectDark" cx="35%" cy="35%" r="45%">
+      <stop offset="0%" stop-color="#00D4FF" stop-opacity="0.4" />
+      <stop offset="35%" stop-color="#0055D4" stop-opacity="0.18" />
+      <stop offset="100%" stop-color="#000000" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+
+  
+  <path d="M 256,36 C 416,36 476,96 476,256 C 476,416 416,476 256,476 C 96,476 36,416 36,256 C 36,96 96,36 256,36 Z" fill="url(#squircleGradDark)" />
+
+  
+  <g filter="url(#lensShadowDark)">
+    
+    
+    <circle cx="196" cy="142" r="53" fill="url(#darkTitaniumRing)" />
+    <circle cx="196" cy="142" r="45" fill="#080A0E" />
+    <circle cx="196" cy="142" r="37" fill="url(#lensGlassDark)" />
+    <circle cx="196" cy="142" r="23" fill="#020305" />
+    <circle cx="188" cy="134" r="14" fill="url(#lensReflectDark)" />
+    <circle cx="196" cy="142" r="5" fill="#080A0D" />
+    <circle cx="194" cy="140" r="1.8" fill="#FFFFFF" opacity="0.5" />
+
+    
+    <circle cx="196" cy="256" r="53" fill="url(#darkTitaniumRing)" />
+    <circle cx="196" cy="256" r="45" fill="#080A0E" />
+    <circle cx="196" cy="256" r="37" fill="url(#lensGlassDark)" />
+    <circle cx="196" cy="256" r="23" fill="#020305" />
+    <circle cx="188" cy="248" r="14" fill="url(#lensReflectDark)" />
+    <circle cx="196" cy="256" r="5" fill="#080A0D" />
+    <circle cx="194" cy="254" r="1.8" fill="#FFFFFF" opacity="0.5" />
+
+    
+    <circle cx="196" cy="370" r="53" fill="url(#darkTitaniumRing)" />
+    <circle cx="196" cy="370" r="45" fill="#080A0E" />
+    <circle cx="196" cy="370" r="37" fill="url(#lensGlassDark)" />
+    <circle cx="196" cy="370" r="23" fill="#020305" />
+    <circle cx="188" cy="362" r="14" fill="url(#lensReflectDark)" />
+    <circle cx="196" cy="370" r="5" fill="#080A0D" />
+    <circle cx="194" cy="368" r="1.8" fill="#FFFFFF" opacity="0.5" />
+
+    
+    
+    <circle cx="322" cy="168" r="33" fill="url(#darkTitaniumRing)" />
+    <circle cx="322" cy="168" r="27" fill="#080A0E" />
+    <circle cx="322" cy="168" r="22" fill="url(#lensGlassDark)" />
+    <circle cx="317" cy="163" r="8" fill="url(#lensReflectDark)" />
+    <circle cx="322" cy="168" r="4" fill="#020305" />
+
+    
+    <circle cx="322" cy="256" r="16" fill="url(#darkTitaniumRing)" />
+    <circle cx="322" cy="256" r="11" fill="#FAD366" opacity="0.85" />
+    <circle cx="322" cy="256" r="8" fill="#FFF2CE" />
+    <circle cx="320" cy="254" r="3.5" fill="#FFFFFF" />
+
+    
+    <circle cx="322" cy="344" r="33" fill="url(#darkTitaniumRing)" />
+    <circle cx="322" cy="344" r="27" fill="#080A0E" />
+    <circle cx="322" cy="344" r="22" fill="url(#lensGlassDark)" />
+    <circle cx="317" cy="339" r="8" fill="url(#lensReflectDark)" />
+    <circle cx="322" cy="344" r="4" fill="#020305" />
+  </g>
+</svg>
