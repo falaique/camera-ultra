@@ -1912,6 +1912,7 @@ public final class Fx {
   private static android.view.View simulSv;
   private static int[] simulSvOrig;   // largura, altura, margem esquerda, margem de cima (LayoutParams originais)
   private static String simulSvLog = "";
+  private static final int[] simulSvSet = { Integer.MIN_VALUE, Integer.MIN_VALUE };
 
   private static void svFind(android.view.View v, java.util.List<android.view.View> out) {
     if (v instanceof android.view.SurfaceView || v instanceof android.view.TextureView) out.add(v);
@@ -1944,10 +1945,15 @@ public final class Fx {
         }
         int W = simulSvOrig[0], H = simulSvOrig[1];
         int w, h;
-        if (mode < 0) { w = simulSvOrig[4]; h = simulSvOrig[5]; }
+        if (mode < 0) {
+          // so desfaz se o app nao mexeu de novo na previa (senao o tamanho dele, p.ex. 4:3, ja vale)
+          if (lp.width != simulSvSet[0] || lp.height != simulSvSet[1]) { log("simul: previa ja ajustada pelo app (" + lp.width + "x" + lp.height + "), nada a desfazer"); return; }
+          w = simulSvOrig[4]; h = simulSvOrig[5];
+        }
         else if (mode == 2) { w = W; h = Math.min(H, Math.round(W / 2f * 16f / 9f)); }
         else { h = H; w = Math.min(W, Math.round(H / 2f * 9f / 16f)); }
         lp.width = w; lp.height = h;
+        simulSvSet[0] = w; simulSvSet[1] = h;
         if (mp != null) {
           mp.leftMargin = simulSvOrig[2] + (mode < 0 ? 0 : (W - w) / 2);
           mp.topMargin = simulSvOrig[3] + (mode < 0 ? 0 : (H - h) / 2);
@@ -1999,12 +2005,63 @@ public final class Fx {
       int o = (simulOrient() == 2) ? 0 : 2;
       simulSetOrient(o);
       simulLastView = o;
+      // icone muda na hora do toque (mostra a proxima divisao), sem esperar a checagem periodica
+      SplitIcon ic = simulIcon;
+      if (ic != null) { ic.mode = (o == 2) ? 0 : 2; ic.invalidateSelf(); }
       if (proc != null) {
         proc.getClass().getMethod("changeViewMode", int.class).invoke(proc, o);
         simulPadNow(proc);
       }
       log("simul: botao -> divisao " + (o == 2 ? "lado a lado" : "empilhada"));
     } catch (Throwable t) { log("simul: erro alternar " + t); }
+  }
+
+  /** Icone proprio do botao "Alternar divisao": um quadro arredondado com a linha da divisao que sera aplicada no
+   *  toque (linha vertical = lado a lado, horizontal = empilhada). */
+  static final class SplitIcon extends android.graphics.drawable.Drawable {
+    final android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+    final android.graphics.Paint bg = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+    final float d; volatile int mode;
+    SplitIcon(float density) { d = density; p.setColor(0xFFFFFFFF); p.setStyle(android.graphics.Paint.Style.STROKE); p.setStrokeWidth(2.2f * density); p.setStrokeCap(android.graphics.Paint.Cap.ROUND); }
+    public void draw(android.graphics.Canvas c) {
+      android.graphics.Rect b = getBounds();
+      float m = Math.min(b.width(), b.height()), s = m * 0.13f, cx = b.exactCenterX(), cy = b.exactCenterY();
+      // circulo de fundo como o dos outros botoes da barra
+      bg.setColor(0x66303030); c.drawCircle(cx, cy, m * 0.35f, bg);
+      // o quadro tem a proporcao da divisao alvo (lado a lado ~1:1, empilhada alta)
+      float hw = mode == 2 ? s : s * 0.55f, hh = s;
+      android.graphics.RectF r = new android.graphics.RectF(cx - hw, cy - hh, cx + hw, cy + hh);
+      c.drawRoundRect(r, 3.5f * d, 3.5f * d, p);
+      if (mode == 2) c.drawLine(cx, r.top, cx, r.bottom, p); else c.drawLine(r.left, cy, r.right, cy, p);
+    }
+    public void setAlpha(int a) { p.setAlpha(a); }
+    public void setColorFilter(android.graphics.ColorFilter cf) { p.setColorFilter(cf); }
+    public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
+  }
+  private static SplitIcon simulIcon;
+
+  private static android.widget.ImageView firstImage(android.view.View v) {
+    if (v instanceof android.widget.ImageView) return (android.widget.ImageView) v;
+    if (v instanceof android.view.ViewGroup) {
+      android.view.ViewGroup g = (android.view.ViewGroup) v;
+      for (int i = 0; i < g.getChildCount(); i++) { android.widget.ImageView r = firstImage(g.getChildAt(i)); if (r != null) return r; }
+    }
+    return null;
+  }
+
+  private static void simulIconApply(android.app.Activity a, android.view.View v) {
+    try {
+      if (prop("debug.clone.simulicon", 1f) == 0f) return;
+      android.widget.ImageView iv = firstImage(v);
+      if (iv == null) return;
+      if (simulIcon == null) simulIcon = new SplitIcon(a.getResources().getDisplayMetrics().density);
+      // mostra a divisao que o toque vai aplicar (a outra)
+      int next = simulOrient() == 2 ? 0 : 2;
+      boolean changed = simulIcon.mode != next;
+      simulIcon.mode = next;
+      if (iv.getDrawable() != simulIcon) { iv.setImageDrawable(simulIcon); log("simul: icone de divisao aplicado em " + iv.getClass().getSimpleName()); }
+      else if (changed) simulIcon.invalidateSelf();
+    } catch (Throwable t) { log("simul: erro icone " + t); }
   }
 
   private static void simulBtnHook() {
@@ -2036,6 +2093,7 @@ public final class Fx {
         } else if (v != null && !SIMUL_DESC.contentEquals(v.getContentDescription() == null ? "" : v.getContentDescription())) {
           v.setContentDescription(SIMUL_DESC);
         }
+        if (v != null) simulIconApply(a, v);
         a.getWindow().getDecorView().postDelayed(this, 700);
       } catch (Throwable t) { simulBtnLoop = false; log("simul: erro botao " + t); }
     }});

@@ -6,6 +6,20 @@
 
 ---
 
+## v0.13-simul-a19c — 20/12/2026 14:42 *(VERIFICADO NO APARELHO — APK atual instalado)*
+- **APK:** `04_apks_e_chave/camera_ultra_simul_a19c.apk` (= `camera_ultra_atual_instalado.apk`).
+- **Ícone do botão "Alternar divisão" (`Fx.SplitIcon`):** o ícone de trocar câmera foi trocado por um desenhado no código. É um quadro arredondado com a linha da divisão que o toque vai aplicar: linha vertical = lado a lado, linha horizontal = empilhada. Fica dentro de um círculo escuro, como os outros botões. Desliga com `debug.clone.simulicon=0`.
+- **Pedido do usuário (14:38): o ícone estava grande e demorava para mudar.**
+  - O tamanho foi reduzido para cerca de 1/3 do botão.
+  - O ícone agora muda no próprio toque (`simulToggle`), sem esperar a checagem de 0,7 s.
+  - Verificado: o print 0,3 s após o toque já mostra o ícone novo.
+- **Volta da prévia ao sair do modo:** verificado às 14:34 (log `previa SurfaceView ... -> original`, print do modo Vídeo em tela cheia e normal).
+  - Proteção extra: só desfaz o tamanho se o app não tiver mudado a prévia por conta própria.
+- **Verificado no S25 Ultra (14:41):**
+  - log `icone de divisao aplicado em AppCompatImageButton`;
+  - `botao -> divisao lado a lado`;
+  - prints recortados (apagados) dos dois ícones;
+  - sem FATAL/VerifyError.
 ## v0.13-simul-a19b — 20/12/2026 14:31 *(VERIFICADO NO APARELHO — APK atual instalado)*
 - **APK:** `04_apks_e_chave/camera_ultra_simul_a19b.apk` (= `camera_ultra_atual_instalado.apk`).
 - **Problema do a19:** as metades apareciam esticadas. A margem de `setPaddingOfSplitPreview` só encolhe a área de desenho; o recorte da imagem continua calculado para a metade inteira (720x2560 no lado a lado), então o quadro era espremido.
