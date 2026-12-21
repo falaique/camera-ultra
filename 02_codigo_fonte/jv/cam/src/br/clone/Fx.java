@@ -241,9 +241,54 @@ public final class Fx {
     } catch (Throwable t) { log("macro: set " + t); }
   }
 
+  private static volatile boolean frontWbManual = false;
+  private static volatile int frontWbKelvin = 4500;
+  private static final ThreadLocal<Boolean> wbBusy = new ThreadLocal<Boolean>();
+
+  public static Object wbReq(Object self, Object key, Object val) {
+    if (Caps.appMode != 0 || !"1".equals(Caps.cam) || !(key instanceof CaptureRequest.Key)
+        || Boolean.TRUE.equals(wbBusy.get()) || prop("debug.clone.frontwb", 1f) == 0f) return val;
+    String n = ((CaptureRequest.Key<?>) key).getName();
+    try {
+      wbBusy.set(Boolean.TRUE);
+      if (n.equals("samsung.android.control.colorTemperature") && val instanceof Integer) {
+        int k = ((Integer) val).intValue();
+        if (k >= 1500 && k <= 12000) {
+          frontWbManual = true;
+          frontWbKelvin = k;
+          float r = Math.max(0.8f, Math.min(3.2f, 1.65f * (k / 4500f)));
+          float b = Math.max(0.8f, Math.min(3.5f, 1.85f * (4500f / k)));
+          android.hardware.camera2.params.RggbChannelVector gains =
+              new android.hardware.camera2.params.RggbChannelVector(r, 1.0f, 1.0f, b);
+          put(self, CaptureRequest.CONTROL_AWB_MODE, Integer.valueOf(0));
+          put(self, CaptureRequest.COLOR_CORRECTION_MODE, Integer.valueOf(0));
+          put(self, CaptureRequest.COLOR_CORRECTION_GAINS, gains);
+          log("wb: front kelvin=" + k + " -> gains R=" + r + " B=" + b);
+        }
+      } else if (n.equals("android.control.awbMode") && val instanceof Integer) {
+        int m = ((Integer) val).intValue();
+        if (m == 1) {
+          frontWbManual = false;
+          put(self, CaptureRequest.COLOR_CORRECTION_MODE, Integer.valueOf(1));
+          log("wb: front auto");
+        } else if (m == 101 || m == 0) {
+          frontWbManual = true;
+          return Integer.valueOf(0);
+        }
+      } else if (frontWbManual && n.equals("android.colorCorrection.mode")) {
+        return Integer.valueOf(0);
+      }
+    } catch (Throwable t) {
+      log("wb: front erro " + t);
+    } finally {
+      wbBusy.set(Boolean.FALSE);
+    }
+    return val;
+  }
+
   /** Chamado em Caps.req (u8.p.c): no modo macro forca UW, recorte 2x e foco manual. */
   public static Object macroReq(Object self, Object key, Object val) {
-    if (!macro && key instanceof CaptureRequest.Key) { String k = ((CaptureRequest.Key<?>) key).getName().toLowerCase(); if (k.contains("lens") || k.contains("zoom") || k.contains("crop")) Log.i("CloneFix", "dbg: " + ((CaptureRequest.Key<?>) key).getName() + " = " + (val instanceof float[] ? java.util.Arrays.toString((float[]) val) : String.valueOf(val))); }
+    if (!macro && key instanceof CaptureRequest.Key) { String k = ((CaptureRequest.Key<?>) key).getName().toLowerCase(); if (k.contains("lens") || k.contains("zoom") || k.contains("crop") || k.contains("awb") || k.contains("color")) Log.i("CloneFix", "dbg: " + ((CaptureRequest.Key<?>) key).getName() + " = " + (val instanceof float[] ? java.util.Arrays.toString((float[]) val) : String.valueOf(val))); }
     if (!macro || !(key instanceof CaptureRequest.Key) || Boolean.TRUE.equals(busy.get())) return val;
     String n = ((CaptureRequest.Key<?>) key).getName();
     try {
@@ -1044,27 +1089,128 @@ public final class Fx {
     { "simulvideo", "DUAL_RECORDING_IN_VIDEO_MODE_OFF" },
   };
   private static String qsLast = "";
-  private static java.util.List<Object> qsVideoBar;
+  /** Controles do modo video que a Gravacao Simultanea mostra na barra de cima (lanterna, estabilizacao, LOG, HLG). */
+  private static java.lang.ref.WeakReference<Object> qsPres;
+  public static void qsPres(Object p) {
+    qsPres = new java.lang.ref.WeakReference<Object>(p);
+    try {
+      java.lang.reflect.Field fc = p.getClass().getDeclaredField("c");
+      fc.setAccessible(true);
+      Object cam = fc.get(p);
+      if (cam instanceof android.app.Activity && prop("debug.clone.hideqsbtn", 1f) != 0f) {
+        final android.app.Activity a = (android.app.Activity) cam;
+        final int vis = (Caps.appMode == 0 || Caps.appMode == 42) ? android.view.View.GONE : android.view.View.VISIBLE;
+        Runnable r = new Runnable() { public void run() {
+          simulSetVisById(a.getWindow().getDecorView(), "quick_setting_list_area", vis);
+        }};
+        a.runOnUiThread(r);
+        a.getWindow().getDecorView().postDelayed(r, 120L);
+      }
+    } catch (Throwable ignored) {}
+  }
+  private static void qsUpdate(String cmdName, int val, boolean on) {
+    try {
+      Object p = qsPres == null ? null : qsPres.get();
+      if (p == null) return;
+      Class<?> j0 = Class.forName("l9.j0");
+      Object cmd = Enum.valueOf((Class) j0, cmdName);
+      p.getClass().getMethod("D", j0, Integer.class, Boolean.class, Boolean.class)
+          .invoke(p, cmd, Integer.valueOf(val), Boolean.valueOf(on), null);
+    } catch (Throwable t) { log("qsUpdate erro: " + t); }
+  }
+  public static boolean simulLogOn() {
+    try {
+      Object st = stRef.get();
+      return prop("debug.clone.simul", 1f) != 0f && Caps.appMode == 42
+          && st != null && sget(st, fenum("LOG_VIDEO_INDICATOR")) == 1;
+    } catch (Throwable t) { return false; }
+  }
+  private static final String[] SIMUL_VIDEO_ADD = { "BACK_TORCH_MENU", "CLONE_STAB_FMENU", "EXPOSURE_VALUE_MENU", "LOG_VIDEO_INDICATOR_MENU", "HLG_INDICATOR_MENU" };
+  public static boolean qsIsMain(boolean orig, Object j0) {
+    if (orig && (Caps.appMode == 0 || Caps.appMode == 42) && prop("debug.clone.hideqsbtn", 1f) != 0f
+        && "LAUNCH_SETTING_ACTIVITY".equals(String.valueOf(j0))) return false;
+    return orig;
+  }
+  private static boolean isRawSet() {
+    try {
+      java.lang.reflect.Method m = Caps.class.getDeclaredMethod("rawSet");
+      m.setAccessible(true);
+      return Boolean.TRUE.equals(m.invoke(null));
+    } catch (Throwable ignored) { return true; }
+  }
+  public static boolean qsForceShow(Object j0) {
+    if (j0 == null) return false;
+    String n = String.valueOf(j0);
+    if ((Caps.appMode == 0 || Caps.appMode == 42) && "LAUNCH_SETTING_ACTIVITY".equals(n) && prop("debug.clone.hideqsbtn", 1f) != 0f) return true;
+    if (Caps.appMode == 0 && ("BACK_PHOTO_WHITE_BALANCE_MENU".equals(n)
+        || ("PICTURE_FORMAT_INDICATOR_MENU".equals(n) && isRawSet()))) return true;
+    if (prop("debug.clone.simul", 1f) == 0f || Caps.appMode != 42) return false;
+    for (String s : SIMUL_VIDEO_ADD) if (s.equals(n)) return true;
+    return false;
+  }
+  public static boolean allowInSimul(Object f0) {
+    if (prop("debug.clone.simul", 1f) == 0f || Caps.appMode != 42 || f0 == null) return false;
+    String n = String.valueOf(f0);
+    return n.equals("BACK_TORCH") || n.equals("LOG_VIDEO_INDICATOR") || n.equals("HLG_INDICATOR")
+        || n.equals("EXPOSURE_VALUE") || n.equals("VIDEO_STABILISATION") || n.equals("CLONE_STAB");
+  }
+  @SuppressWarnings({"rawtypes", "unchecked"})
+  private static void simulVideoControls(java.util.List out) {
+    try {
+      Class j0 = Class.forName("l9.j0");
+      java.util.HashSet<String> have = new java.util.HashSet<String>();
+      for (Object o : out) have.add(String.valueOf(o));
+      for (String n : SIMUL_VIDEO_ADD) if (!have.contains(n)) out.add(Enum.valueOf(j0, n));
+    } catch (Throwable t) { log("simul: erro controles de video " + t); }
+  }
+  private static final java.util.HashSet<String> diagSeen = new java.util.HashSet<String>();
+  private static void diagState(java.util.List l) {
+    try {
+      Object st = stRef.get();
+      if (st == null) return;
+      Class r = Class.forName("d8.r"), j0 = Class.forName("l9.j0");
+      for (Object o : l) {
+        String n = String.valueOf(o);
+        if (!diagSeen.add(Caps.appMode + ":" + n)) continue;
+        Object f = r.getMethod("c", j0).invoke(null, o);
+        int cur = f == null ? -999 : sget(st, f);
+        log("diag: modo " + Caps.appMode + " " + n + " f0=" + f + " valor=" + cur);
+      }
+    } catch (Throwable t) { log("diag: erro " + t); }
+  }
   /** s9/v.h(List): tira da barra/painel os icones ocultos. */
   public static java.util.List qsFilter(java.util.List l) {
     try {
       if (l == null || l.isEmpty()) return l;
+      if (prop("debug.clone.diag", 1f) != 0f) diagState(l);
       java.util.HashSet<String> hide = new java.util.HashSet<String>();
       for (String[] g : QS_HIDE) if (!Ocultos.on(g[0])) for (int i = 1; i < g.length; i++) hide.add(g[i]);
       for (String h : RATIO_BAR) hide.add(h);
       boolean simul = prop("debug.clone.simul", 1f) != 0f && Caps.appMode == 42;
-      boolean videoBar = l.toString().contains("BACK_CAMCORDER_RESOLUTION_MENU") && !l.toString().contains("DUAL_RECORDING_V2_RESOLUTION_MENU");
       if (simul) for (String h : SIMUL_BAR) hide.add(h);
-      if (videoBar && !simul) qsVideoBar = new java.util.ArrayList<Object>(l);
-      java.util.List<Object> src = l;
-      if (simul && qsVideoBar != null) src = qsVideoBar;
       StringBuilder all = new StringBuilder(), cut = new StringBuilder();
-      java.util.ArrayList<Object> out = new java.util.ArrayList<Object>(src.size());
-      for (Object o : src) {
+      java.util.ArrayList<Object> out = new java.util.ArrayList<Object>(l.size());
+      for (Object o : l) {
         String n = String.valueOf(o);
         all.append(n).append(' ');
-        if (hide.contains(n) || (simul && n.startsWith("DUAL_RECORDING") && !n.contains("INDICATOR")) || (simul && n.contains("CAMCORDER_RESOLUTION_MENU"))) { cut.append(n).append(' '); continue; }
+        if (hide.contains(n)) { cut.append(n).append(' '); continue; }
         out.add(o);
+      }
+      if (simul) simulVideoControls(out);
+      if (Caps.appMode == 0 && all.indexOf("FRONT_FLASH_MENU") >= 0) {
+        try {
+          Class j0 = Class.forName("l9.j0");
+          if (all.indexOf("BACK_PHOTO_WHITE_BALANCE_MENU") < 0) out.add(Enum.valueOf(j0, "BACK_PHOTO_WHITE_BALANCE_MENU"));
+          if (isRawSet() && all.indexOf("PICTURE_FORMAT_INDICATOR_MENU") < 0) out.add(Enum.valueOf(j0, "PICTURE_FORMAT_INDICATOR_MENU"));
+        } catch (Throwable ignored) {}
+      }
+      if ((Caps.appMode == 0 || Caps.appMode == 42) && prop("debug.clone.hideqsbtn", 1f) != 0f
+          && all.indexOf("LAUNCH_SETTING_ACTIVITY") < 0
+          && (all.indexOf("MENU") >= 0)) {
+        try {
+          Class j0 = Class.forName("l9.j0");
+          out.add(0, Enum.valueOf(j0, "LAUNCH_SETTING_ACTIVITY"));
+        } catch (Throwable ignored) {}
       }
       String sig = all.toString();
       if (!sig.equals(qsLast)) { qsLast = sig; log("ocultos: barra " + sig + (cut.length() > 0 ? "| tirados: " + cut : "")); }
@@ -1228,6 +1374,9 @@ public final class Fx {
         sset(st, fStd, tStd);
         reopenSmooth(lastCam, 50);
       }
+      sset(st, fenum("CLONE_STAB"), v);
+      qsUpdate("CLONE_STAB_MENU", v, v != 0);
+      qsUpdate("CLONE_STAB_FMENU", v, v != 0);
     } catch (Throwable t) { log("estab: erro painel " + t); }
   }
   /** Reaplica parametros de sessao (swVideoStabilization) com a MESMA transicao do Superestavel:
@@ -1306,6 +1455,11 @@ public final class Fx {
       Object vb = cc.getField("f").get(cam);
       Object rect = vb.getClass().getMethod("j", a2).invoke(vb, a2v);
       pal.getClass().getMethod("v", n1, r1, android.graphics.Rect.class).invoke(pal, pc, cb, rect);
+      final Object fpal = pal;
+      long blurMs = (long) (Caps.appMode == 42 ? prop("debug.clone.simulstabblurms", 1400f) : prop("debug.clone.stabblurms", 700f));
+      new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(new Runnable() { public void run() {
+        try { fpal.getClass().getMethod("n").invoke(fpal); } catch (Throwable ignored) {}
+      }}, blurMs);
       log("estab: transicao PREVIEW_CHANGE iniciada");
       return true;
     } catch (Throwable t) { log("estab: erro transicao " + t); return false; }
@@ -1457,14 +1611,39 @@ public final class Fx {
       Object cmd = item.getClass().getField("a").get(item);
       String nm = String.valueOf(cmd);
       if (nm.equals("CLONE_STAB_FMENU")) {
-        // Frontal: so Desligado/Suave -> um toque alterna, sem abrir a lista.
+        // Frontal / Simultanea: so Desligado/Suave -> um toque alterna, sem abrir a lista.
         Object stF = cam.getClass().getField("j").get(cam);
         Object fStdF = fenum("VIDEO_STABILISATION");
         int nv = sget(stF, fStdF) == 0 ? 1 : 0;
-        log("estab: frontal toque -> digital=" + nv);
+        log("estab: toque -> digital=" + nv);
         sset(stF, fStdF, nv);
+        sset(stF, fenum("CLONE_STAB"), nv);
+        qsUpdate("CLONE_STAB_FMENU", nv, nv != 0);
         reopenSmooth(cam, 50);
         return true;
+      }
+      if (nm.equals("LOG_VIDEO_INDICATOR_MENU") && Caps.appMode == 42 && prop("debug.clone.simul", 1f) != 0f) {
+        Object stL = cam.getClass().getField("j").get(cam);
+        Object fLog = fenum("LOG_VIDEO_INDICATOR");
+        int nv = sget(stL, fLog) == 0 ? 1 : 0;
+        log("simul: toque LOG -> " + nv);
+        if (nv == 1) {
+          sset(stL, fenum("HLG_INDICATOR"), 0);
+          qsUpdate("HLG_INDICATOR_MENU", 0, false);
+          sset(stL, fenum("LOG_VIDEO"), 1);
+        }
+        sset(stL, fLog, nv);
+        qsUpdate("LOG_VIDEO_INDICATOR_MENU", nv, nv != 0);
+        reopenSmooth(cam, 50);
+        return true;
+      }
+      if (nm.equals("HLG_INDICATOR_MENU") && Caps.appMode == 42 && prop("debug.clone.simul", 1f) != 0f) {
+        Object stH = cam.getClass().getField("j").get(cam);
+        Object fLog = fenum("LOG_VIDEO_INDICATOR");
+        if (sget(stH, fLog) != 0) {
+          sset(stH, fLog, 0);
+          qsUpdate("LOG_VIDEO_INDICATOR_MENU", 0, false);
+        }
       }
       if (!nm.equals("CLONE_STAB_DIALOG_DISABLED")) return false;
       final android.app.Activity act = (android.app.Activity) cam;
@@ -1629,6 +1808,35 @@ public final class Fx {
   public static boolean isDualRear() {
     return Caps.appMode == 42 && prop("debug.clone.dualrear", 1f) != 0f && !"F".equals(getDualPhys()) && !"F".equals(getDualPhysB());
   }
+  private static boolean dualRearSessionActive() {
+    return dualRearAttached && prop("debug.clone.dualrear", 1f) != 0f && !"F".equals(getDualPhys()) && !"F".equals(getDualPhysB());
+  }
+  public static void dualOnDevClosed(String id) {
+    if (!"0".equals(id)) return;
+    PassiveCamDevice old = dualSubDev;
+    if (old != null && !old.isClosedSent()) {
+      log("dualrear: dev 0 fechou -> fechando PassiveCamDevice");
+      old.notifyClosed();
+    }
+    dualRearResetSession();
+  }
+  public static void onAppModeChanged(int oldM, int newM) {
+    if (oldM == 42 && newM != 42) {
+      final Object cam = lastCam;
+      if (cam instanceof android.app.Activity) {
+        final android.app.Activity a = (android.app.Activity) cam;
+        a.runOnUiThread(new Runnable() { public void run() {
+          simulBtnLoop = false;
+          simulLastPortrait = null;
+          if (simulSv != null && simulSvOrig != null && lastCam == a) {
+            simulResizeUi(a, -1);
+          }
+          if (Caps.appMode != 0) simulSetVisById(a.getWindow().getDecorView(), "quick_setting_list_area", android.view.View.VISIBLE);
+          simulSv = null; simulSvOrig = null;
+        }});
+      }
+    }
+  }
 
   /** u8/a.g(Ll9/x): no modo 2 traseiras, abre apenas a camera 0 (this.e = 1) e arma a barreira para o Maker B. */
   public static void dualRearResetSession() {
@@ -1759,10 +1967,10 @@ public final class Fx {
 
   public static java.util.Set dualPhysReqIds(Object camDev, java.util.Set orig) {
     try {
-      if (Caps.appMode != 42 || prop("debug.clone.dual3a", 1f) == 0f) return orig;
+      if ((Caps.appMode != 42 && !dualRearAttached) || prop("debug.clone.dual3a", 1f) == 0f) return orig;
       if (!(camDev instanceof com.samsung.android.camera.core2.CamDevice)) return orig;
       if (!"0".equals(((com.samsung.android.camera.core2.CamDevice) camDev).m())) return orig;
-      if (isDualRear()) {
+      if (isDualRear() || dualRearSessionActive()) {
         java.util.HashSet<String> set = new java.util.HashSet<String>();
         set.add(getDualPhys());
         set.add(getDualPhysB());
@@ -1819,8 +2027,8 @@ public final class Fx {
   }
 
   private static void applyDual3a(CaptureRequest.Builder b) {
-    if (Caps.appMode != 42 || b == null || prop("debug.clone.dual3a", 1f) == 0f) return;
-    boolean dual = isDualRear();
+    if ((Caps.appMode != 42 && !dualRearAttached) || b == null || prop("debug.clone.dual3a", 1f) == 0f) return;
+    boolean dual = isDualRear() || dualRearSessionActive();
     String pA = getDualPhys();
     if ("F".equals(pA)) pA = getDualPhysB();
     if ("F".equals(pA)) return;
@@ -1905,11 +2113,13 @@ public final class Fx {
           if (ax + ay < 3f) return; // aparelho deitado: usar rotacao da tela
           boolean p = ay >= ax;
           Boolean old = simulPortraitAccel;
-          if (old != null && old.booleanValue() != p) { }
           simulPortraitAccel = p;
+          if (old != null && old.booleanValue() != p && Caps.appMode == 42 && lastCam instanceof android.app.Activity) {
+            simulResize((android.app.Activity) lastCam, simulLastView);
+          }
         }
         public void onAccuracyChanged(android.hardware.Sensor sensor, int accuracy) { }
-      }, s, android.hardware.SensorManager.SENSOR_DELAY_UI);
+      }, s, android.hardware.SensorManager.SENSOR_DELAY_GAME);
     } catch (Throwable t) { log("simul: acelerometro indisponivel " + t); }
   }
 
@@ -1986,6 +2196,61 @@ public final class Fx {
     }
   }
 
+  private static volatile boolean simulBlurActive, simulAnimBusy, simulOutPending;
+  private static long simulBlurStartAt;
+  private static java.lang.ref.WeakReference<Object> simulPalRef;
+  private static final android.os.Handler simulBlurH = new android.os.Handler(android.os.Looper.getMainLooper());
+  private static Runnable simulBlurSafety;
+  private static void simulOverlayHideNow() {
+    simulBlurActive = false; simulAnimBusy = false; simulOutPending = false;
+    if (simulBlurSafety != null) simulBlurH.removeCallbacks(simulBlurSafety);
+    final Object pal = simulPalRef == null ? null : simulPalRef.get();
+    simulPalRef = null;
+    if (pal != null) {
+      simulBlurH.post(new Runnable() { public void run() {
+        try { pal.getClass().getMethod("n").invoke(pal); } catch (Throwable ignored) {}
+      }});
+    }
+  }
+  private static void simulBlurStart(android.app.Activity a) {
+    try {
+      if (simulBlurSafety == null) {
+        simulBlurSafety = new Runnable() { public void run() { simulOverlayHideNow(); }};
+      }
+      simulBlurH.removeCallbacks(simulBlurSafety);
+      simulBlurH.postDelayed(simulBlurSafety, 1600L);
+      if (simulBlurActive) return;
+      Object lmv = a.getClass().getMethod("F").invoke(a);
+      Object pal = lmv.getClass().getMethod("getPreviewAnimationLayerManager").invoke(lmv);
+      if (pal == null || ((Boolean) pal.getClass().getMethod("p").invoke(pal)).booleanValue()) return;
+      Class<?> r1 = Class.forName("l9.r1");
+      Object cb = java.lang.reflect.Proxy.newProxyInstance(r1.getClassLoader(), new Class<?>[] { r1 },
+          new java.lang.reflect.InvocationHandler() {
+            public Object invoke(Object p, java.lang.reflect.Method m, Object[] args) { return null; }
+          });
+      Class<?> n1 = Class.forName("l9.n1");
+      Object pc = n1.getMethod("valueOf", String.class).invoke(null, "PREVIEW_CHANGE");
+      Object st = a.getClass().getField("j").get(a);
+      Class<?> a2 = Class.forName("l9.a2");
+      Object a2v = a2.getMethod("j", int.class).invoke(null, sget(st, fenum("CAMCORDER_RESOLUTION")));
+      Object vb = a.getClass().getField("f").get(a);
+      Object rect = vb.getClass().getMethod("j", a2).invoke(vb, a2v);
+      pal.getClass().getMethod("v", n1, r1, android.graphics.Rect.class).invoke(pal, pc, cb, rect);
+      simulPalRef = new java.lang.ref.WeakReference<Object>(pal);
+      simulBlurActive = true;
+      simulBlurStartAt = android.os.SystemClock.uptimeMillis();
+    } catch (Throwable t) { simulBlurActive = false; log("simul: erro blur rotacao " + t); }
+  }
+  private static void simulBlurMaybeEnd() {
+    if (!simulBlurActive || simulAnimBusy || simulOutPending) return;
+    long minMs = (long) prop("debug.clone.simulblurms", 750f);
+    long rem = minMs - (android.os.SystemClock.uptimeMillis() - simulBlurStartAt);
+    if (rem > 0L) {
+      simulBlurH.postDelayed(new Runnable() { public void run() { simulBlurMaybeEnd(); } }, rem);
+      return;
+    }
+    simulOverlayHideNow();
+  }
   static void simulResize(final android.app.Activity a, final int mode) {
     a.runOnUiThread(new Runnable() { public void run() { simulResizeUi(a, mode); }});
   }
@@ -2014,30 +2279,32 @@ public final class Fx {
       int rot = a.getWindowManager().getDefaultDisplay().getRotation();
       boolean displayPortrait = rot == android.view.Surface.ROTATION_0 || rot == android.view.Surface.ROTATION_180;
       boolean portrait = displayPortrait;
-      boolean disagree = false;
       Boolean acc = simulPortraitAccel;
       if (acc != null && prop("debug.clone.simulaccel", 1f) != 0f) {
         portrait = acc.booleanValue();
-        disagree = portrait != displayPortrait;
       }
       Boolean lastP = simulLastPortrait;
       boolean rotChanged = mode >= 0 && lastP != null && lastP.booleanValue() != portrait;
       simulLastPortrait = portrait;
-      if (mode >= 0 && (disagree || rotChanged)) {
-        // cobre a tela; so aplica a geometria no tick seguinte, quando acelerometro e tela concordarem
-        return;
-      }
       android.view.ViewGroup.LayoutParams lp = best.getLayoutParams();
       android.view.ViewGroup.MarginLayoutParams mp = lp instanceof android.view.ViewGroup.MarginLayoutParams ? (android.view.ViewGroup.MarginLayoutParams) lp : null;
-      // o app mexeu na previa (girou a tela, trocou de modo) ou e outra superficie: o tamanho atual vira a "original"
-      boolean appChanged = lp.width != simulSvSet[0] || lp.height != simulSvSet[1];
-      if (simulSv != best || simulSvOrig == null || (mode >= 0 && appChanged)) {
-        if (mode < 0) { if (simulSv != best || appChanged) { log("simul: previa ja ajustada pelo app, nada a desfazer"); simulBufRestore(best); return; } }
-        else {
-          simulSv = best;
-          int ow = lp.width > 0 ? lp.width : best.getWidth(), oh = lp.height > 0 ? lp.height : best.getHeight();
-          simulSvOrig = new int[] { ow, oh, mp == null ? 0 : mp.leftMargin, mp == null ? 0 : mp.topMargin, lp.width, lp.height };
+      if (mode < 0) {
+        simulOverlayHideNow();
+        if (simulAnim != null) simulAnim.cancel();
+        boolean exited = simulSv != best || simulSvOrig == null
+            || best.getWidth() != simulSvSet[0] || best.getHeight() != simulSvSet[1];
+        if (exited) {
+          log("simul: previa ja ajustada pelo app, nada a desfazer");
+          return;
         }
+      }
+      // o app mexeu na previa (girou a tela, trocou de modo) ou e outra superficie: o tamanho atual vira a "original"
+      boolean animBusy = simulAnim != null && simulAnim.isRunning();
+      boolean appChanged = !animBusy && (lp.width != simulSvSet[0] || lp.height != simulSvSet[1]);
+      if (mode >= 0 && (simulSv != best || simulSvOrig == null || appChanged)) {
+        simulSv = best;
+        int ow = lp.width > 0 ? lp.width : best.getWidth(), oh = lp.height > 0 ? lp.height : best.getHeight();
+        simulSvOrig = new int[] { ow, oh, mp == null ? 0 : mp.leftMargin, mp == null ? 0 : mp.topMargin, lp.width, lp.height };
       }
       int W = simulSvOrig[0], H = simulSvOrig[1];
       // buffer
@@ -2045,7 +2312,7 @@ public final class Fx {
       // a19h: a19b/a19c foram verificados em retrato com o buffer original 1920x1080 (so a view mudava).
       // O a19d passou a trocar o buffer para corrigir paisagem e desde entao o retrato distorce.
       // Por padrao so troca o buffer em paisagem; em retrato mantem o original.
-      boolean useBuf = sh != null && prop("debug.clone.simulbuf", 1f) != 0f
+      boolean useBuf = sh != null && prop("debug.clone.simulbuf", 0f) != 0f
           && (!portrait || prop("debug.clone.simulbufport", 0f) != 0f);
       if (useBuf && simulBufOrig == null) {
         android.graphics.Rect fr = sh.getSurfaceFrame();
@@ -2076,33 +2343,26 @@ public final class Fx {
         final android.view.View fv = best;
         final android.view.ViewGroup.LayoutParams flp = lp;
         final android.view.ViewGroup.MarginLayoutParams fmp = mp;
-        final int fw0 = lp.width, fh0 = lp.height;
+        final int fw0 = lp.width > 0 ? lp.width : W, fh0 = lp.height > 0 ? lp.height : H;
         final int fl0 = mp == null ? 0 : mp.leftMargin, ft0 = mp == null ? 0 : mp.topMargin;
         final int fl1 = simulSvOrig[2] + (mode < 0 ? 0 : (W - w) / 2), ft1 = simulSvOrig[3] + (mode < 0 ? 0 : (H - h) / 2);
         final int fw1 = w, fh1 = h;
         simulSvSet[0] = w; simulSvSet[1] = h;
         simulGeoKey = mode < 0 ? null : key;
-        if (simulAnim != null) simulAnim.cancel();
-        simulAnim = android.animation.ValueAnimator.ofFloat(0f, 1f);
-        simulAnim.setDuration((long) prop("debug.clone.simulanim", 280f));
-        simulAnim.addUpdateListener(new android.animation.ValueAnimator.AnimatorUpdateListener() {
-          public void onAnimationUpdate(android.animation.ValueAnimator an) {
-            float f = ((Float) an.getAnimatedValue()).floatValue();
-            flp.width = Math.round(fw0 + (fw1 - fw0) * f);
-            flp.height = Math.round(fh0 + (fh1 - fh0) * f);
-            if (fmp != null) {
-              fmp.leftMargin = Math.round(fl0 + (fl1 - fl0) * f);
-              fmp.topMargin = Math.round(ft0 + (ft1 - ft0) * f);
-            }
-            fv.setLayoutParams(flp);
-          }
-        });
-        simulAnim.start();
-        log("simul: previa " + (portrait ? "retrato" : "paisagem") + " rot=" + rot + " area " + W + "x" + H + " -> "
-            + (mode < 0 ? "original" : w + "x" + h) + " (divisao " + (mode == 2 ? "2" : mode == 0 ? "0" : "-") + ")");
-        // a19e: o compositor pode continuar com a geometria da entrada anterior mesmo quando o buffer ja
-        // estava no tamanho certo (ex.: sair e reentrar no modo). Forca o reenvio tambem aqui.
-        if (mode >= 0) simulOutResend(bw, bh);
+        if (fw0 == fw1 && fh0 == fh1 && fl0 == fl1 && ft0 == ft1) {
+          simulBlurMaybeEnd();
+        } else {
+          if (mode >= 0 && rotChanged) simulBlurStart(a);
+          if (simulAnim != null) { simulAnim.cancel(); simulAnim = null; }
+          simulAnimBusy = false;
+          flp.width = fw1; flp.height = fh1;
+          if (fmp != null) { fmp.leftMargin = fl1; fmp.topMargin = ft1; }
+          fv.setLayoutParams(flp);
+          log("simul: previa " + (portrait ? "retrato" : "paisagem") + " rot=" + rot + " area " + W + "x" + H + " -> "
+              + (mode < 0 ? "original" : w + "x" + h) + " (divisao " + (mode == 2 ? "2" : mode == 0 ? "0" : "-") + ")");
+          if (mode >= 0 && useBuf) simulOutResend(bw, bh);
+          simulBlurMaybeEnd();
+        }
       }
       if (!useBuf) {
         // voltou para retrato com o buffer ainda modificado pela paisagem: devolve ao original
@@ -2116,7 +2376,7 @@ public final class Fx {
           simulOutResend(bw, bh);
         }
       }
-      simulDiag();
+      if (mode >= 0) simulDiag();
     } catch (Throwable t) { log("simul: erro redimensionar " + t); }
   }
 
@@ -2132,11 +2392,15 @@ public final class Fx {
     simulOutSurf = new java.lang.ref.WeakReference<android.view.Surface>(s);
     simulOutType = type;
   }
+  private static volatile int simulOutGen;
   private static void simulOutResend(final int bw, final int bh) {
     if (prop("debug.clone.simulreout", 1f) == 0f) return;
+    final int gen = ++simulOutGen;
+    simulOutPending = true;
     new Thread(new Runnable() { public void run() {
       try {
         Thread.sleep((long) prop("debug.clone.simulreoutms", 350f));
+        if (gen != simulOutGen) return;
         Object p = simulOutProc == null ? null : simulOutProc.get();
         android.view.Surface s = simulOutSurf == null ? null : simulOutSurf.get();
         if (p == null || s == null || !s.isValid()) { log("simul: sem superficie de saida para reenviar"); return; }
@@ -2146,6 +2410,13 @@ public final class Fx {
         } finally { simulOutBusy = false; }
         log("simul: saida reenviada ao compositor (" + bw + "x" + bh + ", tipo " + simulOutType + ")");
       } catch (Throwable t) { log("simul: erro reenviar saida " + t); }
+      finally {
+        if (gen == simulOutGen) {
+          simulBlurH.postDelayed(new Runnable() { public void run() {
+            if (gen == simulOutGen) { simulOutPending = false; simulBlurMaybeEnd(); }
+          }}, 80L);
+        }
+      }
     }}, "simulOut").start();
   }
 
@@ -2205,10 +2476,26 @@ public final class Fx {
   private static volatile java.lang.ref.WeakReference<Object> simulProc = new java.lang.ref.WeakReference<Object>(null);
   private static volatile boolean simulBtnLoop = false;
 
+  private static void simulSetVisById(android.view.View root, String idName, int vis) {
+    try {
+      int id = root.getResources().getIdentifier(idName, "id", root.getContext().getPackageName());
+      if (id != 0) {
+        android.view.View v = root.findViewById(id);
+        if (v != null && v.getVisibility() != vis) v.setVisibility(vis);
+      }
+    } catch (Throwable ignored) {}
+  }
   private static void simulHideDesc(android.view.View v, String d) {
     if (v == null) return;
     if (d.equals(String.valueOf(v.getContentDescription()))) {
       if (v.getVisibility() != android.view.View.GONE) v.setVisibility(android.view.View.GONE);
+      android.view.ViewParent p = v.getParent();
+      if (p instanceof android.view.ViewGroup) {
+        android.view.ViewGroup pg = (android.view.ViewGroup) p;
+        if (pg.getWidth() > 0 && pg.getWidth() < 500 && pg.getHeight() < 500 && pg.getChildCount() <= 2 && pg.getVisibility() != android.view.View.GONE) {
+          pg.setVisibility(android.view.View.GONE);
+        }
+      }
       return;
     }
     if (v instanceof android.view.ViewGroup) {
@@ -2230,9 +2517,11 @@ public final class Fx {
           simulBtnLoop = false;
           simulLastPortrait = null;
           if (simulSv != null && simulSvOrig != null && lastCam == a) { simulResize(a, -1); }
+          if (Caps.appMode != 0) simulSetVisById(a.getWindow().getDecorView(), "quick_setting_list_area", android.view.View.VISIBLE);
           simulSv = null; simulSvOrig = null; return;
         }
         simulHideDesc(a.getWindow().getDecorView(), "Controles r\u00e1pidos");
+        simulSetVisById(a.getWindow().getDecorView(), "quick_setting_list_area", android.view.View.GONE);
         simulEnsure("DUAL_RECORDING_V2_SAVE_OPTION_MULTI_FILE");
         if (prop("debug.clone.simulsize", 1f) != 0f) simulResizeUi(a, simulLastView);
         a.getWindow().getDecorView().postDelayed(this, 700);
@@ -2513,7 +2802,7 @@ public final class Fx {
     try {
       dualAddedTargets.remove();
       applyDual3a(b);
-      if (!isDualRear() || !dualRearAttached || b == null) return;
+      if ((!isDualRear() && !dualRearSessionActive()) || !dualRearAttached || b == null) return;
       android.view.Surface sp = dualAttachedPrev;
       android.view.Surface addedP = null;
       android.view.Surface addedR = null;
@@ -2696,6 +2985,40 @@ public final class Fx {
         if (dualReopenPending) { dualReopenPending = false; log("dualrear: transicao sem retorno -> reabrindo"); reopenLater(0); }
       } }, 900L);
     }
+  }
+
+  public static boolean simulSwitchIntercept() {
+    if (Caps.appMode == 42 && prop("debug.clone.simul", 1f) != 0f) {
+      return dualBlockLens(null);
+    }
+    return false;
+  }
+
+  public static boolean dualSwapBtn(final android.view.View v) {
+    try {
+      if (prop("debug.clone.dualrec", 1f) == 0f) return false;
+      if (System.currentTimeMillis() - dualSwitchTs < 1000L) return true;
+      if (isDualRear()) {
+        String oldA = getDualPhys(), oldB = getDualPhysB();
+        dualSwitchTs = System.currentTimeMillis();
+        setDualPairPrefs(oldB, oldA);
+        log("dualrear: swap cam1<->cam2 -> p" + oldB + " + p" + oldA);
+        if (!smoothReopen(lastCam)) reopenLater(40);
+        return true;
+      }
+      Object cam = lastCam;
+      if (cam != null) {
+        Object recv = cam.getClass().getField("l").get(cam);
+        Class<?> j0 = Class.forName("l9.j0");
+        Class<?> pCls = Class.forName("l9.p");
+        Object cmd = Class.forName("d8.q").getMethod("a", Class.forName("d9.j"), Object.class, j0)
+            .invoke(null, recv, Enum.valueOf((Class) pCls, "VIEW_CLICK"), Enum.valueOf((Class) j0, "SWITCH_CAMERA"));
+        if (cmd != null) cmd.getClass().getMethod("a").invoke(cmd);
+        log("simul: swap cam1<->cam2 (nativo Rear+Front)");
+        return true;
+      }
+    } catch (Throwable t) { log("simul: erro swap " + t); }
+    return false;
   }
 
   public static boolean dualBlockLens(final android.view.View v) {
@@ -3999,5 +4322,84 @@ for (int row = 0; row < 2; row++) {
       }
     }
     return sum / ((double) (w - 1) * (h - 1));
+  }
+
+  public static void dngBaselineEv(Object ifd0, android.hardware.camera2.CaptureResult cr) {
+    try {
+      if (ifd0 == null || cr == null || prop("debug.clone.dngbaseev", 1f) == 0f) return;
+      Integer boost = cr.get(android.hardware.camera2.CaptureResult.CONTROL_POST_RAW_SENSITIVITY_BOOST);
+      int b = boost == null ? 100 : boost.intValue();
+      double ev = (Math.log(Math.max(100, b) / 100.0) / Math.log(2.0)) + prop("debug.clone.dngev", 0.25f);
+      long num = Math.round(ev * 100.0);
+      java.lang.reflect.Method rm = ifd0.getClass().getDeclaredMethod("r", int.class, int.class, long[].class);
+      rm.setAccessible(true);
+      rm.invoke(ifd0, Integer.valueOf(10), Integer.valueOf(0xc62a), new long[] { num, 100L });
+      log("dng: boost=" + b + " BaselineExposure=" + (num / 100.0) + " EV");
+    } catch (Throwable t) {
+      log("dng: erro BaselineExposure " + t);
+    }
+  }
+
+  public static Object rawStreamFix(Object picType, Object streamInfo) {
+    try {
+      log("rawmap: " + picType + " -> " + streamInfo);
+    } catch (Throwable ignored) {}
+    return streamInfo;
+  }
+
+  public static void rawMapLog(Object picType, Object streamInfo) {
+    try {
+      log("rawmap: " + picType + " -> " + streamInfo);
+    } catch (Throwable ignored) {}
+  }
+
+  public static void rawListLog(java.util.List list) {
+    try {
+      if (list == null) return;
+      for (int i = 0; i < list.size(); i++) log("rawlist[" + i + "]: " + list.get(i));
+      android.content.Context ctx = Raw.app();
+      if (ctx != null) {
+        android.hardware.camera2.CameraManager cm = (android.hardware.camera2.CameraManager) ctx.getSystemService("camera");
+        for (String pid : new String[]{"2", "5", "6", "7"}) {
+          android.hardware.camera2.params.StreamConfigurationMap m = cm.getCameraCharacteristics(pid)
+              .get(android.hardware.camera2.CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP);
+          if (m == null) continue;
+          for (int fmt : new int[]{32, 37, 38}) {
+            android.util.Size[] sz = m.getOutputSizes(fmt);
+            if (sz != null && sz.length > 0) log("phys " + pid + " fmt=" + fmt + ": " + java.util.Arrays.toString(sz));
+          }
+        }
+      }
+    } catch (Throwable ignored) {}
+  }
+
+  private static volatile float origBright = -2f;
+  public static void flashBright(final boolean on) {
+    try {
+      if (prop("debug.clone.flashbright", 1f) == 0f) return;
+      final Object cam = lastCam;
+      if (!(cam instanceof android.app.Activity)) return;
+      final android.app.Activity a = (android.app.Activity) cam;
+      a.runOnUiThread(new Runnable() { public void run() {
+        try {
+          android.view.Window w = a.getWindow();
+          if (w == null) return;
+          android.view.WindowManager.LayoutParams lp = w.getAttributes();
+          if (on) {
+            if (origBright < -1.5f) origBright = lp.screenBrightness;
+            if (lp.screenBrightness != 1.0f) {
+              lp.screenBrightness = 1.0f;
+              w.setAttributes(lp);
+              log("flash: brilho tela=1.0 (orig=" + origBright + ")");
+            }
+          } else if (origBright >= -1.5f) {
+            lp.screenBrightness = origBright;
+            w.setAttributes(lp);
+            origBright = -2f;
+            log("flash: brilho tela restaurado=" + lp.screenBrightness);
+          }
+        } catch (Throwable t) { log("flash: erro brilho " + t); }
+      }});
+    } catch (Throwable ignored) {}
   }
 }

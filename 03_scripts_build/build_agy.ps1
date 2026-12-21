@@ -16,7 +16,9 @@ New-Item -ItemType Directory -Force "$o\stubcls", "$o\cls", "$o\dex" | Out-Null
 if ($LASTEXITCODE) { throw "javac stubs falhou" }
 & javac --release 17 -nowarn -cp "$jar;$o\stubcls" -d "$o\cls" @(Get-ChildItem "$src\src" -Recurse -Filter *.java | % { $_.FullName })
 if ($LASTEXITCODE) { throw "javac falhou" }
-& "$bt\d8.bat" --release --min-api 34 --lib $jar --classpath "$o\stubcls" --output "$o\dex" @(Get-ChildItem "$o\cls" -Recurse -Filter *.class | % { $_.FullName })
+& jar cf "$o\cls.jar" -C "$o\cls" .
+if ($LASTEXITCODE) { throw "jar falhou" }
+& "$bt\d8.bat" --release --min-api 34 --lib $jar --classpath "$o\stubcls" --output "$o\dex" "$o\cls.jar"
 if ($LASTEXITCODE) { throw "d8 falhou" }
 Compress-Archive -Path "$o\dex\classes.dex" -DestinationPath "$o\x.zip" -Force; Move-Item "$o\x.zip" "$o\x.apk"
 & java -jar $aj d -f -r --no-assets -o "$o\dec" "$o\x.apk" | Out-Null

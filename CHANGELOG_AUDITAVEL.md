@@ -1,10 +1,352 @@
-# Changelog Auditável — Projeto Câmera Ultra (`br.camera.ultra`)
+﻿# Changelog Auditável — Projeto Câmera Ultra (`br.camera.ultra`)
 
 **Dispositivo alvo:** Samsung Galaxy S25 Ultra (`SM-S938B`, Android 17 / API 37, sem root)  
 **Pacotes ativos:** `br.camera.ultra` + `br.camera.ultraassistant` (assinados com `clone.jks`)  
 **Regra de auditoria:** Cada versão registra data/hora, objetivo, arquivos Java/Smali alterados, backups criados, chave de desligamento (`debug.clone.*`), APK gerado e **status real de verificação no aparelho** (separando o que foi medido do que ainda não foi).
 
 ---
+
+## v0.13-rawphys-a20q — 21/12/2026 10:00 *(INSTALADO e verificado no aparelho)*
+- **APK:** `04_apks_e_chave/camera_ultra_rawphys_a20q.apk` (= `camera_ultra_atual_instalado.apk`).
+- **Objetivo:** Unificar **todas as 4 lentes traseiras (`UW`, `W`, `T`, `ST`)** no mesmo motor RAW não-contínuo do modo Pro (`shootingMode=0`, `4080x3060 RAW_SENSOR`), corrigir o DNG rosa/quebrado da `T` (`3x`), e manter barra única nativa (`UW | W | T | ST` no RAW ↔ `.6 | 1 | 1.5 | 2 | 3 | 5` no JPG) com refresh de transição entre todas as lentes e zoom digital preso dentro da lente selecionada (sem troca automática).
+- **Causa raiz corrigida:**
+  1. `W` e `ST` usavam `rawPhysLens=0` (`BACK_SEAMLESS_ZOOM`, `shootingMode=1`), mantendo troca automática no zoom digital e motor Auto HDR. Passaram a usar `rawPhysLens=3` (`W`, `zoom=1000`) e `rawPhysLens=4` (`ST`, `zoom=5000`) via `BACK_TELE` (`device 0`, `shootingMode=0`, `Caps.plain=true`), com `smoothReopen` (animação fosca) entre todas as lentes e sem troca automática de lente no zoom.
+  2. `findZoomView` procurava `"re.e"` em vez de `"com.sec.android.app.camera.layer.keyscreen.zoom.ZoomView"`, impedindo `ZoomView.C1(zoomVal)` de aplicar `3000`/`5000`.
+  3. Na `PhotoMaker`, `BACK_TELE` configurava `4000x3000 RAW12` (`formato=38`), que em `shootingMode=0` saía com pixels corrompidos e `BlackLevel=256` (DNG rosa). Forçar `4080x3060 RAW_SENSOR` (`formato=32`) em `Fx.rawPhysList` para `cid=0/2/5` eliminou o problema (`preto por canal [64, 64, 64, 64]`, `WL=1023`).
+- **Fontes / Smali alterados:**
+  - `02_codigo_fonte/jv/Fx.java`: `rawZoomBtnText` (`UW/W/T/ST`), `findZoomView` (`ZoomView`), `rawPhysList` (`4080x3060 RAW_SENSOR` para `0/2/5`), `rawPhysCam` (`lens 1 -> BACK_WIDE`, `lens 2/3/4 -> BACK_TELE`, cold-start `lens=3` se RAW já ativo), `qsFilter` (`rawPhysLens=3` ao ligar RAW, `0` ao desligar).
+  - `ZoomLensListView.smali` (`ZoomLensListView.smali.antes_rawzoom.smali`) e `ZoomLensTextButton.smali` (`ZoomLensTextButton.smali.antes_rawzoom.smali`): gancho `Fx.rawZoomBtnText` para exibir `UW | W | T | ST`.
+- **Chave:** `debug.clone.rawphys` (`0` desativa).
+- **Verificado no aparelho (`<SERIAL>`):**
+  - **RAW ON (`UW | W | T | ST`):** todas as 4 lentes reabrem com refresh (`reopen=true`), usam `formato=32 tam=4080x3060 passo=8160`, `preto por canal [64, 64, 64, 64]`, `boost=100 BaselineExposure=0.25 EV`:
+    - `UW`: `20261221_HORA.dng` (25,1 MB) + `.jpg` (2,8 MB)
+    - `W`: `20261221_HORA.dng` (25,1 MB) + `.jpg` (3,5 MB)
+    - `T`: `20261221_HORA.dng` (25,1 MB) + `.jpg` (1,5 MB)
+    - `ST`: `20261221_HORA.dng` (25,1 MB) + `.jpg` (0,9 MB)
+  - **RAW OFF:** barra volta para `.6 | 1 | 1.5 | 2 | 3 | 5` e `BACK_SEAMLESS_ZOOM`.
+
+---
+
+## v0.13-rawphys-a20p — 21/12/2026 09:09 *(INSTALADO e verificado no aparelho)*
+- **APK:** `04_apks_e_chave/camera_ultra_rawphys_a20p.apk` (= `camera_ultra_atual_instalado.apk`).
+- **Objetivo:** Consertar o RAW na `0.6x` (UW) e `3x` (Tele) e unificar **todas as 4 lentes traseiras (`0.6x`, `1x`, `3x`, `5x`)** no mesmo motor de RAW físico (como no modo Pro), alternando automaticamente a barra de zoom nativa entre JPG e RAW.
+- **Causa raiz:** O `shootingmode=1` na câmera lógica `0` rejeita `THIRD_RAW`/`FOURTH_RAW` e aplica `boost`/`dynamicShot` diferente entre lentes; abrindo cada lente física diretamente (`BACK_WIDE`/`2`, `BACK`/`0`, `BACK_TELE`/`6`, `BACK_SECOND_TELE`/`7`) em `shootingmode=0` (`Caps.plain=true`) com `dynamicShot*` zerado e `capturePhysicalId` removido, todas entregam RAW+JPG com a mesma exposição (`boost=100 BaselineExposure=0.25 EV`).
+- **Fontes / Smali alterados:**
+  - `02_codigo_fonte/jv/Fx.java`: adicionados `rawPhysActive`, `isRawActive` (`PICTURE_FORMAT_INDICATOR != 0`), `rawPhysCam`, `rawPhysZero`, `rawPhysList`, `rawPhysSelect`, `rawZoomUiList`, `rawZoomSel`, `rawZoomBtnSel`, `rawZoomTap` e `rawZoomRefresh`.
+  - `smali_classes2/te/l0.smali` (backup `te_l0.smali.antes_rawphys.smali`): gancho `Fx.rawPhysCam` em `g()`.
+  - `smali_classes2/com/samsung/android/camera/core2/maker/PhotoMakerBase.smali` (backup `PhotoMakerBase.smali.antes_rawphys.smali`): gancho `Fx.rawPhysList` em `setRawPicStreamConfig`.
+  - `smali_classes2/com/sec/android/app/camera/layer/keyscreen/zoom/lenslist/ZoomLensListView.smali` (backup `ZoomLensListView.smali.antes_rawzoom.smali`): ganchos `Fx.rawZoomUiList` em `t()`, `Fx.rawZoomTap` em `r()` e `Fx.rawZoomBtnSel` na seleção.
+  - `smali_classes2/z9/b.smali` (backup `z9_b.smali.antes_rawzoom.smali`): gancho `Fx.rawZoomSel` em `a()`.
+  - `smali_classes6/br/clone/Caps.smali` (backup `Caps.smali.antes_rawphys.smali`): ativa `Caps.plain` / `shootingmode=0` em `halPro` quando `Fx.rawPhysActive()`.
+  - `smali_classes6/br/clone/Raw.smali`: libera `Raw.plan` (`FIRST_RAW`) quando `Fx.rawPhysActive()` e chama `Fx.rawPhysZero`.
+- **Chave:** `debug.clone.rawphys` (`0` desativa e volta ao comportamento anterior).
+- **Verificado no aparelho (`<SERIAL>`):**
+  - **Alternância JPG ↔ RAW na barra nativa:** RAW desligado mostra `0.6, 1, 1.5, 2, 3, 5` (JPG padrão); ligar RAW muda para `0.6, 1, 3, 5`; desligar RAW restaura `0.6, 1, 1.5, 2, 3, 5` e volta para `BACK_SEAMLESS_ZOOM`.
+  - **Capturas RAW+JPG com o mesmo motor/exposição (`boost=100 BaselineExposure=0.25 EV`):**
+    - `1x` (`BACK`): `20261221_HORA.dng` (24,9 MB) + `.jpg` (3,6 MB).
+    - `0.6x` (`BACK_WIDE`): `20261221_HORA.dng` (25,1 MB, `4080x3060`, fmt `32`) + `.jpg` (2,9 MB).
+    - `3x` (`BACK_TELE`): `20261221_HORA.dng` (24,9 MB, `4000x3000`, fmt `38`) + `.jpg` (3,5 MB).
+    - `5x` (`BACK_SECOND_TELE`): `20261221_HORA.dng` (24,9 MB, `4000x3000`, fmt `38`) + `.jpg` (3,5 MB).
+
+---
+
+## v0.13-photoratio-a20o — 20/12/2026 20:12 *(INSTALADO e verificado no aparelho)*
+- **APK:** `04_apks_e_chave/camera_ultra_photoratio_a20o.apk` (= `camera_ultra_atual_instalado.apk`).
+- **Objetivo:** Unificar Resolução (`12M`/`24M`/`50M`/`200M`) e Proporção (`3:4`/`9:16`/`1:1`/`Full`) em um único painel no modo Foto, seguindo o visual e a organização do painel "Tamanho do vídeo".
+- **Fontes / Smali alterados:**
+  - `02_codigo_fonte/jv/Fx.java`: ocultado `BACK_CAMERA_PICTURE_RATIO_MENU` da barra superior (`qsFilter` / `qsItems`), adicionado `photoMenuClick` / `dismissPhotoMenu` (painel "Tamanho da foto" com cabeçalho, botão fechar `✕`, linhas `Tamanho` e `Proporção`, pílulas com destaque amarelo `#FFD600` em fundo `#66000000`, divisor e descrição dinâmica) e fechamento automático em `onAppModeChanged`.
+  - `smali_classes2/s9/v.smali` (backup `s9_v.smali.antes_photoratio.smali`): gancho em `A1(Ll8/p;)Z` chamando `Fx.photoMenuClick`.
+- **Chave:** `debug.clone.photoratio` (`0` restaura os botões separados e o submenu nativo).
+- **Verificado no aparelho (`<SERIAL>`):**
+  - Barra superior da Foto traseira exibiu apenas `Resolução` (`12M`), sem o botão separado `Proporção`.
+  - Toque em `Resolução` abriu o painel `Tamanho da foto` (`sizes=3 ratios=4`, sem `200M` porque `RAW` estava ligado).
+  - Toques em `50M`, `12M`, `3:4`, `9:16`, `1:1`, `Full` e botão fechar `✕` funcionaram e atualizaram o destaque/descrição e a câmera sem erros (`FATAL`/`AndroidRuntime:E` limpo); captura de foto funcionando normalmente.
+
+---
+
+## v0.13-wbflash-a20n — 20/12/2026 20:02 *(INSTALADO e verificado no aparelho)*
+- **APK:** `04_apks_e_chave/camera_ultra_wb_flash_a20n.apk` (= `camera_ultra_atual_instalado.apk`).
+- **Fontes / Smali alterados:**
+  - `02_codigo_fonte/jv/cam/src/br/clone/Fx.java` (`flashBright(boolean)` ajustando `WindowManager.LayoutParams.screenBrightness = 1.0f` e restaurando após o flash)
+  - `smali_classes2/vc/j.smali` (backup `vc_j.smali.antes_front_wb.smali`, removida trava de `FACING == 0` na tradução de `COLOR_TEMPERATURE`/`WHITE_BALANCE` para `BACK_PHOTO_*`)
+  - `smali_classes2/com/sec/android/app/camera/layer/shootingmodeoverlay/ShootingModeOverlayLayerView.smali` (backup `ShootingModeOverlayLayerView.smali.antes_flash_bright.smali`, chama `Fx.flashBright(true/false)`)
+  - `smali_classes2/ad/d.smali` (backup `ad_d.smali.antes_flash_bright.smali`, chama `Fx.flashBright(true/false)` no `NightScreenFlashPresenter`)
+- **Chaves:** `debug.clone.frontwb` (padrão `1`), `debug.clone.flashbright` (padrão `1`).
+- **Verificado no aparelho:**
+  - **WB na Foto Frontal:** deslizar o slider dispara `BACK_PHOTO_KELVIN_VALUE` -> `AeAfController: setColorTemperature` -> `Fx.wbReq` (`wb: front kelvin=2300..10000 -> gains R=... B=...`).
+  - **Brilho no Flash Frontal:** disparo com flash frontal maximiza o brilho da tela (`1.0f`) e restaura automaticamente (`flash: brilho tela restaurado=-1.0`).
+
+---
+
+## v0.13-raw-a20m — 20/12/2026 19:57 *(INSTALADO e verificado no aparelho)*
+- **APK:** `04_apks_e_chave/camera_ultra_raw_a20m.apk` (= `camera_ultra_atual_instalado.apk`).
+- **Fontes / Smali alterados:**
+  - `02_codigo_fonte/jv/cam/src/br/clone/Fx.java` (`dngBaselineEv` calculando `0xC62A BaselineExposure` a partir de `CONTROL_POST_RAW_SENSITIVITY_BOOST`)
+  - `smali_classes6/br/clone/Dng.smali` (backup `Dng.smali.antes_baseline_ev.smali`, chama `Fx.dngBaselineEv` em `Dng.write`)
+  - `smali_classes6/br/clone/Raw.smali` (pula `THIRD_RAW`/`FOURTH_RAW` em `0.6x`/`58` e `3x`/`52` no modo `1` lógico para não causar `error 4` / `SHUTDOWN`, mantendo JPG)
+- **Chaves:** `debug.clone.dngbaseev` (padrão `1`), `debug.clone.dngev` (offset extra em EV, padrão `0.25`).
+- **Verificado no aparelho:**
+  - `1x` (`56`): `20261220_HORA.dng` (24,0 MB) + `.jpg`, `dng: boost=1181 BaselineExposure=3.81 EV` (corrige a subexposição severa em relação ao JPG).
+  - `5x` (`54`): `20261220_HORA.dng` (24,1 MB) + `.jpg`, `dng: boost=177 BaselineExposure=1.07 EV`.
+  - `0.6x` (`58`): `20261220_HORA.jpg` (3,0 MB) salvo sem `CameraDevice error 4` e sem `SHUTDOWN`.
+
+---
+
+## v0.13-fraw-a20l — 20/12/2026 19:33 *(INSTALADO e verificado no aparelho)*
+- **APK:** `04_apks_e_chave/camera_ultra_fraw_a20l.apk` (= `camera_ultra_atual_instalado.apk`).
+- **Smali alterados:**
+  - `smali_classes6/br/clone/Caps.smali` (`Caps.auto = true` também no `modo 2` — Foto Frontal)
+  - `smali_classes6/br/clone/Raw.smali` (backup `Raw.smali.antes_front_raw.smali`, `Raw.plan` aceita `SECOND_COMP` / `SECOND_UN_COMP` além de `FIRST_*`)
+- **Mudanças aplicadas:**
+  - **RAW na Foto Frontal (`modo 2` nativo, sem pipeline Pro):** mantido o pipeline Auto da frontal (`shootingmode=2;samsungcamera=true`) e liberada a injeção de `FIRST_RAW` em `Raw.plan` para a câmera `1` mesmo quando `AutoPhotoMaker` usa `SECOND_COMP`/`SECOND_UN_COMP` (9 MP).
+- **Verificado no aparelho:** Foto Frontal no modo Auto salvou `20261220_HORA.dng` (24,1 MB, `4000x3000`, `RAW10` formato `37`) + `20261220_HORA.jpg` (1,9 MB), `br.clone.Raw: plan modo=0 lente=1 pedido=FIRST_RAW novo=true`, zero crashes.
+
+---
+
+## v0.13-simul-a20k — 20/12/2026 19:19 *(INSTALADO e verificado no aparelho)*
+- **APK:** `04_apks_e_chave/camera_ultra_simul_a20k.apk` (= `camera_ultra_atual_instalado.apk`).
+- **Fontes / Smali alterados:**
+  - `02_codigo_fonte/jv/cam/src/br/clone/Fx.java`
+  - `smali_classes2/u8/a.smali` (backup `u8_a.smali.antes_simul_exit.smali`, chama `Fx.dualOnDevClosed` em `onCameraDeviceClosed`)
+  - `smali_classes6/br/clone/Caps.smali` (backup `Caps.smali.antes_simul_exit.smali`, chama `Fx.onAppModeChanged` em `appMode(I)`)
+- **Chaves:** `debug.clone.simulblurms` (padrão `750`), `debug.clone.simulstabblurms` (padrão `1400`).
+- **Mudanças aplicadas:**
+  - **Saída da Gravação Simultânea (`42 -> 0`):** corrigido o travamento em `SHUTDOWN` causado por `ApplySettingsRequest` (`ssrmHint=0`) rodando ~5 ms após `Caps.appMode` mudar para `0` (o HAL falhava com `Invalid physical camera id` porque `isDualRear()` parava de injetar targets/keys da sessão ainda aberta). Criado `dualRearSessionActive()` (`dualRearAttached`), limpeza imediata via `Fx.dualOnDevClosed` no fechamento da câmera `0` e restauração imediata da UI via `Fx.onAppModeChanged(42, !=42)`.
+  - **Blur na Gravação Simultânea:** estendido `simulstabblurms` para `1400 ms` em `smoothReopen` quando `Caps.appMode == 42` e `simulblurms` para `750 ms` na rotação.
+- **Verificado no aparelho:** `adb install -r` com sucesso; entrar em Gravação Simultânea (`42`) e sair com Voltar para Foto (`0`) concluiu `PREVIEWING -> PREVIEW_STOPPING -> CLOSING -> CLOSED -> OPENING -> PREVIEWING` sem `Invalid physical camera id`, sem `SHUTDOWN` e sem `FATAL EXCEPTION` / `VerifyError`.
+
+---
+
+## v0.13-simul-a20j — 20/12/2026 19:04 *(INSTALADO — pronto para teste do usuário)*
+- **APK:** `04_apks_e_chave/camera_ultra_simul_a20j.apk` (= `camera_ultra_atual_instalado.apk`).
+- **Fontes / Smali alterados:**
+  - `02_codigo_fonte/jv/cam/src/br/clone/Fx.java`
+  - `smali_classes2/s9/v.smali` (backup `s9_v.smali.antes_simul_qs.smali`, `qsIsMain` para `LAUNCH_SETTING_ACTIVITY`)
+  - `smali_classes2/m8/s0.smali` (backup `m8_s0.smali.antes_simul_btns.smali`, `Fx.simulSwitchIntercept()` no DataBinding do `switch_camera_button`)
+  - `smali_classes2/a8/h.smali` (backup `a8_h.smali.antes_simul_btns.smali`, `Fx.simulSwitchIntercept()` em `:pswitch_7`)
+  - `smali_classes4/fd/k.smali` (backup `fd_k.smali.antes_simul_btns.smali`, troca `dualBlockLens` por `Fx.dualSwapBtn(View)`)
+  - `smali_classes2/gd/i.smali` (backup `gd_i.smali.antes_front_raw.smali`, `R(I)Z` retorna `true` na frontal)
+  - `smali_classes2/u8/p.smali` (backup `u8_p.smali.antes_front_wb.smali`, `Fx.wbReq` após `Caps.req`)
+- **Chaves:** `debug.clone.hideqsbtn` (padrão `1`), `debug.clone.frontwb` (padrão `1`), `debug.clone.simulblurms` (padrão `450`).
+- **Mudanças consolidadas (`a20e` → `a20j`):**
+  - **Engrenagem de Configurações (`LAUNCH_SETTING_ACTIVITY`) no topo:** corrigida a condição em `Fx.qsFilter` (removido `all.indexOf("EMPTY") < 0`) e `Fx.qsIsMain` + `Fx.qsForceShow`. Confirmado via `uiautomator dump` na Foto traseira e frontal (`Ir para Configurações`).
+  - **Gravação Simultânea — troca de ação dos botões:**
+    - Botão de girar (`m8/s0.smali` -> `Fx.simulSwitchIntercept()`) mantém o ícone original de setas e passa a abrir o seletor de lentes (`Fx.dualBlockLens`).
+    - Botão antigo de seleção de lentes (`fd/k.smali:512` -> `Fx.dualSwapBtn`) passa a inverter posição Cam 1 ↔ Cam 2 (`isDualRear()` troca `pA <-> pB` e reabre; Rear+Front dispara `SWITCH_CAMERA` nativo).
+  - **Gravação Simultânea — restauração do blur nativo no momento exato do giro:** `Fx.simulBlurStart` voltou a usar `PreviewAnimationLayerView.v(PREVIEW_CHANGE)` (sem overlay cinza) e agora só dispara dentro de `simulResizeUi` quando `mode >= 0 && rotChanged` no bloco de redimensionamento (`!same`), nunca em `mode < 0` (saída do modo).
+  - **Câmera frontal — WB manual (`Fx.wbReq`):** intercepta `samsung.android.control.colorTemperature` / `android.control.awbMode` na câmera `"1"` e aplica `CONTROL_AWB_MODE=0`, `COLOR_CORRECTION_MODE=0` e `COLOR_CORRECTION_GAINS` (`RggbChannelVector`). *(Aguarda validação visual com o slider no aparelho.)*
+  - **Câmera frontal — RAW (`PICTURE_FORMAT_INDICATOR_MENU`):** adicionado na barra superior da frontal e liberado em `gd/i.smali:R(I)Z`. Teste na `a20i` provou que forçar `Caps.plain` (`sessão padrão`) na `camera 1` causa `CONNECTING -> SHUTDOWN` no HAL da Samsung; `Caps.smali` foi revertido (`Caps.smali.antes_front_raw.smali`) e a foto frontal em `modo 2` continua salvando apenas `.jpg` (limitação do HAL da câmera frontal no modo Foto).
+  - **Câmera frontal 9 MP vs 12 MP:** confirmado no `logcat` da `camera 1` (`4000x3000` = 12 MP vs `3392x2544` = ~8,6 MP / 9 MP) devido à alternância automática de ângulo de selfie (1 pessoa ↔ grupo).
+- **Verificado no aparelho:** `adb install -r` com sucesso, abertura sem `FATAL EXCEPTION` ou `VerifyError`; engrenagem, WB e RAW visíveis na barra superior frontal via `uiautomator dump`.
+- **Não testado ainda após a `a20j`:** giro/saída da Gravação Simultânea, toque no `switch_camera_button` com `m8/s0.smali`, e efeito visual do `Fx.wbReq` na frontal.
+
+---
+
+## v0.13-simul-a20d — 20/12/2026 18:31 *(INSTALADO — aguardando validação visual/toque)*
+- **APK:** `04_apks_e_chave/camera_ultra_simul_a20d.apk` (= `camera_ultra_atual_instalado.apk`).
+- **Fonte alterado:** `02_codigo_fonte/jv/cam/src/br/clone/Fx.java`.
+- **Chaves:** `debug.clone.hideqsbtn` (padrão `1`).
+- **Mudanças aplicadas:**
+  - **WB nas selfies (`Fx.qsFilter` + `qsForceShow`):** quando `Caps.appMode == 0` e a lista é da câmera frontal (`FRONT_FLASH_MENU`), adiciona `BACK_PHOTO_WHITE_BALANCE_MENU` (`WB`) na barra superior.
+  - **Engrenagem de configurações na barra superior (`Fx.qsFilter` + `qsForceShow`):** adiciona `LAUNCH_SETTING_ACTIVITY` no início da barra superior nos modos Foto (`0`) e Gravação Simultânea (`42`).
+  - **Remoção garantida do botão/círculo expansível inferior (`Fx.qsPres`):** oculta `quick_setting_list_area` imediatamente e também após `120 ms` (depois do `QuickSettingView` atualizar).
+  - **Volta `paisagem → retrato` sem atraso (`Fx.simulResizeUi`):** removido `displayPortrait &&` da leitura do acelerômetro.
+- **Verificado no aparelho:** `adb install -r` com sucesso, sem `FATAL EXCEPTION` ou `VerifyError`.
+
+---
+
+## v0.13-simul-a20c — 20/12/2026 18:27 *(substituída pela a20d antes de testes do usuário)*
+- **APK:** `04_apks_e_chave/camera_ultra_simul_a20c.apk` (= `camera_ultra_atual_instalado.apk`).
+- **Fonte alterado:** `02_codigo_fonte/jv/cam/src/br/clone/Fx.java`.
+- **Chave:** `debug.clone.hideqsbtn` (padrão `1`; `0` restaura).
+- **Mudanças aplicadas:**
+  - **Remoção do menu expansível inferior no modo Foto e Simultânea (`Fx.qsPres` + `simulBtnHook`):** oculta `br.camera.ultra:id/quick_setting_list_area` (`GONE`) quando `Caps.appMode == 0 || Caps.appMode == 42` e restaura (`VISIBLE`) nos demais modos.
+  - **Volta `paisagem → retrato` sem atraso (`Fx.simulResizeUi`):** removido `displayPortrait &&` da leitura do acelerômetro para que `portrait` volte a `true` imediatamente ao inclinar o aparelho de volta para vertical, sem esperar `Display.getRotation()` do sistema.
+- **Verificado no aparelho:** `adb install -r` com sucesso, sem `FATAL EXCEPTION` ou `VerifyError`.
+- **Não testado ainda pelo usuário:** giro de volta `paisagem → retrato` na Gravação Simultânea.
+
+---
+
+## v0.13-simul-a20b — 20/12/2026 18:23 *(ida vertical→horizontal perfeita; volta atrasada por displayPortrait && acc)*
+- **APK:** `04_apks_e_chave/camera_ultra_simul_a20b.apk` (= `camera_ultra_atual_instalado.apk`).
+- **Fonte alterado:** `02_codigo_fonte/jv/cam/src/br/clone/Fx.java`.
+- **Mudanças aplicadas:**
+  - **Ajuste instantâneo atrás do blur (`Fx.simulResizeUi`):** removido o `postDelayed` de `100 ms`; `simulBlurStart` inicia primeiro e o `setLayoutParams` executa imediatamente na mesma chamada.
+  - **Acelerômetro mais responsivo (`Fx.simulAccelInit`):** trocado `SENSOR_DELAY_UI` para `SENSOR_DELAY_GAME`.
+- **Verificado no aparelho:** `adb install -r` com sucesso, sem `FATAL EXCEPTION` ou `VerifyError`.
+- **Não testado ainda:** giro físico na Gravação Simultânea.
+
+---
+
+## v0.13-simul-a20a — 20/12/2026 18:20 *(INSTALADO — aguardando teste de rotação só com blur e ausência do círculo cinza)*
+- **APK:** `04_apks_e_chave/camera_ultra_simul_a20a.apk` (= `camera_ultra_atual_instalado.apk`).
+- **Fonte alterado:** `02_codigo_fonte/jv/cam/src/br/clone/Fx.java`.
+- **Mudanças aplicadas:**
+  - **Só o blur na rotação (`Fx.simulResizeUi`):** removido o `ValueAnimator` (`simulAnim`) que conflitava com o `PREVIEW_CHANGE`; agora o `LayoutParams` muda direto em um passo atrás do blur de `700 ms`.
+  - **Remoção do círculo cinza (`Fx.simulSetVisById`):** identificado via `uiautomator dump` como `br.camera.ultra:id/quick_setting_list_background` (`128x128`); ocultado (`GONE`) no modo 42 e restaurado (`VISIBLE`) ao sair.
+- **Verificado no aparelho:** `adb install -r` com sucesso, sem `FATAL EXCEPTION` ou `VerifyError`.
+- **Não testado ainda:** rotação ida/volta e ausência visual do círculo cinza.
+
+---
+
+## v0.13-simul-a19z — 20/12/2026 18:16 *(INSTALADO — aguardando teste na paisagem e remoção do círculo cinza)*
+- **APK:** `04_apks_e_chave/camera_ultra_simul_a19z.apk` (= `camera_ultra_atual_instalado.apk`).
+- **Fonte alterado:** `02_codigo_fonte/jv/cam/src/br/clone/Fx.java`.
+- **Chave:** `debug.clone.simulbuf` (padrão agora `0` — antes `1`).
+- **Mudanças aplicadas:**
+  - **Correção da paisagem cortada em 1/4 (`Fx.simulResizeUi`):** no print `s_rot.png`, `setFixedSize(1920, 2160)` em paisagem cortava a prévia do `SecMultiProcessor` para apenas 1 lente no canto inferior esquerdo. Desativada a troca do buffer (`debug.clone.simulbuf = 0` por padrão), mantendo `1920x1080` também na horizontal.
+  - **Círculo cinza residual (`Fx.simulHideDesc`):** ampliado o limite do `ViewGroup` pai de `< 300 px` para `< 500 px` (com `getChildCount() <= 2`), pois em `1440w` (`density ~3.5-4x`) o contêiner circular passa de `300 px`.
+- **Verificado no aparelho:** `adb install -r` com sucesso, sem `FATAL EXCEPTION` ou `VerifyError`.
+- **Não testado ainda:** prévia na horizontal com `simulbuf=0` e ausência do círculo cinza.
+
+---
+
+## v0.13-simul-a19y — 20/12/2026 18:13 *(paisagem cortada em 1/4 por setFixedSize 1920x2160; círculo cinza ainda visível)*
+- **APK:** `04_apks_e_chave/camera_ultra_simul_a19y.apk` (= `camera_ultra_atual_instalado.apk`).
+- **Fonte alterado:** `02_codigo_fonte/jv/cam/src/br/clone/Fx.java`.
+- **Chaves:** `debug.clone.stabblurms` (padrão `700` ms) e `debug.clone.simulblurms` (padrão `700` ms).
+- **Mudanças aplicadas:**
+  - **Blur mais longo na estabilização (`Fx.smoothReopen`):** aumentada a espera antes de `pal.n()` de `350 ms` para `700 ms`, evitando que o blur feche antes da câmera concluir a reabertura no modo Vídeo.
+  - **Duração mínima do blur na rotação (`Fx.simulBlurStart` / `simulBlurMaybeEnd`):** garante pelo menos `700 ms` de blur mesmo quando `simulAnim` termina em `280 ms` (ex.: retrato sem `useBuf`), fechando só após `simulAnim` + `simulOutResend` + tempo mínimo.
+  - **Proteção na saída do modo (`Fx.simulResizeUi`):** não chama `simulDiag()` quando `mode < 0`, evitando acesso nativo a `SecMultiProcessor` já liberado (`2.0342308E26` / possível crash nativo ao sair do modo).
+- **Verificado no aparelho:** `adb install -r` com sucesso, sem `FATAL EXCEPTION` ou `VerifyError`.
+- **Não testado ainda:** troca de estabilização no Vídeo, rotação na Simultânea e saída do modo.
+
+---
+
+## v0.13-simul-a19x — 20/12/2026 18:09 *(blur de estabilização/rotação curto demais; possível crash nativo em simulDiag ao sair)*
+- **APK:** `04_apks_e_chave/camera_ultra_simul_a19x.apk` (= `camera_ultra_atual_instalado.apk`).
+- **Fonte alterado:** `02_codigo_fonte/jv/cam/src/br/clone/Fx.java`.
+- **Mudanças aplicadas:**
+  - **Ícone de estabilização no modo Vídeo (`Fx.compSel`):** ao selecionar Desligado/Suave/Super/Trava no painel do modo Vídeo, sincroniza `CLONE_STAB` e chama `qsUpdate("CLONE_STAB_MENU", v, v != 0)` e `qsUpdate("CLONE_STAB_FMENU", v, v != 0)` para atualizar imediatamente o ícone (cortado ↔ amarelo).
+  - **Sem reenvio/animação redundante (`Fx.simulResizeUi`):** quando `fw0 == fw1 && fh0 == fh1 && fl0 == fl1 && ft0 == ft1`, pula `simulAnim` e `simulOutResend` (e só chama `simulOutResend` quando `useBuf` é verdadeiro), evitando reenvio atrasado depois que o blur já fechou.
+- **Verificado no aparelho:** `adb install -r` com sucesso, sem `FATAL EXCEPTION` ou `VerifyError`.
+- **Não testado ainda:** alternância visual do ícone no modo Vídeo e rotação ida/volta na Gravação Simultânea.
+
+---
+
+## v0.13-simul-a19w — 20/12/2026 18:06 *(blur fechava antes de reenvio redundante em retrato)*
+- **APK:** `04_apks_e_chave/camera_ultra_simul_a19w.apk` (= `camera_ultra_atual_instalado.apk`).
+- **Fonte alterado:** `02_codigo_fonte/jv/cam/src/br/clone/Fx.java`.
+- **Mudanças aplicadas:**
+  - **Ordem garantida do blur de rotação (`simulBlurStart` / `simulBlurMaybeEnd`):**
+    1. Ao detectar `rotChanged`, chama `simulBlurStart(a)` **antes** de qualquer alteração de layout/buffer e agenda o `simulResizeUi` para `100 ms` depois (garantindo que o `PREVIEW_CHANGE` já esteja na tela antes do redimensionamento iniciar).
+    2. Rastreia `simulAnimBusy` (`AnimatorListenerAdapter` em `simulAnim`) e `simulOutPending` (limpo 80 ms após `setOutputSurface` concluir em `simulOutResend`). O blur só fecha (`pal.n()`) quando **ambos** terminam (com timeout máximo de segurança de `1500 ms`).
+    3. Em giros rápidos consecutivos, o blur permanece ativo sem re-disparar e o timeout é estendido até a última animação finalizar.
+- **Verificado no aparelho:** `adb install -r` com sucesso, sem `FATAL EXCEPTION` ou `VerifyError`.
+- **Não testado ainda:** giro rápido ida/volta na Gravação Simultânea.
+
+---
+
+## v0.13-simul-a19v — 20/12/2026 18:02 *(INSTALADO — aguardando teste de rotação rápida e retorno 4:3)*
+- **APK:** `04_apks_e_chave/camera_ultra_simul_a19v.apk` (= `camera_ultra_atual_instalado.apk`).
+- **Fonte alterado:** `02_codigo_fonte/jv/cam/src/br/clone/Fx.java`.
+- **Mudanças aplicadas:**
+  - **Saída para Foto 4:3 (`mode < 0`):** movido o bloco `if (mode < 0)` para fora de `if (simulSv != best || simulSvOrig == null || (mode >= 0 && appChanged))` (antes nunca entrava quando `mode == -1`, sobrescrevendo `1440x1920` com `1440x2560`).
+  - **Proteção contra corrupção de `simulSvOrig` durante `ValueAnimator` (`animBusy`):** se `simulAnim.isRunning()`, não trata o tamanho intermediário como `appChanged` (antes sobrescrevia `simulSvOrig` com `1469x1440` no meio da animação).
+  - **Orientação com `rot=1/3`:** quando `!displayPortrait`, usa `displayPortrait` (`false`) sem deixar o acelerômetro atrasado forçar "retrato rot=1".
+  - **Corrida de `simulOutResend` (`simulOutGen`):** cada chamada incrementa `simulOutGen`; threads antigas abortam após o `sleep` se já houver chamada mais nova.
+- **Verificado no aparelho:** `adb install -r` com sucesso, sem `FATAL EXCEPTION` ou `VerifyError`.
+- **Não testado ainda:** giro rápido ida/volta na horizontal e entrada/saída rápida para Foto 4:3.
+
+---
+
+## v0.13-simul-a19u — 20/12/2026 17:57 *(blur 750 ms ok; quebra na horizontal ao girar/voltar rápido e Foto 9:16 ao sair)*
+- **APK:** `04_apks_e_chave/camera_ultra_simul_a19u.apk` (= `camera_ultra_atual_instalado.apk`).
+- **Fonte alterado:** `02_codigo_fonte/jv/cam/src/br/clone/Fx.java`.
+- **Chave:** `debug.clone.simulblurms` (padrão `750` ms).
+- **Mudanças aplicadas:**
+  - **Blur de rotação em tela cheia por 750 ms (`Fx.simulBlur`):** expandido o `Rect` do `PREVIEW_CHANGE` para toda a `DecorView` (`0, 0, W, H`), aumentado o tempo para `750 ms` (cobrindo o `ValueAnimator` de 280 ms + `simulOutResend` de 350 ms em segundo plano) e cancelando callbacks pendentes se houver giro rápido consecutivo.
+  - **Remoção do círculo cinza residual (`Fx.simulHideDesc`):** além da view com `contentDescription="Controles rápidos"`, oculta também o `ViewGroup` pai quando for pequeno (`< 300 px`), removendo o fundo circular cinza vazio.
+- **Verificado no aparelho:** `adb install -r` com sucesso, sem `FATAL EXCEPTION` ou `VerifyError`.
+- **Não testado ainda pelo agente:** captura visual do círculo removido e giro físico com o blur de 750 ms.
+
+---
+
+## v0.13-simul-a19t — 20/12/2026 17:52 *(Modo Foto 4:3 ok; glitch na rotação por blur curto/parcial)*
+- **APK:** `04_apks_e_chave/camera_ultra_simul_a19t.apk` (= `camera_ultra_atual_instalado.apk`).
+- **Fonte alterado:** `02_codigo_fonte/jv/cam/src/br/clone/Fx.java`.
+- **Mudanças aplicadas:**
+  - **Fechamento do blur de rotação (`Fx.simulBlur`):** após iniciar `PreviewAnimationLayerView.v(PREVIEW_CHANGE, ...)`, agenda `pal.n()` (`hidePreviewAnimation`) em 350 ms para encerrar o blur suavemente (antes o blur ficava travado na tela porque `simulBlur` não reiniciava a câmera).
+  - **Retorno ao modo Foto 4:3 (`Fx.simulResizeUi`):** quando `mode < 0` (saindo da Gravação Simultânea), `appChanged` agora também compara `best.getWidth() != simulSvSet[0] || best.getHeight() != simulSvSet[1]`. Se o app já redimensionou a `SurfaceView` para 4:3 (`1440x1920`), apenas restaura o buffer e retorna sem sobrescrever para `1440x2560` (9:16).
+- **Verificado no aparelho:** `adb install -r` com sucesso, sem `FATAL EXCEPTION` ou `VerifyError`.
+- **Não testado ainda:** giro físico na Gravação Simultânea e saída para o modo Foto 4:3.
+
+---
+
+## v0.13-simul-a19s — 20/12/2026 17:48 *(blur de rotação travou aberto; Foto ficou 9:16 ao sair)*
+- **APK:** `04_apks_e_chave/camera_ultra_simul_a19s.apk` (= `camera_ultra_atual_instalado.apk`).
+- **Fonte alterado:** `02_codigo_fonte/jv/cam/src/br/clone/Fx.java`.
+- **Mudanças aplicadas:**
+  - **Correção da rotação horizontal (`Fx.simulResizeUi` / `simulAccelInit`):** a Activity da câmera é travada em retrato (`displayPortrait` sempre `true`), então `disagree` (`portrait != displayPortrait`) ficava `true` o tempo todo na horizontal e fazia `simulResizeUi` dar `return` antecipado sem nunca aplicar a geometria de paisagem (deixando o vídeo esticado). Removido o bloqueio `disagree`; agora `rotChanged` dispara `simulBlur` e segue para a animação/redimensionamento, além de acionar `simulResize` imediatamente no `onSensorChanged` do acelerômetro.
+- **Nota sobre LOG + Gravação Dupla (`a19r`):** confirmado pelo usuário que os vídeos já aparecem como LOG na Galeria para colorização. Como o MP4/Galeria usa um único `RecordingMode` (`26` = LOG vs `34` = Gravação Dupla), é um ou outro; com LOG ativo, grava `26` para liberar colorização.
+- **Verificado no aparelho:** aguardando resultado do `adb install -r` e teste físico de rotação.
+
+---
+
+## v0.13-simul-a19r — 20/12/2026 17:41 *(LOG na Galeria confirmado pelo usuário; rotação horizontal falhou)*
+- **APK:** `04_apks_e_chave/camera_ultra_simul_a19r.apk` (= `camera_ultra_atual_instalado.apk`).
+- **Fontes alteradas:** `02_codigo_fonte/jv/cam/src/br/clone/Fx.java`, `smali_classes2/d9/f.smali`, `smali_classes2/d9/v.smali`.
+- **Backups smali:** `02_codigo_fonte/smali_patches/d9_f.smali.antes_simul_logmeta.smali`, `02_codigo_fonte/smali_patches/d9_v.smali.antes_simul_logmeta.smali`.
+- **Mudanças aplicadas (inclui a19q):**
+  - **Metadados LOG na gravação (`RecordingMode = 26` / `0x1a`):** em `d9/v.smali` (antes de `if-eqz v16` que forçava `0x22` = 34 Dual Recording) e em `d9/f.smali` (`:goto_7`), quando `Fx.simulLogOn()` é verdadeiro no modo 42, força `Ld9/i;->m = 0x1a` (26 = Vídeo LOG) para o `MediaRecorder.semSetRecordingMode(26)` gravar os metadados LOG reconhecidos pela Galeria para colorização.
+  - **Animação de rotação (`Fx.simulBlur`):** removido o esticamento para `-1 x -1` em tela toda; durante `rotChanged` dispara o blur `PREVIEW_CHANGE` via `PreviewAnimationLayerManager.v` contido apenas no retângulo atual da prévia (`best.getLocationInWindow` + `width/height`).
+- **Verificado no aparelho:** `adb install -r` com sucesso, sem `FATAL EXCEPTION` ou `VerifyError`.
+- **Não testado ainda (usuário estava em outro app):** gravação real em LOG na Gravação Simultânea para confirmar colorização na Galeria e animação de rotação.
+
+---
+
+## v0.13-simul-a19p — 20/12/2026 17:33 *(INSTALADO — LOG e STAB verificados; rotação pendente de teste físico)*
+- **APK:** `04_apks_e_chave/camera_ultra_simul_a19p.apk` (= `camera_ultra_atual_instalado.apk`).
+- **Fontes alteradas:** `02_codigo_fonte/jv/cam/src/br/clone/Fx.java`, `smali_classes2/a9/k.smali`, `smali_classes2/s9/v.smali`.
+- **Backup smali:** `02_codigo_fonte/smali_patches/a9_k.smali.antes_simul_log.smali`.
+- **Mudanças aplicadas:**
+  - **Ativação real do LOG (`recording_dr_mode=log10`):**
+    - Em `a9/k.smali` (`z()Z`), quando `camera.q.c.B(facing)` retorna `false` no modo 42, consulta `Fx.simulLogOn()` (`LOG_VIDEO_INDICATOR == 1` no modo 42) para habilitar `Lw8/j.LOG` (`MODE_LOG10`).
+    - Em `Fx.stab`, o toque em `LOG_VIDEO_INDICATOR_MENU` no modo 42 alterna `LOG_VIDEO_INDICATOR`, zera `HLG_INDICATOR` quando LOG liga (mutuamente exclusivos em `x8/r.smali`), garante `LOG_VIDEO = 1`, atualiza os ícones via `qsUpdate` (`s9/v.D`) e chama `reopenSmooth`.
+  - **Botão Estabilização OFF/ON (`CLONE_STAB_FMENU`):** `Fx.qsPres` guarda a referência do `QuickSettingPresenter` (`s9/v.h`) e `qsUpdate` chama `s9/v.D(...)` para alternar visualmente o ícone entre cortado (`OFF`) e amarelo (`ON`).
+  - **Animação de rotação (`Fx.simulResizeUi`):** durante `disagree || rotChanged` estica a prévia para 9:16 completo (`-1 x -1`) e depois anima de `W x H` (corrigido `fw0`/`fh0` quando `lp.width <= 0`, que antes animava a partir de `-1`) para o tamanho adaptado.
+- **Verificado no S25 Ultra (`<SERIAL>`):**
+  - `adb install -r`: sucesso, sem `FATAL EXCEPTION` ou `VerifyError` no `logcat`.
+  - Estabilização: toque alternou `CLONE_STAB=0` (`sw-vdis=false`) com ícone cortado na captura de tela (`s5.png`).
+  - LOG: toque em `LOG` definiu `HLG_INDICATOR=0`, `LOG_VIDEO=1`, `LOG_VIDEO_INDICATOR=1` e `SessionConfig`/`Unihal` recebeu `recording_dr_mode=log10`.
+- **Não testado pelo agente:** giro físico do aparelho na Gravação Simultânea para validar a animação 9:16 → normal → adaptado e gravação real em LOG.
+
+---
+
+## v0.13-simul-a19o — 20/12/2026 17:20 *(INSTALADO E VERIFICADO NO S25 ULTRA)*
+- **APK:** `04_apks_e_chave/camera_ultra_simul_a19o.apk` (= `camera_ultra_atual_instalado.apk`).
+- **Fontes alteradas:** `02_codigo_fonte/jv/cam/src/br/clone/Fx.java`, `smali_classes2/s9/v.smali`, `smali_classes2/vc/r.smali`, `03_scripts_build/build_agy.ps1` (empacotamento `cls.jar` para evitar erro de linha de comando longa no `d8.bat`).
+- **Backups smali:** `02_codigo_fonte/smali_patches/s9_v.smali.antes_simul_qs.smali`, `02_codigo_fonte/smali_patches/vc_r.smali.antes_simul_qs.smali`.
+- **Chave:** `debug.clone.simul` (padrão `1`; `0` desliga).
+- **Mudanças aplicadas:**
+  - **Estabilização só Desligado/Suave (`CLONE_STAB_FMENU`):** `Fx.SIMUL_VIDEO_ADD` trocou `CLONE_STAB_MENU` por `CLONE_STAB_FMENU` (que tem apenas `CLONE_STAB_FOFF` e `CLONE_STAB_FDIG`, alternando em 1 toque sem abrir Super Estável / Trava de Horizonte) e agora sincroniza `CLONE_STAB` com `VIDEO_STABILISATION`.
+  - **Exposição (`EXPOSURE_VALUE_MENU`) visível na barra:** adicionado `EXPOSURE_VALUE_MENU` em `Fx.SIMUL_VIDEO_ADD`, criado `Fx.qsForceShow(j0)` e gancho em `s9/v.smali` (ramos MAIN e INDICATOR) para não ocultar o ícone quando `EXPOSURE_VALUE == 0` no modo 42.
+  - **Lanterna (`BACK_TORCH`) e LOG (`LOG_VIDEO_INDICATOR`) habilitados:** `DimController` (`vc/r.smali` método `d`) agora retorna antes de esmaecer quando `Fx.allowInSimul(f0)` é verdadeiro no modo 42.
+- **Verificado no S25 Ultra (`<SERIAL>`):**
+  - `adb install -r`: sucesso, sem `FATAL EXCEPTION` ou `VerifyError` no `logcat`.
+  - Captura de tela no modo 42 (`GRAVAÇÃO SIMULTÂNEA`): barra superior exibe `UHD 30`, `±0.0`, `HDR`, Lanterna (`BACK_TORCH_MENU`), Estabilização (`CLONE_STAB_FMENU`) e `LOG` (`LOG_VIDEO_INDICATOR_MENU`), todos habilitados (não esmaecidos).
+  - Toques testados no `logcat`: `BACK_TORCH_MENU` (`ON`/`AUTO`/`OFF`), `LOG_VIDEO_INDICATOR_MENU` (toggle), `CLONE_STAB_FMENU` (`CLONE_STAB=0` ↔ `1`), `EXPOSURE_VALUE_MENU` (abriu `exposure_value_slider` visível).
+  - **Não testado nesta rodada:** gravação real de vídeo com LOG/Lanterna/EV ativos e rotação física do aparelho durante a gravação.
+
+---
+
+## v0.13-simul-a19n — 20/12/2026 17:00 *(INSTALADO — NAO VERIFICADO NA TELA PELO AGENTE; APK atual instalado)*
+- **APK:** `04_apks_e_chave/camera_ultra_simul_a19n.apk` (= `camera_ultra_atual_instalado.apk`).
+- **Fonte:** `02_codigo_fonte/jv/cam/src/br/clone/Fx.java`.
+- **Correcoes sobre a a19m:**
+  - A resolucao da Gravacao Simultanea (`DUAL_RECORDING_V2_RESOLUTION_MENU`) tinha sido removida por um filtro `DUAL_RECORDING*` em `Fx.qsFilter`. Filtro retirado. Log antes: `tirados: DUAL_RECORDING_V2_RESOLUTION_MENU`.
+  - `Fx.qsFilter` na Simultanea passou a usar a propria lista do modo e acrescentar por nome os controles do video (`Fx.simulVideoControls`, `SIMUL_VIDEO_ADD`): `BACK_TORCH_MENU`, `CLONE_STAB_MENU`, `LOG_VIDEO_INDICATOR_MENU`, `HLG_INDICATOR_MENU`. Antes dependia de a lista do video ter sido aberta antes no mesmo processo (`qsVideoBar`), que foi removida.
+  - Diagnostico `Fx.diagState` (chave `debug.clone.diag`, padrao 1): registra por modo cada controle da barra com seu `f0` e o valor lido do estado (`sget`). Log: `CloneFix: diag: modo <n> <CONTROLE> f0=<F0> valor=<v>`.
+- **Achados do diagnostico (modo 42, 16:57):** `DUAL_RECORDING_V2_RESOLUTION_MENU` -> `CAMCORDER_DUAL_RECORDING_RESOLUTION` = 40; `DUAL_RECORDING_V2_SAVE_OPTION_MENU` -> `MULTI_RECORDING_SAVE_OPTION` = 1; `HLG_INDICATOR_MENU` -> `HLG_INDICATOR` = 1. O estado (`stRef`, metodos `d(f0)` e `V(valor,f0)`) e unico e compartilhado entre os modos. Nenhum log de modo 1 (video) apareceu: o video nao passou por `qsFilter` nessa sessao.
+- **Observado pelo usuario antes desta versao (16:57):** so ficou HDR; EV nao aparece; flash aparece mas nao clica; log aparece mas nao habilita; estabilizacao mostra Super e Trava (deveriam sair; deve ficar so Desligado e Suave); resolucao sumiu.
+- **Pendente:**
+  1. Confirmar na tela: resolucao, EV, flash, log e estabilizacao apos esta versao.
+  2. Ligar a Simultanea ao estado do video: EV (`EXPOSURE_VALUE`), flash (`BACK_FLASH`/torch), LOG e estabilizacao (`CLONE_STAB`) usando os `f0` do diagnostico.
+  3. Estabilizacao: limitar a Desligado/Suave no modo 42.
+  4. Animacao de rotacao: esticar a previa para 9:16 cheia, voltar ao tamanho normal, depois adaptar o formato. O blur nativo `PREVIEW_CHANGE` ainda nao foi usado.
+- **Como ler o estado no aparelho:** `adb logcat -d -s CloneFix | findstr "diag:"`. Chaves: `debug.clone.simul` (0 desliga o modo), `debug.clone.simulanim` (ms da animacao), `debug.clone.diag` (0 desliga o diagnostico).
+- **Nota:** o `publicar.ps1` de 16:49 fez um commit local `8cde121` no repo do site e o push falhou (erro 403). Nada foi publicado. Mantido como esta, a pedido.
 
 ## v0.13-simul-a19m — 20/12/2026 16:48 *(INSTALADO — NAO VERIFICADO NA TELA; APK atual instalado)*
 - **APK:** `04_apks_e_chave/camera_ultra_simul_a19m.apk` (= `camera_ultra_atual_instalado.apk`).
