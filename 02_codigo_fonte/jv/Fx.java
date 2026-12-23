@@ -24,8 +24,10 @@ public final class Fx {
     }
   }
 
-  // ---------- modo Macro (entrada FOOD do menu MAIS) ----------
+  // ---------- modo Macro (entrada FOOD do menu MAIS) + Focus Enhancer ----------
   public static volatile boolean macro = false;
+  public static volatile boolean focusEnhancerActive = false;
+  private static volatile float lastFeZoom = 1.0f;
   private static final ThreadLocal<Boolean> busy = new ThreadLocal<Boolean>();
   private static Float minFocus = null;
   private static Rect half = null;
@@ -34,10 +36,117 @@ public final class Fx {
   private static boolean booted = false;
   public static int boot(int m) { if (!booted) { booted = true; if (m == 42) { log("boot: modo 42 (dual) salvo -> Foto"); return 0; } } return m; }
   public static int mode(int m) {
+    feWanted = 0;
+    focusEnhancerActive = false;
+    if (m != 0) previewZoom(1.0f);
     if (m == 13) { macro = true; log("macro: ligado (FOOD -> Foto)"); return 0; }
     if (macro) log("macro: desligado (modo " + m + ")");
     macro = false;
     return m;
+  }
+
+  // Trava do Aprimoramento de Foco: com zoom >= 1.45x a troca automatica de lente congela o HAL (PCR timeout).
+  private static volatile int feWanted = 0;
+  private static volatile float feZoom = 1.0f;
+  private static final String FE_KEY = "samsung.android.control.adaptiveLensMode";
+
+  /** Chamado em u8.p.c para toda chave de captura. debug.clone.fezoom=0 desliga a trava. */
+  public static Object feReq(Object self, Object key, Object val) {
+    if (Caps.appMode != 0 || !(key instanceof CaptureRequest.Key) || Boolean.TRUE.equals(busy.get())) return val;
+    String n = ((CaptureRequest.Key<?>) key).getName();
+    if (n.equals(FE_KEY) && val instanceof Integer) {
+      feWanted = (Integer) val;
+      if (feWanted != 0 && feZoom >= 1.45f && prop("debug.clone.fezoom", 1f) != 0f) {
+        log("fe: bloqueado no zoom " + feZoom);
+        return Integer.valueOf(0);
+      }
+    } else if ((n.equals("samsung.android.scaler.zoomRatio") || n.equals("android.control.zoomRatio")) && val instanceof Float) {
+      boolean was = feZoom >= 1.45f;
+      feZoom = (Float) val;
+      boolean now = feZoom >= 1.45f;
+      if (was != now && feWanted != 0 && prop("debug.clone.fezoom", 1f) != 0f) {
+        try {
+          busy.set(Boolean.TRUE);
+          put(self, new CaptureRequest.Key<Integer>(FE_KEY, Integer.class), Integer.valueOf(now ? 0 : feWanted));
+          log("fe: zoom " + feZoom + " -> " + (now ? "desligado" : "religado"));
+        } finally { busy.set(Boolean.FALSE); }
+      }
+    }
+    return val;
+  }
+
+  public static void focusEnhancerState(int cond, int state) {
+    boolean on = (Caps.appMode == 0 && cond == 1 && state == 1);
+    if (on != focusEnhancerActive) {
+      focusEnhancerActive = on;
+      log("focusEnhancer: cond=" + cond + " state=" + state);
+    }
+  }
+
+  /** Modo Noturno / Focus Enhancer: lentes nao-1x (0.6x/3x/5x) com SuperNight (0x50..0x5F) ou Tetra SR (0x124) usam quadro unico para evitar SIGSEGV/SIGABRT no RAW_CAPTURE 4000x3000. */
+  public static void nightPatch(Object dsInfo) {
+    if (dsInfo == null) return;
+    try {
+      Class<?> c = dsInfo.getClass();
+      int a = c.getField("a").getInt(dsInfo);
+      int b = c.getField("b").getInt(dsInfo);
+      int mode = b & 0xFFFF;
+      int modeA = a & 0xFFFF;
+      boolean isNight = (mode >= 0x50 && mode <= 0x5F) || (modeA >= 0x50 && modeA <= 0x5F);
+      boolean isTetraSr = (mode == 0x124 || modeA == 0x124);
+      if (!isNight && !isTetraSr) return;
+      Object phys = c.getField("e").get(dsInfo);
+      if (phys != null && !"56".equals(phys.toString())) {
+        c.getField("a").setInt(dsInfo, 0);
+        c.getField("b").setInt(dsInfo, 0);
+        c.getField("c").setInt(dsInfo, 0);
+        log("noite/macro: lente nao-1x (phys=" + phys + ", mode=0x" + Integer.toHexString(mode) + ") -> quadro unico");
+      }
+    } catch (Throwable ignored) {}
+  }
+
+  public static boolean nightSingle(Object dsInfo) {
+    return false;
+  }
+
+  private static volatile float lastPreviewZoom = 1.0f;
+  private static java.lang.ref.WeakReference<android.view.View> previewSvRef;
+  /** Zoom > 15x no modo Foto: o HAL limita a previa em 15x; escala a SurfaceView proporcionalmente. */
+  public static void previewZoom(final float zoom) {
+    final float target = (Caps.appMode == 0 && zoom > 15.0f) ? (zoom / 15.0f) : 1.0f;
+    if (Math.abs(target - lastPreviewZoom) < 0.005f) return;
+    lastPreviewZoom = target;
+    simulBlurH.post(new Runnable() { public void run() {
+      try {
+        android.app.Activity act = (lastCam instanceof android.app.Activity) ? (android.app.Activity) lastCam : null;
+        if (act == null) return;
+        android.view.View sv = previewSvRef == null ? null : previewSvRef.get();
+        if (sv == null || !sv.isAttachedToWindow()) {
+          int id = act.getResources().getIdentifier("camera_preview", "id", act.getPackageName());
+          sv = id != 0 ? act.findViewById(id) : null;
+          if (sv == null) {
+            java.util.ArrayList<android.view.View> list = new java.util.ArrayList<android.view.View>();
+            svFind(act.getWindow().getDecorView(), list);
+            if (!list.isEmpty()) sv = list.get(0);
+          }
+          if (sv != null) previewSvRef = new java.lang.ref.WeakReference<android.view.View>(sv);
+        }
+        if (sv == null) return;
+        if (target > 1.001f) {
+          int w = sv.getWidth(), h = sv.getHeight();
+          sv.setScaleX(target);
+          sv.setScaleY(target);
+          if (w > 0 && h > 0) {
+            int cw = Math.max(1, (int) (w / target)), ch = Math.max(1, (int) (h / target));
+            sv.setClipBounds(new android.graphics.Rect((w - cw) / 2, (h - ch) / 2, (w + cw) / 2, (h + ch) / 2));
+          }
+        } else {
+          sv.setScaleX(1.0f);
+          sv.setScaleY(1.0f);
+          sv.setClipBounds(null);
+        }
+      } catch (Throwable ignored) {}
+    }});
   }
 
   private static void probe() {
@@ -1142,8 +1251,7 @@ public final class Fx {
     if (j0 == null) return false;
     String n = String.valueOf(j0);
     if ((Caps.appMode == 0 || Caps.appMode == 42) && "LAUNCH_SETTING_ACTIVITY".equals(n) && prop("debug.clone.hideqsbtn", 1f) != 0f) return true;
-    if (Caps.appMode == 0 && ("BACK_PHOTO_WHITE_BALANCE_MENU".equals(n)
-        || ("PICTURE_FORMAT_INDICATOR_MENU".equals(n) && isRawSet()))) return true;
+    if (Caps.appMode == 0 && "BACK_PHOTO_WHITE_BALANCE_MENU".equals(n)) return true;
     if (prop("debug.clone.simul", 1f) == 0f || Caps.appMode != 42) return false;
     for (String s : SIMUL_VIDEO_ADD) if (s.equals(n)) return true;
     return false;
@@ -1187,6 +1295,10 @@ public final class Fx {
       for (String[] g : QS_HIDE) if (!Ocultos.on(g[0])) for (int i = 1; i < g.length; i++) hide.add(g[i]);
       for (String h : RATIO_BAR) hide.add(h);
       if (prop("debug.clone.photoratio", 1f) != 0f) hide.add("BACK_CAMERA_PICTURE_RATIO_MENU");
+      if (Caps.appMode == 0) {
+        hide.add("PICTURE_FORMAT_INDICATOR_MENU");
+        hide.add("PICTURE_FORMAT_INDICATOR");
+      }
       boolean simul = prop("debug.clone.simul", 1f) != 0f && Caps.appMode == 42;
       if (simul) for (String h : SIMUL_BAR) hide.add(h);
       StringBuilder all = new StringBuilder(), cut = new StringBuilder();
@@ -1202,7 +1314,6 @@ public final class Fx {
         try {
           Class j0 = Class.forName("l9.j0");
           if (all.indexOf("BACK_PHOTO_WHITE_BALANCE_MENU") < 0) out.add(Enum.valueOf(j0, "BACK_PHOTO_WHITE_BALANCE_MENU"));
-          if (isRawSet() && all.indexOf("PICTURE_FORMAT_INDICATOR_MENU") < 0) out.add(Enum.valueOf(j0, "PICTURE_FORMAT_INDICATOR_MENU"));
         } catch (Throwable ignored) {}
       }
       if ((Caps.appMode == 0 || Caps.appMode == 42) && prop("debug.clone.hideqsbtn", 1f) != 0f
@@ -1214,7 +1325,10 @@ public final class Fx {
         } catch (Throwable ignored) {}
       }
       boolean backPhoto = Caps.appMode == 0 && all.indexOf("BACK_FLASH_MENU") >= 0;
-      boolean wantRawBar = backPhoto && isRawActive() && prop("debug.clone.rawphys", 1f) != 0f;
+      boolean wantRawBar = false;
+      if (Caps.appMode == 0 && isRawActive() && stRef.get() != null) {
+        try { sset(stRef.get(), fenum("PICTURE_FORMAT_INDICATOR"), 0); } catch (Throwable ignored) {}
+      }
       if (wantRawBar != rawPhysLastBar) {
         rawPhysLastBar = wantRawBar;
         if (!wantRawBar && rawPhysLens != 0) {
@@ -1251,6 +1365,10 @@ public final class Fx {
       for (String[] g : QS_HIDE) if (!Ocultos.on(g[0])) for (int i = 1; i < g.length; i++) hide.add(g[i]);
       for (String h : RATIO_BAR) hide.add(h);
       if (prop("debug.clone.photoratio", 1f) != 0f) hide.add("BACK_CAMERA_PICTURE_RATIO_MENU");
+      if (Caps.appMode == 0) {
+        hide.add("PICTURE_FORMAT_INDICATOR_MENU");
+        hide.add("PICTURE_FORMAT_INDICATOR");
+      }
       java.util.ArrayList<Object> out = null;
       StringBuilder all = new StringBuilder(), cut = new StringBuilder();
       for (int i = 0; i < l.size(); i++) {
@@ -1278,7 +1396,10 @@ public final class Fx {
         }
       }
       boolean backPhoto = Caps.appMode == 0 && all.indexOf("BACK_FLASH_MENU") >= 0;
-      boolean wantRawBar = backPhoto && isRawActive() && prop("debug.clone.rawphys", 1f) != 0f;
+      boolean wantRawBar = false;
+      if (Caps.appMode == 0 && isRawActive() && stRef.get() != null) {
+        try { sset(stRef.get(), fenum("PICTURE_FORMAT_INDICATOR"), 0); } catch (Throwable ignored) {}
+      }
       if (wantRawBar != rawPhysLastBar) {
         rawPhysLastBar = wantRawBar;
         if (!wantRawBar && rawPhysLens != 0) {
@@ -4383,9 +4504,61 @@ for (int row = 0; row < 2; row++) {
   private static boolean rawPhysLastBar = false;
   private static java.lang.ref.WeakReference<Object> rawZoomLv = new java.lang.ref.WeakReference<Object>(null);
   private static java.util.List rawZoomOrigList = null;
+  private static android.graphics.Bitmap proBtnBmp = null;
+  private static android.graphics.Bitmap getProBtnBmp() {
+    if (proBtnBmp != null) return proBtnBmp;
+    int s = 96;
+    android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(s, s, android.graphics.Bitmap.Config.ARGB_8888);
+    android.graphics.Canvas c = new android.graphics.Canvas(b);
+    android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+    p.setColor(0xFFFFFFFF);
+    p.setStyle(android.graphics.Paint.Style.STROKE);
+    p.setStrokeWidth(4.5f);
+    c.drawRoundRect(new android.graphics.RectF(10f, 24f, s - 10f, s - 24f), 14f, 14f, p);
+    p.setStyle(android.graphics.Paint.Style.FILL);
+    p.setTextAlign(android.graphics.Paint.Align.CENTER);
+    p.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+    p.setTextSize(28f);
+    android.graphics.Paint.FontMetrics fm = p.getFontMetrics();
+    float y = (s / 2f) - ((fm.ascent + fm.descent) / 2f);
+    c.drawText("PRO", s / 2f, y, p);
+    proBtnBmp = b;
+    return b;
+  }
+  public static void qsProButton(Object holder) {
+    try {
+      if (Caps.appMode != 0 || prop("debug.clone.probtn", 1f) == 0f || holder == null) return;
+      Object item = dfield(holder, "g");
+      if (item == null || !"PICTURE_FORMAT_INDICATOR_MENU".equals(String.valueOf(dfield(item, "a")))) return;
+      Object ivObj = dfield(holder, "b");
+      if (ivObj instanceof android.widget.ImageView) {
+        android.widget.ImageView iv = (android.widget.ImageView) ivObj;
+        iv.setImageDrawable(new android.graphics.drawable.BitmapDrawable(iv.getResources(), getProBtnBmp()));
+        iv.setColorFilter(null);
+        iv.setContentDescription("Modo Pro");
+      }
+      Object rootObj = dfield(holder, "itemView");
+      if (rootObj instanceof android.view.View) {
+        android.view.View rv = (android.view.View) rootObj;
+        rv.setContentDescription("Modo Pro");
+        if (android.os.Build.VERSION.SDK_INT >= 30) rv.setStateDescription("");
+      }
+    } catch (Throwable ignored) {}
+  }
+  public static boolean qsTapPro(Object cam, Object j0) {
+    try {
+      if (Caps.appMode == 0 && j0 != null && "PICTURE_FORMAT_INDICATOR_MENU".equals(String.valueOf(j0))
+          && prop("debug.clone.probtn", 1f) != 0f && cam != null) {
+        log("probtn: abrindo modo Pro");
+        cam.getClass().getMethod("x", int.class, boolean.class).invoke(cam, 3, false);
+        return true;
+      }
+    } catch (Throwable t) { log("probtn: erro " + t); }
+    return false;
+  }
   public static boolean rawPhysActive() {
-    if (Caps.appMode != 0 || prop("debug.clone.rawphys", 1f) == 0f) return false;
-    return rawPhysLens != 0 || ((int) prop("debug.clone.rawlens", 0f)) != 0;
+    rawPhysLens = 0;
+    return false;
   }
   private static boolean isRawActive() {
     try {
@@ -4395,9 +4568,7 @@ for (int row = 0; row < 2; row++) {
     return false;
   }
   private static boolean rawZoomMode() {
-    if (Caps.appMode != 0 || prop("debug.clone.rawphys", 1f) == 0f) return false;
-    if ("1".equals(Caps.cam) || "3".equals(Caps.cam)) return false;
-    return isRawActive();
+    return false;
   }
   private static void refreshZoomChildren(android.view.View v) {
     if (v == null) return;
@@ -4549,6 +4720,15 @@ for (int row = 0; row < 2; row++) {
       }
     } catch (Throwable t) { log("rawphys: erro select " + t); }
   }
+  public static void rawPhysTrim(java.util.List list) {
+    try {
+      if (rawZoomMode() && list != null && list.size() > 1) {
+        int n = list.size();
+        while (list.size() > 1) list.remove(list.size() - 1);
+        log("rawphys: HDR " + n + " -> 1 quadro RAW");
+      }
+    } catch (Throwable ignored) {}
+  }
   public static void rawPhysZero(Object reqOpts) {
     try {
       if (!(rawPhysActive() || rawZoomMode()) || reqOpts == null) return;
@@ -4564,7 +4744,7 @@ for (int row = 0; row < 2; row++) {
         if (kn.contains("dynamicshot")) {
           if (val instanceof Long) { newMap.put(kObj, Long.valueOf(0L)); log("rawphys: zeradoL " + kn); }
           else if (val instanceof Integer) { newMap.put(kObj, Integer.valueOf(0)); log("rawphys: zerado " + kn); }
-        } else if (kn.endsWith("capturephysicalid")) {
+        } else if (rawPhysActive() && kn.endsWith("capturephysicalid")) {
           newMap.remove(kObj);
           log("rawphys: removido " + kn);
         }
@@ -4577,8 +4757,7 @@ for (int row = 0; row < 2; row++) {
     try {
       if (rawPhysActive() && cap != null) {
         String cid = String.valueOf(cap.getClass().getMethod("a").invoke(cap));
-        log("rawphys: rawPhysList cid=" + cid + " orig=" + list);
-        boolean force4080 = "2".equals(cid) || "5".equals(cid) || "0".equals(cid);
+        boolean force4080 = "2".equals(cid) || (("5".equals(cid) || "0".equals(cid)) && (rawPhysLens == 2 || rawPhysLens == 3));
         if (force4080 || ((list == null || list.isEmpty()) && ("6".equals(cid) || "7".equals(cid)))) {
           android.util.Size sz = force4080 ? new android.util.Size(4080, 3060) : new android.util.Size(4000, 3000);
           Class<?> spmC = Class.forName("com.samsung.android.camera.core2.container.SensorPixelMode");
@@ -4613,7 +4792,7 @@ for (int row = 0; row < 2; row++) {
         if (p != 0) lens = p;
         if (lens >= 1 && lens <= 4) {
           Class xc = Class.forName("l9.x");
-          String xn = lens == 1 ? "BACK_WIDE" : "BACK_TELE";
+          String xn = lens == 1 ? "BACK_WIDE" : lens == 4 ? "BACK_SEAMLESS_ZOOM" : "BACK_TELE";
           Object res = Enum.valueOf(xc, xn);
           log("rawphys: " + origCamId + " -> " + res);
           return res;

@@ -24,8 +24,10 @@ public final class Fx {
     }
   }
 
-  // ---------- modo Macro (entrada FOOD do menu MAIS) ----------
+  // ---------- modo Macro (entrada FOOD do menu MAIS) + Focus Enhancer ----------
   public static volatile boolean macro = false;
+  public static volatile boolean focusEnhancerActive = false;
+  private static volatile float lastFeZoom = 1.0f;
   private static final ThreadLocal<Boolean> busy = new ThreadLocal<Boolean>();
   private static Float minFocus = null;
   private static Rect half = null;
@@ -34,10 +36,117 @@ public final class Fx {
   private static boolean booted = false;
   public static int boot(int m) { if (!booted) { booted = true; if (m == 42) { log("boot: modo 42 (dual) salvo -> Foto"); return 0; } } return m; }
   public static int mode(int m) {
+    feWanted = 0;
+    focusEnhancerActive = false;
+    if (m != 0) previewZoom(1.0f);
     if (m == 13) { macro = true; log("macro: ligado (FOOD -> Foto)"); return 0; }
     if (macro) log("macro: desligado (modo " + m + ")");
     macro = false;
     return m;
+  }
+
+  // Trava do Aprimoramento de Foco: com zoom >= 1.45x a troca automatica de lente congela o HAL (PCR timeout).
+  private static volatile int feWanted = 0;
+  private static volatile float feZoom = 1.0f;
+  private static final String FE_KEY = "samsung.android.control.adaptiveLensMode";
+
+  /** Chamado em u8.p.c para toda chave de captura. debug.clone.fezoom=0 desliga a trava. */
+  public static Object feReq(Object self, Object key, Object val) {
+    if (Caps.appMode != 0 || !(key instanceof CaptureRequest.Key) || Boolean.TRUE.equals(busy.get())) return val;
+    String n = ((CaptureRequest.Key<?>) key).getName();
+    if (n.equals(FE_KEY) && val instanceof Integer) {
+      feWanted = (Integer) val;
+      if (feWanted != 0 && feZoom >= 1.45f && prop("debug.clone.fezoom", 1f) != 0f) {
+        log("fe: bloqueado no zoom " + feZoom);
+        return Integer.valueOf(0);
+      }
+    } else if ((n.equals("samsung.android.scaler.zoomRatio") || n.equals("android.control.zoomRatio")) && val instanceof Float) {
+      boolean was = feZoom >= 1.45f;
+      feZoom = (Float) val;
+      boolean now = feZoom >= 1.45f;
+      if (was != now && feWanted != 0 && prop("debug.clone.fezoom", 1f) != 0f) {
+        try {
+          busy.set(Boolean.TRUE);
+          put(self, new CaptureRequest.Key<Integer>(FE_KEY, Integer.class), Integer.valueOf(now ? 0 : feWanted));
+          log("fe: zoom " + feZoom + " -> " + (now ? "desligado" : "religado"));
+        } finally { busy.set(Boolean.FALSE); }
+      }
+    }
+    return val;
+  }
+
+  public static void focusEnhancerState(int cond, int state) {
+    boolean on = (Caps.appMode == 0 && cond == 1 && state == 1);
+    if (on != focusEnhancerActive) {
+      focusEnhancerActive = on;
+      log("focusEnhancer: cond=" + cond + " state=" + state);
+    }
+  }
+
+  /** Modo Noturno / Focus Enhancer: lentes nao-1x (0.6x/3x/5x) com SuperNight (0x50..0x5F) ou Tetra SR (0x124) usam quadro unico para evitar SIGSEGV/SIGABRT no RAW_CAPTURE 4000x3000. */
+  public static void nightPatch(Object dsInfo) {
+    if (dsInfo == null) return;
+    try {
+      Class<?> c = dsInfo.getClass();
+      int a = c.getField("a").getInt(dsInfo);
+      int b = c.getField("b").getInt(dsInfo);
+      int mode = b & 0xFFFF;
+      int modeA = a & 0xFFFF;
+      boolean isNight = (mode >= 0x50 && mode <= 0x5F) || (modeA >= 0x50 && modeA <= 0x5F);
+      boolean isTetraSr = (mode == 0x124 || modeA == 0x124);
+      if (!isNight && !isTetraSr) return;
+      Object phys = c.getField("e").get(dsInfo);
+      if (phys != null && !"56".equals(phys.toString())) {
+        c.getField("a").setInt(dsInfo, 0);
+        c.getField("b").setInt(dsInfo, 0);
+        c.getField("c").setInt(dsInfo, 0);
+        log("noite/macro: lente nao-1x (phys=" + phys + ", mode=0x" + Integer.toHexString(mode) + ") -> quadro unico");
+      }
+    } catch (Throwable ignored) {}
+  }
+
+  public static boolean nightSingle(Object dsInfo) {
+    return false;
+  }
+
+  private static volatile float lastPreviewZoom = 1.0f;
+  private static java.lang.ref.WeakReference<android.view.View> previewSvRef;
+  /** Zoom > 15x no modo Foto: o HAL limita a previa em 15x; escala a SurfaceView proporcionalmente. */
+  public static void previewZoom(final float zoom) {
+    final float target = (Caps.appMode == 0 && zoom > 15.0f) ? (zoom / 15.0f) : 1.0f;
+    if (Math.abs(target - lastPreviewZoom) < 0.005f) return;
+    lastPreviewZoom = target;
+    simulBlurH.post(new Runnable() { public void run() {
+      try {
+        android.app.Activity act = (lastCam instanceof android.app.Activity) ? (android.app.Activity) lastCam : null;
+        if (act == null) return;
+        android.view.View sv = previewSvRef == null ? null : previewSvRef.get();
+        if (sv == null || !sv.isAttachedToWindow()) {
+          int id = act.getResources().getIdentifier("camera_preview", "id", act.getPackageName());
+          sv = id != 0 ? act.findViewById(id) : null;
+          if (sv == null) {
+            java.util.ArrayList<android.view.View> list = new java.util.ArrayList<android.view.View>();
+            svFind(act.getWindow().getDecorView(), list);
+            if (!list.isEmpty()) sv = list.get(0);
+          }
+          if (sv != null) previewSvRef = new java.lang.ref.WeakReference<android.view.View>(sv);
+        }
+        if (sv == null) return;
+        if (target > 1.001f) {
+          int w = sv.getWidth(), h = sv.getHeight();
+          sv.setScaleX(target);
+          sv.setScaleY(target);
+          if (w > 0 && h > 0) {
+            int cw = Math.max(1, (int) (w / target)), ch = Math.max(1, (int) (h / target));
+            sv.setClipBounds(new android.graphics.Rect((w - cw) / 2, (h - ch) / 2, (w + cw) / 2, (h + ch) / 2));
+          }
+        } else {
+          sv.setScaleX(1.0f);
+          sv.setScaleY(1.0f);
+          sv.setClipBounds(null);
+        }
+      } catch (Throwable ignored) {}
+    }});
   }
 
   private static void probe() {
@@ -1142,8 +1251,7 @@ public final class Fx {
     if (j0 == null) return false;
     String n = String.valueOf(j0);
     if ((Caps.appMode == 0 || Caps.appMode == 42) && "LAUNCH_SETTING_ACTIVITY".equals(n) && prop("debug.clone.hideqsbtn", 1f) != 0f) return true;
-    if (Caps.appMode == 0 && ("BACK_PHOTO_WHITE_BALANCE_MENU".equals(n)
-        || ("PICTURE_FORMAT_INDICATOR_MENU".equals(n) && isRawSet()))) return true;
+    if (Caps.appMode == 0 && "BACK_PHOTO_WHITE_BALANCE_MENU".equals(n)) return true;
     if (prop("debug.clone.simul", 1f) == 0f || Caps.appMode != 42) return false;
     for (String s : SIMUL_VIDEO_ADD) if (s.equals(n)) return true;
     return false;
@@ -1186,6 +1294,11 @@ public final class Fx {
       java.util.HashSet<String> hide = new java.util.HashSet<String>();
       for (String[] g : QS_HIDE) if (!Ocultos.on(g[0])) for (int i = 1; i < g.length; i++) hide.add(g[i]);
       for (String h : RATIO_BAR) hide.add(h);
+      if (prop("debug.clone.photoratio", 1f) != 0f) hide.add("BACK_CAMERA_PICTURE_RATIO_MENU");
+      if (Caps.appMode == 0) {
+        hide.add("PICTURE_FORMAT_INDICATOR_MENU");
+        hide.add("PICTURE_FORMAT_INDICATOR");
+      }
       boolean simul = prop("debug.clone.simul", 1f) != 0f && Caps.appMode == 42;
       if (simul) for (String h : SIMUL_BAR) hide.add(h);
       StringBuilder all = new StringBuilder(), cut = new StringBuilder();
@@ -1201,7 +1314,6 @@ public final class Fx {
         try {
           Class j0 = Class.forName("l9.j0");
           if (all.indexOf("BACK_PHOTO_WHITE_BALANCE_MENU") < 0) out.add(Enum.valueOf(j0, "BACK_PHOTO_WHITE_BALANCE_MENU"));
-          if (isRawSet() && all.indexOf("PICTURE_FORMAT_INDICATOR_MENU") < 0) out.add(Enum.valueOf(j0, "PICTURE_FORMAT_INDICATOR_MENU"));
         } catch (Throwable ignored) {}
       }
       if ((Caps.appMode == 0 || Caps.appMode == 42) && prop("debug.clone.hideqsbtn", 1f) != 0f
@@ -1211,6 +1323,23 @@ public final class Fx {
           Class j0 = Class.forName("l9.j0");
           out.add(0, Enum.valueOf(j0, "LAUNCH_SETTING_ACTIVITY"));
         } catch (Throwable ignored) {}
+      }
+      boolean backPhoto = Caps.appMode == 0 && all.indexOf("BACK_FLASH_MENU") >= 0;
+      boolean wantRawBar = false;
+      if (Caps.appMode == 0 && isRawActive() && stRef.get() != null) {
+        try { sset(stRef.get(), fenum("PICTURE_FORMAT_INDICATOR"), 0); } catch (Throwable ignored) {}
+      }
+      if (wantRawBar != rawPhysLastBar) {
+        rawPhysLastBar = wantRawBar;
+        if (!wantRawBar && rawPhysLens != 0) {
+          rawPhysLens = 0;
+          if (lastCam != null) smoothReopen(lastCam);
+        } else if (wantRawBar) {
+          rawPhysLens = 3;
+          rawPhysLastZoom = 1000;
+          if (lastCam != null) smoothReopen(lastCam);
+        }
+        if (backPhoto) rawZoomRefresh();
       }
       String sig = all.toString();
       if (!sig.equals(qsLast)) { qsLast = sig; log("ocultos: barra " + sig + (cut.length() > 0 ? "| tirados: " + cut : "")); }
@@ -1235,6 +1364,11 @@ public final class Fx {
       java.util.HashSet<String> hide = new java.util.HashSet<String>();
       for (String[] g : QS_HIDE) if (!Ocultos.on(g[0])) for (int i = 1; i < g.length; i++) hide.add(g[i]);
       for (String h : RATIO_BAR) hide.add(h);
+      if (prop("debug.clone.photoratio", 1f) != 0f) hide.add("BACK_CAMERA_PICTURE_RATIO_MENU");
+      if (Caps.appMode == 0) {
+        hide.add("PICTURE_FORMAT_INDICATOR_MENU");
+        hide.add("PICTURE_FORMAT_INDICATOR");
+      }
       java.util.ArrayList<Object> out = null;
       StringBuilder all = new StringBuilder(), cut = new StringBuilder();
       for (int i = 0; i < l.size(); i++) {
@@ -1260,6 +1394,23 @@ public final class Fx {
           res.add(o);
           have.add(n);
         }
+      }
+      boolean backPhoto = Caps.appMode == 0 && all.indexOf("BACK_FLASH_MENU") >= 0;
+      boolean wantRawBar = false;
+      if (Caps.appMode == 0 && isRawActive() && stRef.get() != null) {
+        try { sset(stRef.get(), fenum("PICTURE_FORMAT_INDICATOR"), 0); } catch (Throwable ignored) {}
+      }
+      if (wantRawBar != rawPhysLastBar) {
+        rawPhysLastBar = wantRawBar;
+        if (!wantRawBar && rawPhysLens != 0) {
+          rawPhysLens = 0;
+          if (lastCam != null) smoothReopen(lastCam);
+        } else if (wantRawBar) {
+          rawPhysLens = 3;
+          rawPhysLastZoom = 1000;
+          if (lastCam != null) smoothReopen(lastCam);
+        }
+        if (backPhoto) rawZoomRefresh();
       }
       String sig = all.toString();
       if (qsSeen.add(sig)) log("ocultos: lista " + sig + (cut.length() > 0 ? "| tirados: " + cut : ""));
@@ -1836,6 +1987,8 @@ public final class Fx {
         }});
       }
     }
+    if (oldM != newM) dismissPhotoMenu();
+    if (newM != 0 && rawPhysLens != 0) rawPhysLens = 0;
   }
 
   /** u8/a.g(Ll9/x): no modo 2 traseiras, abre apenas a camera 0 (this.e = 1) e arma a barreira para o Maker B. */
@@ -4347,6 +4500,308 @@ for (int row = 0; row < 2; row++) {
     return streamInfo;
   }
 
+  public static int rawPhysLens = 0; // 0=normal(0), 1=UW(2), 2=T3(6), 3=1x(BACK_NORMAL), 4=5x(BACK_SECOND_TELE)
+  private static boolean rawPhysLastBar = false;
+  private static java.lang.ref.WeakReference<Object> rawZoomLv = new java.lang.ref.WeakReference<Object>(null);
+  private static java.util.List rawZoomOrigList = null;
+  private static android.graphics.Bitmap proBtnBmp = null;
+  private static android.graphics.Bitmap getProBtnBmp() {
+    if (proBtnBmp != null) return proBtnBmp;
+    int s = 96;
+    android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(s, s, android.graphics.Bitmap.Config.ARGB_8888);
+    android.graphics.Canvas c = new android.graphics.Canvas(b);
+    android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+    p.setColor(0xFFFFFFFF);
+    p.setStyle(android.graphics.Paint.Style.STROKE);
+    p.setStrokeWidth(4.5f);
+    c.drawRoundRect(new android.graphics.RectF(10f, 24f, s - 10f, s - 24f), 14f, 14f, p);
+    p.setStyle(android.graphics.Paint.Style.FILL);
+    p.setTextAlign(android.graphics.Paint.Align.CENTER);
+    p.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+    p.setTextSize(28f);
+    android.graphics.Paint.FontMetrics fm = p.getFontMetrics();
+    float y = (s / 2f) - ((fm.ascent + fm.descent) / 2f);
+    c.drawText("PRO", s / 2f, y, p);
+    proBtnBmp = b;
+    return b;
+  }
+  public static void qsProButton(Object holder) {
+    try {
+      if (Caps.appMode != 0 || prop("debug.clone.probtn", 1f) == 0f || holder == null) return;
+      Object item = dfield(holder, "g");
+      if (item == null || !"PICTURE_FORMAT_INDICATOR_MENU".equals(String.valueOf(dfield(item, "a")))) return;
+      Object ivObj = dfield(holder, "b");
+      if (ivObj instanceof android.widget.ImageView) {
+        android.widget.ImageView iv = (android.widget.ImageView) ivObj;
+        iv.setImageDrawable(new android.graphics.drawable.BitmapDrawable(iv.getResources(), getProBtnBmp()));
+        iv.setColorFilter(null);
+        iv.setContentDescription("Modo Pro");
+      }
+      Object rootObj = dfield(holder, "itemView");
+      if (rootObj instanceof android.view.View) {
+        android.view.View rv = (android.view.View) rootObj;
+        rv.setContentDescription("Modo Pro");
+        if (android.os.Build.VERSION.SDK_INT >= 30) rv.setStateDescription("");
+      }
+    } catch (Throwable ignored) {}
+  }
+  public static boolean qsTapPro(Object cam, Object j0) {
+    try {
+      if (Caps.appMode == 0 && j0 != null && "PICTURE_FORMAT_INDICATOR_MENU".equals(String.valueOf(j0))
+          && prop("debug.clone.probtn", 1f) != 0f && cam != null) {
+        log("probtn: abrindo modo Pro");
+        cam.getClass().getMethod("x", int.class, boolean.class).invoke(cam, 3, false);
+        return true;
+      }
+    } catch (Throwable t) { log("probtn: erro " + t); }
+    return false;
+  }
+  public static boolean rawPhysActive() {
+    rawPhysLens = 0;
+    return false;
+  }
+  private static boolean isRawActive() {
+    try {
+      Object st = stRef.get();
+      if (st != null) return sget(st, fenum("PICTURE_FORMAT_INDICATOR")) != 0;
+    } catch (Throwable ignored) {}
+    return false;
+  }
+  private static boolean rawZoomMode() {
+    return false;
+  }
+  private static void refreshZoomChildren(android.view.View v) {
+    if (v == null) return;
+    if ("com.sec.android.app.camera.layer.keyscreen.zoom.widget.ZoomLensTextButton".equals(v.getClass().getName())) {
+      rawZoomBtnText(v);
+      boolean sel = rawZoomBtnSel(v, v.isSelected());
+      if (v.isSelected() != sel) v.setSelected(sel);
+      return;
+    }
+    if (v instanceof android.view.ViewGroup) {
+      android.view.ViewGroup g = (android.view.ViewGroup) v;
+      for (int i = 0; i < g.getChildCount(); i++) refreshZoomChildren(g.getChildAt(i));
+    }
+  }
+  public static void rawZoomRefresh() {
+    try {
+      final Object lv = rawZoomLv.get();
+      final java.util.List orig = rawZoomOrigList;
+      if (!(lv instanceof android.view.View) || orig == null) return;
+      ((android.view.View) lv).postDelayed(new Runnable() { public void run() {
+        try {
+          Object ad = lv.getClass().getMethod("getAdapter").invoke(lv);
+          if (ad != null) {
+            java.util.List nl = rawZoomUiList(lv, orig);
+            ad.getClass().getMethod("submitList", java.util.List.class).invoke(ad, nl);
+            log("rawphys: barra zoom atualizada (" + nl.size() + " itens)");
+          }
+          refreshZoomChildren((android.view.View) lv);
+        } catch (Throwable t) { log("rawphys: erro refresh " + t); }
+      }}, 60L);
+    } catch (Throwable ignored) {}
+  }
+  @SuppressWarnings({"rawtypes", "unchecked"})
+  public static java.util.List rawZoomUiList(Object lv, java.util.List list) {
+    try {
+      if (lv != null) rawZoomLv = new java.lang.ref.WeakReference<Object>(lv);
+      if (list == null || list.isEmpty()) return list;
+      boolean hasBackZoom = false;
+      for (Object o : list) {
+        Object a = dfield(o, "a");
+        if (String.valueOf(a).startsWith("BACK_CAMERA_ZOOM_")) { hasBackZoom = true; break; }
+      }
+      if (!hasBackZoom) return list;
+      rawZoomOrigList = new java.util.ArrayList(list);
+      if (!rawZoomMode()) return list;
+      Class<?> j0 = Class.forName("l9.j0");
+      Class<?> w9e = Class.forName("w9.e");
+      java.lang.reflect.Constructor<?> ctor = w9e.getConstructor(int.class, j0);
+      java.util.ArrayList out = new java.util.ArrayList(4);
+      out.add(ctor.newInstance(600, Enum.valueOf((Class) j0, "BACK_CAMERA_PRO_LENS_TYPE_WIDE")));
+      out.add(ctor.newInstance(1000, Enum.valueOf((Class) j0, "BACK_CAMERA_PRO_LENS_TYPE_NORMAL")));
+      out.add(ctor.newInstance(3000, Enum.valueOf((Class) j0, "BACK_CAMERA_PRO_LENS_TYPE_TELE")));
+      out.add(ctor.newInstance(5000, Enum.valueOf((Class) j0, "BACK_CAMERA_PRO_LENS_TYPE_SECOND_TELE")));
+      log("rawphys: barra unificada (4 lentes UW/W/T/ST, phys=" + rawPhysLens + ")");
+      return out;
+    } catch (Throwable t) { log("rawphys: erro uiList " + t); }
+    return list;
+  }
+  public static boolean rawZoomBtnSel(Object z9b, boolean orig) {
+    try {
+      if (!rawZoomMode() || z9b == null) return orig;
+      return rawZoomSel(z9b.getClass().getMethod("getCommandId").invoke(z9b), orig);
+    } catch (Throwable ignored) { return orig; }
+  }
+  private static int rawPhysLastZoom = 1000;
+  public static boolean rawZoomSel(Object j0, boolean orig) {
+    if (!rawZoomMode() || j0 == null) return orig;
+    String n = String.valueOf(j0);
+    if (!n.startsWith("BACK_CAMERA_PRO_LENS_TYPE_")) return orig;
+    if (rawPhysLens == 1) return "BACK_CAMERA_PRO_LENS_TYPE_WIDE".equals(n);
+    if (rawPhysLens == 2) return "BACK_CAMERA_PRO_LENS_TYPE_TELE".equals(n);
+    if (rawPhysLens == 4) return "BACK_CAMERA_PRO_LENS_TYPE_SECOND_TELE".equals(n);
+    return "BACK_CAMERA_PRO_LENS_TYPE_NORMAL".equals(n);
+  }
+  public static boolean rawZoomTap(Object z9b) {
+    try {
+      if (!rawZoomMode() || z9b == null || !(lastCam instanceof android.app.Activity)) return false;
+      String cmd = String.valueOf(z9b.getClass().getMethod("getCommandId").invoke(z9b));
+      android.app.Activity cam = (android.app.Activity) lastCam;
+      if ("BACK_CAMERA_PRO_LENS_TYPE_WIDE".equals(cmd)) { rawPhysSelect(cam, 1, 1000); return true; }
+      if ("BACK_CAMERA_PRO_LENS_TYPE_NORMAL".equals(cmd)) { rawPhysSelect(cam, 3, 1000); return true; }
+      if ("BACK_CAMERA_PRO_LENS_TYPE_TELE".equals(cmd)) { rawPhysSelect(cam, 2, 3000); return true; }
+      if ("BACK_CAMERA_PRO_LENS_TYPE_SECOND_TELE".equals(cmd)) { rawPhysSelect(cam, 4, 5000); return true; }
+    } catch (Throwable t) { log("rawphys: erro zoomTap " + t); }
+    return false;
+  }
+  public static void rawZoomBtnText(Object btn) {
+    try {
+      if (!rawZoomMode() || btn == null) return;
+      String cmd = String.valueOf(btn.getClass().getMethod("getCommandId").invoke(btn));
+      String lbl = null;
+      if ("BACK_CAMERA_PRO_LENS_TYPE_WIDE".equals(cmd)) lbl = "UW";
+      else if ("BACK_CAMERA_PRO_LENS_TYPE_NORMAL".equals(cmd)) lbl = "W";
+      else if ("BACK_CAMERA_PRO_LENS_TYPE_TELE".equals(cmd)) lbl = "T";
+      else if ("BACK_CAMERA_PRO_LENS_TYPE_SECOND_TELE".equals(cmd)) lbl = "ST";
+      if (lbl == null) return;
+      Object k = dfield(btn, "k");
+      if (k == null) return;
+      Object c = dfield(k, "c");
+      Object g = dfield(k, "g");
+      if (c instanceof android.widget.TextView) ((android.widget.TextView) c).setText(lbl);
+      if (g instanceof android.widget.TextView) ((android.widget.TextView) g).setText(lbl);
+    } catch (Throwable ignored) {}
+  }
+  private static android.view.View findZoomView(android.view.View v) {
+    if (v == null) return null;
+    if ("com.sec.android.app.camera.layer.keyscreen.zoom.ZoomView".equals(v.getClass().getName())) return v;
+    if (v instanceof android.view.ViewGroup) {
+      android.view.ViewGroup g = (android.view.ViewGroup) v;
+      for (int i = 0; i < g.getChildCount(); i++) {
+        android.view.View r = findZoomView(g.getChildAt(i));
+        if (r != null) return r;
+      }
+    }
+    return null;
+  }
+  private static void rawPhysSelect(final android.app.Activity cam, final int lens, final int zoomVal) {
+    try {
+      boolean needReopen = (lens != rawPhysLens);
+      rawPhysLens = lens;
+      rawPhysLastZoom = zoomVal;
+      log("rawphys: selecionar lens=" + lens + " zoom=" + zoomVal + " reopen=" + needReopen);
+      if (needReopen) {
+        if (!smoothReopen(cam)) reopenLater(0);
+        android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
+        Runnable rz = new Runnable() { public void run() {
+          try {
+            android.view.View zv = findZoomView(cam.getWindow().getDecorView());
+            if (zv != null) {
+              zv.getClass().getMethod("C1", int.class).invoke(zv, zoomVal);
+              log("rawphys: ZoomView.C1(" + zoomVal + ") ok");
+            } else {
+              log("rawphys: ZoomView null!");
+            }
+            rawZoomRefresh();
+          } catch (Throwable t) { log("rawphys: erro C1 " + t); }
+        }};
+        h.postDelayed(rz, 950L);
+        h.postDelayed(rz, 1350L);
+      } else {
+        android.view.View zv = findZoomView(cam.getWindow().getDecorView());
+        if (zv != null) {
+          zv.getClass().getMethod("C1", int.class).invoke(zv, zoomVal);
+          log("rawphys: ZoomView.C1(" + zoomVal + ") direto ok");
+        } else {
+          log("rawphys: ZoomView direto null!");
+        }
+        rawZoomRefresh();
+      }
+    } catch (Throwable t) { log("rawphys: erro select " + t); }
+  }
+  public static void rawPhysTrim(java.util.List list) {
+    try {
+      if (rawZoomMode() && list != null && list.size() > 1) {
+        int n = list.size();
+        while (list.size() > 1) list.remove(list.size() - 1);
+        log("rawphys: HDR " + n + " -> 1 quadro RAW");
+      }
+    } catch (Throwable ignored) {}
+  }
+  public static void rawPhysZero(Object reqOpts) {
+    try {
+      if (!(rawPhysActive() || rawZoomMode()) || reqOpts == null) return;
+      java.lang.reflect.Field fa = reqOpts.getClass().getDeclaredField("a");
+      fa.setAccessible(true);
+      java.util.Map oldMap = (java.util.Map) fa.get(reqOpts);
+      if (oldMap == null) return;
+      java.util.HashMap newMap = new java.util.HashMap(oldMap);
+      for (Object kObj : new java.util.ArrayList(newMap.keySet())) {
+        String kn = ((android.hardware.camera2.CaptureRequest.Key) kObj).getName().toLowerCase();
+        Object val = newMap.get(kObj);
+        log("rawphys: key " + kn + "=" + val + " (" + (val == null ? "null" : val.getClass().getSimpleName()) + ")");
+        if (kn.contains("dynamicshot")) {
+          if (val instanceof Long) { newMap.put(kObj, Long.valueOf(0L)); log("rawphys: zeradoL " + kn); }
+          else if (val instanceof Integer) { newMap.put(kObj, Integer.valueOf(0)); log("rawphys: zerado " + kn); }
+        } else if (rawPhysActive() && kn.endsWith("capturephysicalid")) {
+          newMap.remove(kObj);
+          log("rawphys: removido " + kn);
+        }
+      }
+      fa.set(reqOpts, newMap);
+    } catch (Throwable t) { log("rawphys: erro zero " + t); }
+  }
+  @SuppressWarnings({"rawtypes", "unchecked"})
+  public static java.util.List rawPhysList(Object cap, java.util.List list) {
+    try {
+      if (rawPhysActive() && cap != null) {
+        String cid = String.valueOf(cap.getClass().getMethod("a").invoke(cap));
+        boolean force4080 = "2".equals(cid) || (("5".equals(cid) || "0".equals(cid)) && (rawPhysLens == 2 || rawPhysLens == 3));
+        if (force4080 || ((list == null || list.isEmpty()) && ("6".equals(cid) || "7".equals(cid)))) {
+          android.util.Size sz = force4080 ? new android.util.Size(4080, 3060) : new android.util.Size(4000, 3000);
+          Class<?> spmC = Class.forName("com.samsung.android.camera.core2.container.SensorPixelMode");
+          Class<?> fmtC = Class.forName("com.samsung.android.camera.core2.util.SemImageFormat");
+          Class<?> scC = Class.forName("com.samsung.android.camera.core2.container.SecStreamConfig");
+          Object item = scC.getConstructor(int.class, android.util.Size.class, spmC, fmtC)
+              .newInstance(Integer.parseInt(cid), sz, Enum.valueOf((Class) spmC, "MODE_DEFAULT"), Enum.valueOf((Class) fmtC, "RAW_SENSOR"));
+          java.util.ArrayList out = new java.util.ArrayList();
+          out.add(item);
+          log("rawphys: injetado " + item);
+          return out;
+        }
+      }
+    } catch (Throwable t) { log("rawphys: erro list " + t); }
+    return list;
+  }
+  @SuppressWarnings({"rawtypes", "unchecked"})
+  public static Object rawPhysCam(Object modeCmd, Object origCamId) {
+    try {
+      String orig = String.valueOf(origCamId);
+      if (Caps.appMode == 0 && "SHOOTING_MODE_PHOTO".equals(String.valueOf(modeCmd))
+          && ("BACK_SEAMLESS_ZOOM".equals(orig) || "BACK_NORMAL".equals(orig) || "BACK".equals(orig))
+          && prop("debug.clone.rawphys", 1f) != 0f) {
+        int lens = rawPhysLens;
+        if (lens == 0 && isRawActive()) {
+          lens = 3;
+          rawPhysLens = 3;
+          rawPhysLastZoom = 1000;
+          rawPhysLastBar = true;
+        }
+        int p = (int) prop("debug.clone.rawlens", 0f);
+        if (p != 0) lens = p;
+        if (lens >= 1 && lens <= 4) {
+          Class xc = Class.forName("l9.x");
+          String xn = lens == 1 ? "BACK_WIDE" : lens == 4 ? "BACK_SEAMLESS_ZOOM" : "BACK_TELE";
+          Object res = Enum.valueOf(xc, xn);
+          log("rawphys: " + origCamId + " -> " + res);
+          return res;
+        }
+      }
+    } catch (Throwable t) { log("rawphys: erro " + t); }
+    return origCamId;
+  }
+
   public static void rawMapLog(Object picType, Object streamInfo) {
     try {
       log("rawmap: " + picType + " -> " + streamInfo);
@@ -4401,5 +4856,267 @@ for (int row = 0; row < 2; row++) {
         } catch (Throwable t) { log("flash: erro brilho " + t); }
       }});
     } catch (Throwable ignored) {}
+  }
+
+  // ---- Foto: menu unificado de Resolucao (MP) + Proporcao (3:4 / 9:16 / 1:1 / Full) ----
+  private static android.widget.PopupWindow photoMenuPop = null;
+  private static String photoMenuSide = "";
+  public static void dismissPhotoMenu() {
+    try {
+      final android.widget.PopupWindow p = photoMenuPop;
+      photoMenuPop = null;
+      photoMenuSide = "";
+      if (p != null && p.isShowing()) {
+        android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
+        h.post(new Runnable() { public void run() { try { p.dismiss(); } catch (Throwable ignored) {} } });
+      }
+    } catch (Throwable ignored) {}
+  }
+  private static String photoLabel(String cmdName) {
+    if (cmdName.endsWith("_NORMAL")) return cmdName.contains("_RATIO_") ? "3:4" : "12M";
+    if (cmdName.endsWith("_MEDIUM")) return "24M";
+    if (cmdName.endsWith("_HIGH")) return "50M";
+    if (cmdName.endsWith("_ULTRA_HIGH")) return "200M";
+    if (cmdName.endsWith("_WIDE")) return "9:16";
+    if (cmdName.endsWith("_SQUARE")) return "1:1";
+    if (cmdName.endsWith("_FULL")) return "Full";
+    return cmdName;
+  }
+  @SuppressWarnings({"rawtypes", "unchecked"})
+  public static boolean photoMenuClick(final Object presenter, final Object item) {
+    try {
+      if (prop("debug.clone.photoratio", 1f) == 0f || Caps.appMode != 0) return false;
+      if (presenter == null || item == null) return false;
+      final String cmd = String.valueOf(dfield(item, "a"));
+      final boolean isSize = "BACK_CAMERA_PICTURE_SIZE_WITH_MEDIUM_MENU".equals(cmd)
+          || "BACK_CAMERA_PICTURE_SIZE_MENU".equals(cmd);
+      if (!isSize) return false;
+      if (photoMenuPop != null && photoMenuPop.isShowing() && cmd.equals(photoMenuSide)) {
+        dismissPhotoMenu();
+        return true;
+      }
+      dismissPhotoMenu();
+      final Object camObj = dfield(presenter, "c");
+      if (!(camObj instanceof android.app.Activity)) return false;
+      final android.app.Activity cam = (android.app.Activity) camObj;
+      final Object st = dfield(cam, "j");
+      final Object d9l = dfield(cam, "l");
+      if (st == null || d9l == null) return false;
+      final Class j0 = Class.forName("l9.j0");
+      final Class d8r = Class.forName("d8.r");
+      final Class d8q = Class.forName("d8.q");
+      final Class d9j = Class.forName("d9.j");
+      final Object sizeMenuCmd = Enum.valueOf(j0, cmd);
+      final Object ratioMenuCmd = Enum.valueOf(j0, "BACK_CAMERA_PICTURE_RATIO_MENU");
+      java.util.List rawSizes = (java.util.List) d8r.getMethod("e", j0).invoke(null, sizeMenuCmd);
+      if (rawSizes == null || rawSizes.isEmpty()) {
+        rawSizes = (java.util.List) d8r.getMethod("e", j0).invoke(null, Enum.valueOf(j0, "BACK_CAMERA_PICTURE_SIZE_MENU"));
+      }
+      java.util.List rawRatios = (java.util.List) d8r.getMethod("e", j0).invoke(null, ratioMenuCmd);
+      if (rawSizes == null || rawRatios == null) return false;
+      java.lang.reflect.Method mp = presenter.getClass().getMethod("p", j0);
+      final java.util.ArrayList<Object> sizes = new java.util.ArrayList<Object>();
+      for (Object s : rawSizes) {
+        try { if (Boolean.TRUE.equals(mp.invoke(presenter, s))) sizes.add(s); } catch (Throwable ignored) {}
+      }
+      if (sizes.isEmpty()) sizes.addAll(rawSizes);
+      final java.util.ArrayList<Object> ratios = new java.util.ArrayList<Object>(rawRatios);
+      final Object sizeKey = d8r.getMethod("c", j0).invoke(null, sizeMenuCmd);
+      final Object ratioKey = d8r.getMethod("c", j0).invoke(null, ratioMenuCmd);
+      final float den = cam.getResources().getDisplayMetrics().density;
+      int cardW = cam.getResources().getDisplayMetrics().widthPixels - (int) (52 * den);
+      android.widget.LinearLayout root = new android.widget.LinearLayout(cam);
+      root.setOrientation(android.widget.LinearLayout.VERTICAL);
+      root.setPadding((int) (20 * den), (int) (16 * den), (int) (20 * den), (int) (16 * den));
+      android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
+      bg.setColor(0xD61C1C1E);
+      bg.setCornerRadius(26 * den);
+      bg.setStroke((int) Math.max(1, den), 0x28FFFFFF);
+      root.setBackground(bg);
+
+      // Cabecalho: titulo "Tamanho da foto" + botao fechar "×"
+      android.widget.LinearLayout hdr = new android.widget.LinearLayout(cam);
+      hdr.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+      hdr.setGravity(android.view.Gravity.CENTER_VERTICAL);
+      hdr.setPadding(0, 0, 0, (int) (12 * den));
+      android.widget.TextView title = new android.widget.TextView(cam);
+      title.setText("Tamanho da foto");
+      title.setTextColor(0xFFFFFFFF);
+      title.setTextSize(19f);
+      title.setTypeface(null, android.graphics.Typeface.BOLD);
+      title.setLayoutParams(new android.widget.LinearLayout.LayoutParams(0, -2, 1f));
+      hdr.addView(title);
+      android.widget.TextView closeBtn = new android.widget.TextView(cam);
+      closeBtn.setText("\u2715");
+      closeBtn.setTextColor(0xFFFFFFFF);
+      closeBtn.setTextSize(13f);
+      closeBtn.setGravity(android.view.Gravity.CENTER);
+      android.graphics.drawable.GradientDrawable cbg = new android.graphics.drawable.GradientDrawable();
+      cbg.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+      cbg.setColor(0x2EFFFFFF);
+      closeBtn.setBackground(cbg);
+      int csz = (int) (28 * den);
+      closeBtn.setLayoutParams(new android.widget.LinearLayout.LayoutParams(csz, csz));
+      closeBtn.setOnClickListener(new android.view.View.OnClickListener() { public void onClick(android.view.View v) { dismissPhotoMenu(); } });
+      hdr.addView(closeBtn);
+      root.addView(hdr);
+
+      final java.util.ArrayList<android.widget.TextView> sizeViews = new java.util.ArrayList<android.widget.TextView>();
+      final java.util.ArrayList<android.widget.TextView> ratioViews = new java.util.ArrayList<android.widget.TextView>();
+      final android.widget.TextView descTv = new android.widget.TextView(cam);
+      final Runnable refresh = new Runnable() { public void run() {
+        try {
+          int curS = sget(st, sizeKey);
+          int curR = sget(st, ratioKey);
+          String actSizeLbl = "12M", actRatioLbl = "3:4";
+          for (int i = 0; i < sizes.size() && i < sizeViews.size(); i++) {
+            int v = (Integer) d8r.getMethod("d", j0).invoke(null, sizes.get(i));
+            boolean act = (v == curS);
+            android.widget.TextView tv = sizeViews.get(i);
+            if (act) {
+              actSizeLbl = tv.getText().toString();
+              android.graphics.drawable.GradientDrawable pill = new android.graphics.drawable.GradientDrawable();
+              pill.setCornerRadius(20 * den);
+              pill.setColor(0x66000000);
+              tv.setBackground(pill);
+              tv.setTextColor(0xFFFFD600);
+            } else {
+              tv.setBackground(null);
+              tv.setTextColor(0xFFFFFFFF);
+            }
+          }
+          for (int i = 0; i < ratios.size() && i < ratioViews.size(); i++) {
+            int v = (Integer) d8r.getMethod("d", j0).invoke(null, ratios.get(i));
+            boolean act = (v == curR);
+            android.widget.TextView tv = ratioViews.get(i);
+            if (act) {
+              actRatioLbl = tv.getText().toString();
+              android.graphics.drawable.GradientDrawable pill = new android.graphics.drawable.GradientDrawable();
+              pill.setCornerRadius(20 * den);
+              pill.setColor(0x66000000);
+              tv.setBackground(pill);
+              tv.setTextColor(0xFFFFD600);
+            } else {
+              tv.setBackground(null);
+              tv.setTextColor(0xFFFFFFFF);
+            }
+          }
+          String desc = "Resolu\u00e7\u00e3o " + actSizeLbl + " \u2022 Propor\u00e7\u00e3o " + actRatioLbl;
+          if ("200M".equals(actSizeLbl)) desc = "Resolu\u00e7\u00e3o ultra-alta de 200 MP (" + actRatioLbl + ")";
+          else if ("50M".equals(actSizeLbl)) desc = "Resolu\u00e7\u00e3o alta de 50 MP (" + actRatioLbl + ")";
+          else if ("24M".equals(actSizeLbl)) desc = "Resolu\u00e7\u00e3o m\u00e9dia de 24 MP (" + actRatioLbl + ")";
+          else if ("12M".equals(actSizeLbl)) desc = "Resolu\u00e7\u00e3o padr\u00e3o de 12 MP (" + actRatioLbl + ")";
+          descTv.setText(desc);
+        } catch (Throwable ignored) {}
+      }};
+
+      int lblW = (int) (68 * den);
+      int rowH = (int) (38 * den);
+      // Linha 1: Tamanho
+      android.widget.LinearLayout row1 = new android.widget.LinearLayout(cam);
+      row1.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+      row1.setGravity(android.view.Gravity.CENTER_VERTICAL);
+      row1.setPadding(0, (int) (4 * den), 0, (int) (4 * den));
+      android.widget.TextView lbl1 = new android.widget.TextView(cam);
+      lbl1.setText("Tamanho");
+      lbl1.setTextColor(0x99FFFFFF);
+      lbl1.setTextSize(13f);
+      lbl1.setGravity(android.view.Gravity.CENTER_VERTICAL);
+      lbl1.setLayoutParams(new android.widget.LinearLayout.LayoutParams(lblW, rowH));
+      row1.addView(lbl1);
+      for (final Object sc : sizes) {
+        android.widget.TextView tv = new android.widget.TextView(cam);
+        tv.setText(photoLabel(String.valueOf(sc)));
+        tv.setTextSize(15f);
+        tv.setTypeface(null, android.graphics.Typeface.BOLD);
+        tv.setGravity(android.view.Gravity.CENTER);
+        android.widget.LinearLayout.LayoutParams lp = new android.widget.LinearLayout.LayoutParams(0, rowH, 1f);
+        tv.setLayoutParams(lp);
+        tv.setOnClickListener(new android.view.View.OnClickListener() { public void onClick(android.view.View v) {
+          try {
+            Object qm = Enum.valueOf(j0, "QUICK_SETTING_MENU");
+            Object x = d8q.getMethod("a", d9j, Object.class, j0).invoke(null, d9l, qm, sc);
+            x.getClass().getMethod("a").invoke(x);
+            log("photoratio: toque size=" + sc);
+            v.post(refresh);
+            v.postDelayed(refresh, 150L);
+            v.postDelayed(refresh, 350L);
+          } catch (Throwable t) { log("photoratio: erro size " + t); }
+        }});
+        sizeViews.add(tv);
+        row1.addView(tv);
+      }
+      root.addView(row1);
+
+      // Linha 2: Proporcao
+      android.widget.LinearLayout row2 = new android.widget.LinearLayout(cam);
+      row2.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+      row2.setGravity(android.view.Gravity.CENTER_VERTICAL);
+      row2.setPadding(0, (int) (4 * den), 0, (int) (4 * den));
+      android.widget.TextView lbl2 = new android.widget.TextView(cam);
+      lbl2.setText("Propor\u00e7\u00e3o");
+      lbl2.setTextColor(0x99FFFFFF);
+      lbl2.setTextSize(13f);
+      lbl2.setGravity(android.view.Gravity.CENTER_VERTICAL);
+      lbl2.setLayoutParams(new android.widget.LinearLayout.LayoutParams(lblW, rowH));
+      row2.addView(lbl2);
+      for (final Object rc : ratios) {
+        android.widget.TextView tv = new android.widget.TextView(cam);
+        tv.setText(photoLabel(String.valueOf(rc)));
+        tv.setTextSize(15f);
+        tv.setTypeface(null, android.graphics.Typeface.BOLD);
+        tv.setGravity(android.view.Gravity.CENTER);
+        android.widget.LinearLayout.LayoutParams lp = new android.widget.LinearLayout.LayoutParams(0, rowH, 1f);
+        tv.setLayoutParams(lp);
+        tv.setOnClickListener(new android.view.View.OnClickListener() { public void onClick(android.view.View v) {
+          try {
+            Object qm = Enum.valueOf(j0, "QUICK_SETTING_MENU");
+            Object x = d8q.getMethod("a", d9j, Object.class, j0).invoke(null, d9l, qm, rc);
+            x.getClass().getMethod("a").invoke(x);
+            log("photoratio: toque ratio=" + rc);
+            v.post(refresh);
+            v.postDelayed(refresh, 150L);
+            v.postDelayed(refresh, 350L);
+          } catch (Throwable t) { log("photoratio: erro ratio " + t); }
+        }});
+        ratioViews.add(tv);
+        row2.addView(tv);
+      }
+      root.addView(row2);
+
+      // Divisor + texto descritivo igual ao painel do Video
+      android.view.View div = new android.view.View(cam);
+      div.setBackgroundColor(0x26FFFFFF);
+      android.widget.LinearLayout.LayoutParams dlp = new android.widget.LinearLayout.LayoutParams(-1, (int) Math.max(1, den));
+      dlp.topMargin = (int) (10 * den);
+      dlp.bottomMargin = (int) (10 * den);
+      div.setLayoutParams(dlp);
+      root.addView(div);
+
+      descTv.setTextColor(0xDDFFFFFF);
+      descTv.setTextSize(13f);
+      root.addView(descTv);
+
+      refresh.run();
+      final android.widget.PopupWindow pop = new android.widget.PopupWindow(root, cardW, -2, false);
+      pop.setOutsideTouchable(true);
+      pop.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0));
+      pop.setElevation(12 * den);
+      int yOff = (int) (78 * den);
+      try {
+        int qsId = cam.getResources().getIdentifier("quick_setting_main_list", "id", cam.getPackageName());
+        android.view.View anchor = qsId != 0 ? cam.findViewById(qsId) : null;
+        if (anchor != null && anchor.getHeight() > 0 && anchor.getHeight() < (int) (180 * den)) {
+          int[] loc = new int[2];
+          anchor.getLocationInWindow(loc);
+          yOff = loc[1] + anchor.getHeight() + (int) (6 * den);
+        }
+      } catch (Throwable ignored) {}
+      pop.showAtLocation(cam.getWindow().getDecorView(), android.view.Gravity.TOP | android.view.Gravity.CENTER_HORIZONTAL, 0, yOff);
+      photoMenuPop = pop;
+      photoMenuSide = cmd;
+      log("photoratio: abrir " + cmd + " sizes=" + sizes.size() + " ratios=" + ratios.size());
+      return true;
+    } catch (Throwable t) { log("photoratio: erro " + t); return false; }
   }
 }

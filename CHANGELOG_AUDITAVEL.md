@@ -6,24 +6,102 @@
 
 ---
 
-## v0.13-rawphys-a20q — 21/12/2026 10:00 *(INSTALADO e verificado no aparelho)*
+## v0.13-fix4-fezoom — 23/12/2026 10:07 *(INSTALADO; abre sem erro; correção do congelamento ainda NÃO testada)*
+- **APK:** `04_apks_e_chave/camera_ultra_v013_fix4_fezoom.apk` (= `camera_ultra_atual_instalado.apk`).
+- **Objetivo:** Corrigir o congelamento da imagem (disparo sem resposta) com Aprimoramento de Foco em zoom de 1.5x ou maior. O usuário relatou que na 1x funciona.
+- **Medido no logcat (fix3, 23/12):** 3 congelamentos (`09:59:23`, `10:01:00`, `10:01:50`), todos `RealTimeMCX: Waited for 3198 ms ... CHI PCR Timeout recovery`, com `adaptiveLensMode = 1` pedido antes. Zoom no 2º e 3º: `1.5`; no 1º o último `zoomRatio` registrado era `1.0` (não explicado).
+- **Causa:** hipótese (troca automática de lente + zoom >= 1.5x travando o HAL), não provada.
+- **Alterações:** `Fx.feReq` (novo) força `samsung.android.control.adaptiveLensMode = 0` quando o zoom >= `1.45x` no modo Foto e restaura abaixo disso; gancho em `u8/p.smali` (`c(Key,Object)`), após `Fx.wbReq`.
+- **Backups:** `02_codigo_fonte/smali_patches/Fx.java.antes_fezoom.java` e `u8_p.smali.antes_fezoom.smali`.
+- **Chave:** `debug.clone.fezoom` (`1` padrão; `0` desliga a trava).
+- **Efeito colateral:** Aprimoramento de Foco não atua em zoom >= 1.45x (o botão ainda pode aparecer).
+- **Não testado:** congelamento em 1.5x/3x/5x e retorno do recurso na 1x.
+
+---
+
+## v0.13-fix3-fe0x124 — 21/12/2026 16:40 *(substituído; o congelamento persistiu em 23/12)*
+- **APK:** `04_apks_e_chave/camera_ultra_v013_fix3_fe0x124.apk` (= `camera_ultra_atual_instalado.apk`).
+- **Objetivo:** Corrigir o crash (`SIGABRT out_of_range vector`) ao clicar a foto com Aprimoramento de Foco (Focus Enhancer) ativo.
+- **Causa raiz medida no logcat (`16:38:51`):**
+  - Com Aprimoramento de Foco ativo (`cond=1, state=1`), o `AutoBeautyPhotoMaker` recebia `runningPhysicalId = 58` (UW) com `dsMode = TETRA_SR_LOSSLESS_MERGE (0x124)`, disparando `FIRST_RAW` (`RAW_CAPTURE 4000x3000`, incompatível com a UW `58`) e derrubando `vendor.samsung.hardware.camera.provider-service_64`.
+- **Alteração:**
+  - `02_codigo_fonte/jv/Fx.java`: ampliado `Fx.nightPatch(Object dsInfo)` (chamado em `ProcessingPhotoMakerBase.takePostProcessingPicture`) para também zerar `dsInfo` (`SINGLE`, sem `FIRST_RAW`) quando `dsMode == 0x124` em lente não-`1x` (`phys != "56"`).
+- **Status:** Compilado e instalado em `<SERIAL>`; pendente teste do usuário clicando a foto com Aprimoramento de Foco ativo e verificação da luazinha (Noturno automático) em cena escura sem objeto próximo.
+
+---
+
+## v0.13-fix2-noite-fe — 21/12/2026 16:34 *(INSTALADO e verificado no aparelho)*
+- **APK:** `04_apks_e_chave/camera_ultra_v013_fix2_noite_fe.apk` (= `camera_ultra_atual_instalado.apk`).
+- **Objetivo:**
+  1. Corrigir o Modo Noturno dedicado nas lentes não-1x (`0.6x`, `3x`, `5x`) no ponto real de chamada (`ProcessingPhotoMakerBase.takePostProcessingPicture`), já que o gancho anterior em `SuperNightPhotoMaker.takePicture` não era atingido durante captura noturna multi-quadros no escuro (`runningPhysicalId=58` causando `SIGSEGV` em `vendor.samsung.hardware.camera.provider-service_64`).
+  2. Remover o bloqueio `0.6f` em `Fx.macroReq` para `focusEnhancerActive`, que estava causando `SIGABRT (out_of_range vector)` ao fotografar com Aprimoramento de Foco ativo e desabilitando a luazinha (Modo Noturno automático) em cenas escuras próximas (`availablePhotoNightZoomRatioRange = [1.0, 9.9]`).
+- **Alterações:**
+  - `smali_classes2/com/samsung/android/camera/core2/maker/ProcessingPhotoMakerBase.smali` (backup `02_codigo_fonte/smali_patches/ProcessingPhotoMakerBase.smali.antes_nightfix.smali`): adicionado `Fx.nightPatch(DynamicShotInfo)` antes de `takeProcessingPictureInternal` em `takePostProcessingPicture` (`linha 5644`). Quando `dsMode` está em `0x50..0x5F` (SuperNight) e `runningPhysicalId` (`e`) != `"56"` (`0.6x`/`3x`/`5x`), zera `a/b/c` (`dsMode = SINGLE`) para evitar `RAW_CAPTURE` `4000x3000` incompatível com os sensores secundários.
+  - `02_codigo_fonte/jv/Fx.java`: removido o desvio `0.6f` / `SCALER_CROP_REGION` de `focusEnhancerActive` dentro de `Fx.macroReq`; adicionado `Fx.nightPatch(Object)`.
+- **Verificado no aparelho (`<SERIAL>`):**
+  - Modo Foto automático inicia com `NightSceneDetectionCallbackManager` e `FocusEnhancerController` ativos sem forçar `0.6f`.
+  - Modo Noturno dedicado em `0.6x` (`phys=58`), `3x` (`phys=52`) e `5x` (`phys=54`): capturas salvas na galeria (`20261221_HORA.jpg`, `20261221_HORA.jpg`, `20261221_HORA.jpg`, contagem `114 -> 117`). Pendente validação do usuário no escuro total (para acionar `dsMode=0x50` / luazinha) e com Aprimoramento de Foco ativo.
+
+---
+
+## v0.13-fix-noite-zoom15-fe — 21/12/2026 16:15 *(INSTALADO e verificado no aparelho)*
+- **APK:** `04_apks_e_chave/camera_ultra_v013_fix_noite_zoom15_fe.apk` (= `camera_ultra_atual_instalado.apk`).
+- **Objetivo:**
+  1. Remover o atalho `PRO` da barra superior do modo Foto automático (`s9/v.smali`, `s9/h1.smali`, `Fx.java`).
+  2. Corrigir Modo Noturno nas lentes não-1x (`0.6x`, `3x`, `5x`), onde o `SuperNightPhotoMaker` configurava `RAW_CAPTURE` `4000x3000` e causava `SIGSEGV` no HAL (`ChiMemCpyNode::CopyImage`) por divergência de tamanho com os sensores secundários (`3648x2736` na 3x, etc.).
+  3. Corrigir prévia do zoom acima de `15x` no modo Foto automático (HAL limita a prévia em `15x`, enquanto a foto final já sai > 15x).
+  4. Corrigir Aprimoramento de Foco (Focus Enhancer, UW), que falhava porque `ChiX` ignorava `samsung.android.control.adaptiveLensMode` (`Failed to get adaptiveLensMode VendorTag`).
+- **Alterações:**
+  - `smali_classes2/s9/v.smali` e `smali_classes2/s9/h1.smali`: restaurados para o estado anterior ao botão `PRO`; `Fx.qsForceShow`/`qsFilter` ocultam `PICTURE_FORMAT_INDICATOR_MENU` em `Caps.appMode == 0`.
+  - `smali_classes2/com/samsung/android/camera/core2/maker/SuperNightPhotoMaker.smali` (backup `SuperNightPhotoMaker.smali.antes_nightfix.smali`): gancho `Fx.nightSingle(DynamicShotInfo)` em `takePostProcessingPicture`; quando `runningPhysicalId` (`e`) != `"56"` (lentes `0.6x`, `3x`, `5x`), direciona para `takeSingleProcessingPicture` (sem `RAW_CAPTURE` 4000x3000), mantendo multi-frame completo na `1x` (`"56"`).
+  - `smali_classes6/br/clone/Caps.smali` (backup `Caps.smali.antes_z15fix.smali`): gancho `Fx.previewZoom(float)` ao receber `zoomRatio` em `Caps.req`; em `Caps.appMode == 0` e `zoom > 15.0f`, escala a `SurfaceView` (`camera_preview`) por `zoom / 15.0f` com `setClipBounds` centralizado (e restaura `1.0f` / `null` abaixo de `15x` ou ao sair do modo Foto).
+  - `smali_classes2/a8/s.smali` (backup `a8_s.smali.antes_fefix.smali`): gancho `Fx.focusEnhancerState(condition, state)` em `FocusEnhancerController` (`onAdaptiveLensModeInfoChanged`); quando `condition == 1 && state == 1` no modo Foto e zoom < `1.5x`, `Fx.macroReq` força `CONTROL_ZOOM_RATIO = 0.6f` (UW) + `SCALER_CROP_REGION` com recorte `2x` centralizado, mantendo AF ativo.
+- **Verificado no aparelho (`<SERIAL>`):**
+  - **Atalho PRO removido:** barra superior do modo Foto limpa (`12M | ±0.0 | WB`, sem `PRO`).
+  - **Modo Noturno (`0.6x`, `3x`, `5x`):** capturas salvas na galeria sem crash (`20261221_HORA.jpg`, `20261221_HORA.jpg`, `20261221_HORA.jpg`, contagem `110 -> 113`), sem `onPostProcessingError` nem `SIGSEGV`.
+  - **Zoom > 15x (prévia) e Aprimoramento de Foco (UW):** compilado e instalado com `Fx.previewZoom` (testado `setZoomLevel` até `35185` / `35.1x` sem erros) e `Fx.focusEnhancerState` ativo; validação visual em objeto próximo / zoom > 15x com cena real pendente de confirmação do usuário.
+
+---
+
+## v0.13-probtn-a20s — 21/12/2026 10:46 *(INSTALADO e verificado no aparelho)*
+- **APK:** `04_apks_e_chave/camera_ultra_probtn_a20s.apk` (= `camera_ultra_atual_instalado.apk`).
+- **Objetivo:** Colocar um atalho direto **`PRO`** na barra superior do modo Foto automático (no lugar do antigo botão RAW) que leva imediatamente ao modo Pro (`SHOOTING_MODE_PRO`).
+- **Alterações:**
+  - `02_codigo_fonte/jv/Fx.java`: adicionados `getProBtnBmp`, `qsProButton` (ícone `PRO` desenhado no lugar do `RAW` + descrição `"Modo Pro"`) e `qsTapPro` (chama `Camera.x(3, false)` para abrir o modo Pro); mantido o `PICTURE_FORMAT_INDICATOR_MENU` na barra superior do Foto automático (`debug.clone.probtn`), mantendo o RAW desativado no modo automático (`rawPhysActive=false`, `rawZoomMode=false`, `Raw.plan` bloqueado).
+  - `smali_classes2/s9/v.smali` (backup `s9_v.smali.antes_probtn.smali`): gancho `Fx.qsTapPro` no clique dos itens de configuração rápida.
+  - `smali_classes2/s9/h1.smali` (backup `s9_h1.smali.antes_probtn.smali`): gancho `Fx.qsProButton` em `c(Ll8/p;)`.
+- **Chave:** `debug.clone.probtn` (`0` oculta o atalho `PRO`).
+- **Verificado no aparelho (`<SERIAL>`):**
+  - Ícone `PRO` (`Modo Pro @ 172,116`) visível no canto superior da barra do modo Foto; ao tocar, abre o modo Pro (`changeShootingMode: shootingModeId=3`).
+
+---
+
+## v0.13-autoraw-off-a20r — 21/12/2026 10:34 *(INSTALADO e verificado no aparelho)*
+- **APK:** `04_apks_e_chave/camera_ultra_autoraw_off_a20r.apk` (= `camera_ultra_atual_instalado.apk`).
+- **Objetivo:** Remover toda possibilidade de RAW no modo Foto automático (`Caps.appMode == 0`), deixando o RAW exclusivo do modo Pro.
+- **Alterações:**
+  - `02_codigo_fonte/jv/Fx.java`: removido `PICTURE_FORMAT_INDICATOR_MENU` / `PICTURE_FORMAT_INDICATOR` da barra superior e do `qsForceShow` em `Caps.appMode == 0` (traseira e frontal), zerando `PICTURE_FORMAT_INDICATOR = 0` se estivesse salvo como ativo; `rawPhysActive()` e `rawZoomMode()` desativados (`false`) para manter sempre a barra padrão `.6 | 1 | 1.5 | 2 | 3 | 5` e `BACK_SEAMLESS_ZOOM` em JPG.
+  - `smali_classes6/br/clone/Raw.smali`: bloqueado o plano de captura RAW quando `Caps.auto` (`appMode == 0`) em `Raw.plan()`.
+- **Verificado no aparelho (`<SERIAL>`):**
+  - Modo Foto automático sem ícone `RAW`, barra padrão `.6 | 1 | 1.5 | 2 | 3 | 5`, capturando somente `.jpg` (`20261221_HORA.jpg`).
+
+---
+
+## v0.13-rawphys-a20q — 21/12/2026 10:26 *(INSTALADO e verificado no aparelho)*
 - **APK:** `04_apks_e_chave/camera_ultra_rawphys_a20q.apk` (= `camera_ultra_atual_instalado.apk`).
-- **Objetivo:** Unificar **todas as 4 lentes traseiras (`UW`, `W`, `T`, `ST`)** no mesmo motor RAW não-contínuo do modo Pro (`shootingMode=0`, `4080x3060 RAW_SENSOR`), corrigir o DNG rosa/quebrado da `T` (`3x`), e manter barra única nativa (`UW | W | T | ST` no RAW ↔ `.6 | 1 | 1.5 | 2 | 3 | 5` no JPG) com refresh de transição entre todas as lentes e zoom digital preso dentro da lente selecionada (sem troca automática).
-- **Causa raiz corrigida:**
-  1. `W` e `ST` usavam `rawPhysLens=0` (`BACK_SEAMLESS_ZOOM`, `shootingMode=1`), mantendo troca automática no zoom digital e motor Auto HDR. Passaram a usar `rawPhysLens=3` (`W`, `zoom=1000`) e `rawPhysLens=4` (`ST`, `zoom=5000`) via `BACK_TELE` (`device 0`, `shootingMode=0`, `Caps.plain=true`), com `smoothReopen` (animação fosca) entre todas as lentes e sem troca automática de lente no zoom.
-  2. `findZoomView` procurava `"re.e"` em vez de `"com.sec.android.app.camera.layer.keyscreen.zoom.ZoomView"`, impedindo `ZoomView.C1(zoomVal)` de aplicar `3000`/`5000`.
-  3. Na `PhotoMaker`, `BACK_TELE` configurava `4000x3000 RAW12` (`formato=38`), que em `shootingMode=0` saía com pixels corrompidos e `BlackLevel=256` (DNG rosa). Forçar `4080x3060 RAW_SENSOR` (`formato=32`) em `Fx.rawPhysList` para `cid=0/2/5` eliminou o problema (`preto por canal [64, 64, 64, 64]`, `WL=1023`).
-- **Fontes / Smali alterados:**
-  - `02_codigo_fonte/jv/Fx.java`: `rawZoomBtnText` (`UW/W/T/ST`), `findZoomView` (`ZoomView`), `rawPhysList` (`4080x3060 RAW_SENSOR` para `0/2/5`), `rawPhysCam` (`lens 1 -> BACK_WIDE`, `lens 2/3/4 -> BACK_TELE`, cold-start `lens=3` se RAW já ativo), `qsFilter` (`rawPhysLens=3` ao ligar RAW, `0` ao desligar).
-  - `ZoomLensListView.smali` (`ZoomLensListView.smali.antes_rawzoom.smali`) e `ZoomLensTextButton.smali` (`ZoomLensTextButton.smali.antes_rawzoom.smali`): gancho `Fx.rawZoomBtnText` para exibir `UW | W | T | ST`.
+- **Objetivo:** Unificar **todas as 4 lentes traseiras (`UW`, `W`, `T`, `ST`)** na barra única nativa (`UW | W | T | ST` no RAW ↔ `.6 | 1 | 1.5 | 2 | 3 | 5` no JPG), corrigir o DNG rosa da `T` (`3x`) e usar o sensor físico real da `ST` (`54` / `7`) além da `UW` (`2`) e `W` (`5`).
+- **Arquitetura final por lente:**
+  - `UW` (`lens=1`): `BACK_WIDE` (sensor `2`, `shootingMode=0`, `4080x3060 RAW_SENSOR`).
+  - `W` (`lens=3`, `zoom=1000`): `BACK_TELE` (`device 0`, sensor `5`, `shootingMode=0`, `4080x3060 RAW_SENSOR`).
+  - `T` (`lens=2`, `zoom=3000`): `BACK_TELE` (`device 0`, sensor `5` em `3x` como no Pro nativo porque o HAL bloqueia `52` para apps sem assinatura Samsung, `shootingMode=0`, `4080x3060 RAW_SENSOR` — elimina os DNGs rosa que ocorriam em `4000x3000 RAW12`).
+  - `ST` (`lens=4`, `zoom=5000`): `BACK_SEAMLESS_ZOOM` (`device 0`, **sensor físico real `54`/`7`**, `4000x3000 RAW10` via `SECOND_RAW`, preservando `capturePhysicalId=54` em `rawPhysZero`).
+  - Todas as trocas entre `UW | W | T | ST` fazem `smoothReopen` (animação fosca). `UW`, `W` e `T` ficam presas na lente sem troca automática ao dar zoom.
 - **Chave:** `debug.clone.rawphys` (`0` desativa).
 - **Verificado no aparelho (`<SERIAL>`):**
-  - **RAW ON (`UW | W | T | ST`):** todas as 4 lentes reabrem com refresh (`reopen=true`), usam `formato=32 tam=4080x3060 passo=8160`, `preto por canal [64, 64, 64, 64]`, `boost=100 BaselineExposure=0.25 EV`:
-    - `UW`: `20261221_HORA.dng` (25,1 MB) + `.jpg` (2,8 MB)
-    - `W`: `20261221_HORA.dng` (25,1 MB) + `.jpg` (3,5 MB)
-    - `T`: `20261221_HORA.dng` (25,1 MB) + `.jpg` (1,5 MB)
-    - `ST`: `20261221_HORA.dng` (25,1 MB) + `.jpg` (0,9 MB)
-  - **RAW OFF:** barra volta para `.6 | 1 | 1.5 | 2 | 3 | 5` e `BACK_SEAMLESS_ZOOM`.
+  - `UW`: `20261221_HORA.dng` (25,1 MB, `4080x3060`) + `.jpg` (3,0 MB)
+  - `W`: `20261221_HORA.dng` (25,1 MB, `4080x3060`) + `.jpg` (3,4 MB)
+  - `T`: `20261221_HORA.dng` (25,1 MB, `4080x3060`, `formato=32`, `preto [64,64,64,64]`, `boost=100 BaselineExposure=0.25 EV`) + `.jpg` (1,5 MB)
+  - `ST`: `20261221_HORA.dng` (24,1 MB, `4000x3000`, `formato=37`, `capturePhysicalId=54`, `preto [64,64,64,64]`, `boost=100 BaselineExposure=0.25 EV`) + `.jpg` (1,8 MB)
 
 ---
 
