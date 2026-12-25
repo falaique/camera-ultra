@@ -1,4 +1,4 @@
-# Compila os helpers Java (br.clone.*) e gera smali para colar nas arvores apktool.
+﻿# Compila os helpers Java (br.clone.*) e gera smali para colar nas arvores apktool.
 # Uso: .\compile.ps1 cam|ast   -> gera out\<alvo>\smali\br\clone\*.smali
 param([Parameter(Mandatory)][ValidateSet("cam","ast")][string]$Alvo)
 $ErrorActionPreference = "Stop"

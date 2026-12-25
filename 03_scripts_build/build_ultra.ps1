@@ -1,4 +1,4 @@
-# Camera Ultra (br.camera.ultra) + Assistente Ultra (br.camera.ultraassistant).
+﻿# Camera Ultra (br.camera.ultra) + Assistente Ultra (br.camera.ultraassistant).
 # Copia o smali dos helpers Java (jv\out\cam) para ultra_src, troca br.clone.camer2 -> br.camera.ultra
 # (mesmo tamanho, 15 letras: a .so tambem guarda o nome) e compila/assina as duas arvores. Nao instala.
 $w = "$env:USERPROFILE\AppData\Local\Temp\claude\s\269357473632\scratchpad"

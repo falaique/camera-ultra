@@ -8,13 +8,13 @@ Pasta autossuficiente com **toda a documentação, fontes Java/Smali, scripts de
 
 | Pasta / Arquivo | Conteúdo |
 | :--- | :--- |
-| [CHANGELOG_AUDITAVEL.md](CHANGELOG_AUDITAVEL.md) | Histórico cronológico versionado (`v0.5` → `v0.12-wip`) com arquivos tocados, chaves `debug.clone.*` e evidências reais no S25 Ultra. |
+| [CHANGELOG_AUDITAVEL.md](CHANGELOG_AUDITAVEL.md) | Histórico cronológico versionado (`v0.5` → `v0.13`) com arquivos tocados, chaves `debug.clone.*` e evidências reais no S25 Ultra. |
 | `01_documentacao/` | `CONTINUAR_HISTORICO.md`, `lista_prioridades_camera_app.md`, `Camera_3A_AE_AF_Spec.md`, `S25U_Lentes_SuperBinning.md`, `calibracao.md` e `guias_tecnicos/`. |
 | `02_codigo_fonte/jv/` | `compile.ps1` + **fontes Java só em `jv/cam/src/br/clone/`** (é a pasta que o build compila; não deixar cópias soltas em `jv/`) (`Fx.java`, `PassiveCamDevice.java`, `Voice.java`, `Ocultos.java`, `Reapply.java`, `Tune.java`, stubs `Caps`/`Raw`) + `compile.ps1`. |
 | `02_codigo_fonte/smali_patches/` | Backups `.antes_*.smali` e cópias editadas de todos os `.smali` modificados por funcionalidade. |
 | `02_codigo_fonte/icone/` | SVGs originais (claro/escuro) e XMLs do ícone adaptativo. |
-| `03_scripts_build/` | `build_agy.ps1`, `build_ultra.ps1`, `build2.ps1`. |
-| `04_apks_e_chave/` | `camera_ultra_atual_instalado.apk` (`v0.13-simul-a19d`), `assistente_ultra.apk`, `camera_ultra_estavel_sq1088.apk` (baseline) e `chave_info.txt`. |
+| `03_scripts_build/` | `build_agy.ps1` (o que se usa), `build_ultra.ps1`, `build2.ps1` e `publicar.ps1` (GitHub). |
+| `04_apks_e_chave/` | `camera_ultra_atual_instalado.apk` (`v0.13-fix86`), `assistente_ultra_limites.apk` (Assistente atual), `assistente_ultra.apk` (antigo), `camera_ultra_estavel_sq1088.apk` (baseline) e `chave_info.txt`. |
 | `05_testes_e_evidencias/` | CSVs, logs e recortes de comparação (`probemax_20261220.csv/.log`, `crop_8k_vs_4k.png`). |
 
 ---
@@ -26,7 +26,7 @@ Pasta autossuficiente com **toda a documentação, fontes Java/Smali, scripts de
 4. **Smali + Java:** Antes de editar qualquer `.smali`, copiar para `<arquivo>.antes_<tema>.smali`. Preferir lógica nova em Java (`02_codigo_fonte/jv/`) e gancho mínimo (`invoke-static`) no smali.
 5. **Verificação:** Após cada build, instalar, abrir e checar `logcat` por `FATAL EXCEPTION|VerifyError`. Só declarar "funciona" com evidência real do aparelho.
 6. **Privacidade:** Não instalar/tocar na tela com o usuário usando a câmera; apagar capturas temporárias após inspecionar. Vídeos de teste ficam em `DCIM/Camera`.
-7. **Publicação no GitHub:** somente quando o usuário pedir (regra obrigatória removida em 23/12/2026).
+7. **Publicação no GitHub:** somente quando o usuário pedir, e só pelo `publicar.ps1`, seguindo [PUBLICAR_NO_GITHUB.md](01_documentacao/PUBLICAR_NO_GITHUB.md).
 
 ---
 

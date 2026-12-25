@@ -4,11 +4,16 @@ import android.app.Activity;
 import android.app.Application;
 import android.content.ComponentName;
 import android.content.Intent;
+import android.content.SharedPreferences;
+import android.media.AudioFormat;
 import android.media.AudioManager;
+import android.media.AudioRecord;
 import android.media.AudioRecordingConfiguration;
+import android.media.MediaRecorder;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.ParcelFileDescriptor;
 import android.os.SystemClock;
 import android.speech.RecognitionListener;
 import android.speech.RecognitionSupport;
@@ -18,24 +23,25 @@ import android.speech.SpeechRecognizer;
 import android.util.Log;
 import android.view.KeyEvent;
 import android.widget.Toast;
-import java.text.Normalizer;
+import java.io.FileInputStream;
+import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Locale;
 
 /**
  * Disparo por voz (substitui o SemSpeechRecognizer da Samsung, que exige captura de audio privilegiada).
  * Reescrito em 19/12 a partir do smali antigo. Servico escolhido por "debug.clone.vozsvc":
  * tts = Google (toca bipe a cada inicio/fim de escuta), asi = Android System Intelligence, dev = reconhecedor do aparelho.
+ * Desde 25/12 quem ouve o microfone e o app (VozCalc): o reconhecedor so recebe trechos curtos com som, em vez de ficar
+ * ligado o tempo todo (~48% de um nucleo). "debug.clone.vozvad" 0 volta ao modo antigo.
  */
 public final class Voice implements RecognitionListener, Application.ActivityLifecycleCallbacks {
   private static final String T = "CloneFix";
   private static final String SVC_PADRAO = "tts";
+  /** Frases do usuario, escritas na tela "Icones e modos" (Ocultos). */
+  static final String PREFS = "clone_voz", FRASES_FOTO = "frases_foto", FRASES_VIDEO = "frases_video";
   private static Voice current;
-  private static final List<String> PHOTO = Arrays.asList("capturar", "captura", "sorria", "sorriso", "foto", "xis", "giz", "cheese");
-  private static final List<String> VIDEO = Arrays.asList("gravar", "grava", "filmar", "filma");
-  private static final List<String> FILLER = Arrays.asList("tirar", "tira", "a", "agora", "video");
   private static final List<Integer> VIDEO_MODES = Arrays.asList(3, 13, 16, 35);
   private static final ComponentName GOOGLE = new ComponentName("com.google.android.tts",
       "com.google.android.apps.speech.tts.googletts.service.GoogleTTSRecognitionService");
@@ -49,6 +55,11 @@ public final class Voice implements RecognitionListener, Application.ActivityLif
   private boolean listening, resumed, warned, muted, musicPaused;
   private int failures;
   private long firedAt, notBefore, startedAt;
+  private Ouvido ouvido;
+  private boolean semOuvido;
+  private ParcelFileDescriptor lado;
+  private short[] espera;
+  private long esperaEm;
 
   private final Runnable tick = new Runnable() {
     @Override public void run() {
@@ -60,7 +71,12 @@ public final class Voice implements RecognitionListener, Application.ActivityLif
           Log.i(T, mp ? "voz: musica tocando -> escuta pausada (nao toma foco de audio)" : "voz: musica parou -> retomando escuta");
         }
         boolean on = enabled() && !recording() && !mp;
-        if (on && !listening && SystemClock.uptimeMillis() >= notBefore) listen();
+        boolean pode = on && SystemClock.uptimeMillis() >= notBefore, vad = vad();
+        if (pode && vad) {
+          if (ouvido == null) { stop(); ouvido = new Ouvido(); ouvido.start(); }
+          if (listening && SystemClock.uptimeMillis() - startedAt > 6000L) { Log.w(T, "voz: reconhecedor nao respondeu"); release(); fim(); }
+        } else if (ouvido != null) calaOuvido();
+        if (pode && !vad && !listening) listen();
         else if (!on && listening) { stop(); unmuteLater(); }
         else if (!on && muted) unmuteLater();
       } catch (Throwable t) { Log.w(T, "voz", t); }
@@ -149,7 +165,26 @@ public final class Voice implements RecognitionListener, Application.ActivityLif
 
   static void test(String s) {
     Voice v = current;
-    if (v != null) v.heard(s);
+    if (v == null) return;
+    if (s != null && s.startsWith("wav:")) v.arquivo(s.substring(4)); else v.heard(s);
+  }
+
+  /** Teste por cabo: passa um wav de 16 kHz mono pelo mesmo caminho do microfone. */
+  private void arquivo(String nome) {
+    try (FileInputStream f = new FileInputStream(nome)) {
+      byte[] b = f.readAllBytes();
+      short[] s = new short[(b.length - 44) / 2];
+      for (int i = 0; i < s.length; i++) s[i] = (short) ((b[44 + 2 * i] & 255) | b[45 + 2 * i] << 8);
+      VozCalc c = new VozCalc();
+      short[] q = new short[VozCalc.TAXA], t = null;
+      c.poe(q, q.length);
+      short[] x = c.poe(s, s.length);
+      if (x != null) t = x;
+      x = c.poe(q, q.length);
+      if (x != null) t = x;
+      Log.i(T, "voz: arquivo " + nome + " trecho=" + (t == null ? 0 : t.length * 1000 / VozCalc.TAXA) + " ms");
+      if (t != null) trecho(t);
+    } catch (Throwable t) { Log.w(T, "voz: arquivo " + t); }
   }
 
   private boolean enabled() {
@@ -172,7 +207,10 @@ public final class Voice implements RecognitionListener, Application.ActivityLif
     } catch (Throwable t) { return false; }
   }
 
-  private void listen() {
+  private void listen() { listen(null); }
+
+  /** trecho null: o reconhecedor ouve o microfone (modo antigo); senao, reconhece so o trecho dado. */
+  private void listen(short[] trecho) {
     String svc = sp("debug.clone.vozsvc", SVC_PADRAO);
     if (rec == null || !svc.equals(recSvc)) {
       release();
@@ -187,10 +225,101 @@ public final class Voice implements RecognitionListener, Application.ActivityLif
     i.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true);
     i.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
     i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5);
+    if (trecho != null && !anexa(i, trecho)) return;
     mute(true);
     rec.startListening(i);
     listening = true;
     startedAt = SystemClock.uptimeMillis();
+  }
+
+  private boolean anexa(Intent i, short[] trecho) {
+    fechaLado();
+    try {
+      ParcelFileDescriptor[] p = ParcelFileDescriptor.createPipe();
+      lado = p[0];
+      i.putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE, p[0]);
+      i.putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_CHANNEL_COUNT, 1);
+      i.putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_ENCODING, AudioFormat.ENCODING_PCM_16BIT);
+      i.putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_SAMPLING_RATE, VozCalc.TAXA);
+      final byte[] b = VozCalc.bytes(trecho, 600);
+      new Thread(() -> {
+        try (OutputStream o = new ParcelFileDescriptor.AutoCloseOutputStream(p[1])) { o.write(b); } catch (Throwable t) { /* leitor fechou antes */ }
+      }, "voz-envia").start();
+      return true;
+    } catch (Throwable t) { Log.w(T, "voz: envio " + t); return false; }
+  }
+
+  /** So depois da resposta: antes disso o pedido ainda pode estar indo para o servico. */
+  private void fechaLado() {
+    try { if (lado != null) lado.close(); } catch (Throwable t) { }
+    lado = null;
+  }
+
+  private boolean vad() {
+    return !semOuvido && "1".equals(sp("debug.clone.vozvad", "1"));
+  }
+
+  private void trecho(short[] s) {
+    if (!resumed || ouvido == null || SystemClock.uptimeMillis() < notBefore) return;
+    int v = VozCalc.vozeados(s);
+    if (Log.isLoggable("clvoz", Log.DEBUG)) Log.d(T, "voz: tom de voz em " + v + " quadros de " + s.length / VozCalc.QUADRO);
+    if (v < VozCalc.MIN_VOZ && !"0".equals(sp("debug.clone.vozton", "1"))) return;
+    if (listening) { espera = s; esperaEm = SystemClock.uptimeMillis(); return; }
+    Log.d(T, "voz: som de " + s.length * 1000 / VozCalc.TAXA + " ms -> reconhecedor");
+    listen(s);
+  }
+
+  /** Terminou um reconhecimento: solta o som de notificacao e atende o trecho que chegou no meio. */
+  private void fim() {
+    fechaLado();
+    if (ouvido == null) return;
+    short[] s = espera;
+    espera = null;
+    if (s != null && SystemClock.uptimeMillis() - esperaEm < 2000L) trecho(s);
+    else unmuteLater();
+  }
+
+  private void calaOuvido() {
+    espera = null;
+    if (ouvido != null) { ouvido.vivo = false; ouvido = null; }
+  }
+
+  private static int fonte() {
+    try { return Integer.parseInt(sp("debug.clone.vozfonte", "")); } catch (Throwable t) { return MediaRecorder.AudioSource.VOICE_RECOGNITION; }
+  }
+
+  /** Ouve o microfone gastando pouco e entrega os trechos curtos com som. */
+  private final class Ouvido extends Thread {
+    volatile boolean vivo = true;
+    Ouvido() { super("voz-ouve"); }
+
+    @Override public void run() {
+      AudioRecord r = null;
+      try {
+        r = new AudioRecord.Builder().setAudioSource(fonte())
+            .setAudioFormat(new AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                .setSampleRate(VozCalc.TAXA).setChannelMask(AudioFormat.CHANNEL_IN_MONO).build())
+            .setBufferSizeInBytes(VozCalc.TAXA * 2).build();
+        r.startRecording();
+        if (r.getRecordingState() != AudioRecord.RECORDSTATE_RECORDING) throw new IllegalStateException("microfone nao abriu");
+        Log.i(T, "voz: ouvindo pelo app");
+        VozCalc c = new VozCalc();
+        short[] b = new short[VozCalc.TAXA / 5];
+        for (int k = 1; vivo; k++) {
+          if (k % 15 == 0 && Log.isLoggable("clvoz", Log.DEBUG)) Log.d(T, "voz: ruido " + Math.round(c.fundo()) + " dB, pico " + Math.round(c.pico()) + " dB");
+          int n = r.read(b, 0, b.length);
+          if (n < 0) throw new IllegalStateException("leitura " + n);
+          final short[] s = c.poe(b, n);
+          if (s != null && vivo) main.post(() -> trecho(s));
+        }
+        Log.i(T, "voz: parou de ouvir, ruido " + Math.round(c.fundo()) + " dB, conversas ignoradas " + c.descartados);
+      } catch (Throwable t) {
+        Log.w(T, "voz: microfone do app falhou, volta ao modo antigo: " + t);
+        main.post(() -> { if (vivo) { semOuvido = true; calaOuvido(); } });
+      } finally {
+        if (r != null) r.release();
+      }
+    }
   }
 
   private void stop() {
@@ -200,6 +329,7 @@ public final class Voice implements RecognitionListener, Application.ActivityLif
 
   private void release() {
     listening = false;
+    fechaLado();
     if (rec != null) { rec.destroy(); rec = null; }
   }
 
@@ -214,23 +344,23 @@ public final class Voice implements RecognitionListener, Application.ActivityLif
 
   private void heard(String s) {
     if (s == null || !enabled()) return;
-    String n = Normalizer.normalize(s.toLowerCase(Locale.ROOT), Normalizer.Form.NFD).replaceAll("\\p{M}", "").trim();
-    String[] w = n.split("[^a-z]+");
+    String n = VozFrases.limpa(s);
     if (Log.isLoggable("clvoz", Log.DEBUG)) Log.d(T, "voz: ouviu \"" + n + "\"");
-    if (w.length == 0 || w.length > 3) return;
-    for (String x : w) if (!PHOTO.contains(x) && !VIDEO.contains(x) && !FILLER.contains(x)) return;
+    SharedPreferences p = activity.getSharedPreferences(PREFS, 0);
+    int acao = VozFrases.acao(n, VozFrases.lista(p.getString(FRASES_FOTO, "")), VozFrases.lista(p.getString(FRASES_VIDEO, "")));
+    if (acao == 0) return;
     long now = SystemClock.uptimeMillis();
     if (now - firedAt < 2500) return;
     boolean video = VIDEO_MODES.contains(Caps.lastMode);
-    boolean foto = false, grava = false;
-    for (String x : w) { if (PHOTO.contains(x)) foto = true; if (VIDEO.contains(x)) grava = true; }
     int key = 0;
-    if (video) { if (grava) key = KeyEvent.KEYCODE_MEDIA_RECORD; }
-    else if (foto && !grava) key = KeyEvent.KEYCODE_CAMERA;
+    if (video) { if ((acao & VozFrases.VIDEO) != 0) key = KeyEvent.KEYCODE_MEDIA_RECORD; }
+    else if (acao == VozFrases.FOTO) key = KeyEvent.KEYCODE_CAMERA;
     if (key == 0) return;
     firedAt = now;
     Log.i(T, "voz: \"" + n + "\" -> " + (video ? "gravar" : "foto"));
     stop();
+    fechaLado();
+    calaOuvido();
     notBefore = now + 2000;
     press(key);
   }
@@ -251,7 +381,13 @@ public final class Voice implements RecognitionListener, Application.ActivityLif
     failures = 0;
     Log.d(T, "voz: ouvindo (" + recSvc + ")");
   }
-  @Override public void onResults(Bundle b) { listening = false; all(b); }
+  @Override public void onResults(Bundle b) {
+    if (!listening) return;
+    listening = false;
+    if (ouvido != null) Log.d(T, "voz: resposta em " + (SystemClock.uptimeMillis() - startedAt) + " ms");
+    all(b);
+    fim();
+  }
   @Override public void onPartialResults(Bundle b) { all(b); }
 
   @Override public void onError(int e) {
@@ -260,6 +396,7 @@ public final class Voice implements RecognitionListener, Application.ActivityLif
     long dur = SystemClock.uptimeMillis() - startedAt;
     if (e == SpeechRecognizer.ERROR_SPEECH_TIMEOUT || e == SpeechRecognizer.ERROR_NO_MATCH) {
       if (Log.isLoggable("clvoz", Log.DEBUG)) Log.d(T, "voz: fim sem fala, erro " + e + " apos " + dur + " ms");
+      fim();
       return;
     }
     Log.w(T, "voz: erro " + e + " (" + recSvc + ") apos " + dur + " ms");
@@ -269,6 +406,8 @@ public final class Voice implements RecognitionListener, Application.ActivityLif
       return;
     }
     release();
+    calaOuvido();
+    unmuteLater();
     int f = failures++;
     notBefore = SystemClock.uptimeMillis() + Math.min(30000L, 1000L << Math.min(5, f));
   }
@@ -286,11 +425,13 @@ public final class Voice implements RecognitionListener, Application.ActivityLif
     if (a != activity) return;
     resumed = false;
     main.removeCallbacks(tick);
+    calaOuvido();
     release();
     unmuteLater();
   }
   @Override public void onActivityDestroyed(Activity a) {
     if (a != activity) return;
+    calaOuvido();
     release();
     mute(false);
     if (current == this) current = null;

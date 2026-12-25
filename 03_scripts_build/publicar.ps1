@@ -1,4 +1,4 @@
-param(
+﻿param(
   [switch]$NoPush,
   [switch]$UploadRelease,
   [string]$RepoOwner = "",
@@ -54,8 +54,9 @@ if (Test-Path (Join-Path $srcRoot "index.html")) {
   Copy-Rel "index.html"
 }
 
-# 2. 01_documentacao (todos os .md)
-Get-ChildItem -Path (Join-Path $srcRoot "01_documentacao") -Recurse -File -Filter "*.md" | ForEach-Object {
+# 2. 01_documentacao (.md), menos os diarios internos: tem rotina, computadores e contas, e nao servem ao publico.
+$naoPublicar = @("CONTINUAR_HISTORICO.md", "HANDOFF_8K.md")
+Get-ChildItem -Path (Join-Path $srcRoot "01_documentacao") -Recurse -File -Filter "*.md" | Where-Object { $_.Name -notin $naoPublicar } | ForEach-Object {
   $rel = $_.FullName.Substring($srcRoot.Length + 1)
   Copy-Rel $rel
 }
@@ -95,6 +96,33 @@ Get-ChildItem -Path (Join-Path $srcRoot "05_testes_e_evidencias") -File | ForEac
   Copy-Rel $rel
 }
 
+# 6b. Dados pessoais: so na copia publicada (a pasta oficial nao muda). Padroes genericos, sem escrever aqui o dado real.
+#     Pasta do usuario do Windows -> variavel (os scripts continuam funcionando); serial de aparelho -> <SERIAL>.
+$reUsuario = '(?i)C:([\\/]{1,2})Users[\\/]{1,2}(?!<)[^\\/"''`\r\n<>|*?]+'
+$reSerial = '\bR(?=(?:[A-Z]*\d){3})[A-Z0-9]{10}\b'
+#     Nomes proprios (PC, instituicao etc.) vem de um arquivo PRIVADO, uma linha por termo: "termo => troca".
+$arqTermos = Join-Path $srcRoot "04_apks_e_chave\termos_privados.txt"
+if (-not (Test-Path $arqTermos)) { throw "Falta a lista privada de termos: $arqTermos (ver 01_documentacao\PUBLICAR_NO_GITHUB.md)" }
+$termos = @([System.IO.File]::ReadAllLines($arqTermos, [System.Text.Encoding]::UTF8) | Where-Object { $_ -match '\S' -and $_ -notmatch '^\s*#' } | ForEach-Object {
+  $p = $_ -split '\s*=>\s*', 2
+  [pscustomobject]@{ De = $p[0].Trim(); Para = $(if ($p.Count -gt 1) { $p[1].Trim() } else { "<REMOVIDO>" }) }
+})
+$extTexto = @(".ps1", ".md", ".txt", ".java", ".html", ".json", ".xml", ".svg", ".csv", ".log")
+Get-ChildItem -Path $dstRoot -Recurse -File | Where-Object {
+  $_.FullName -notlike "$dstRoot\.git\*" -and $_.Extension -in $extTexto
+} | ForEach-Object {
+  $orig = [System.IO.File]::ReadAllText($_.FullName, [System.Text.Encoding]::UTF8)
+  $casa = if ($_.Extension -eq ".ps1") { '$$env:USERPROFILE' } else { '%USERPROFILE%' }
+  $novo = [regex]::Replace($orig, $reUsuario, $casa)
+  $novo = [regex]::Replace($novo, $reSerial, '<SERIAL>')
+  foreach ($t in $termos) { $novo = [regex]::Replace($novo, [regex]::Escape($t.De), $t.Para.Replace('$', '$$'), 'IgnoreCase') }
+  # Nome de foto ou video do aparelho: fica o dia, sai a hora.
+  if ($_.Extension -eq ".md") { $novo = [regex]::Replace($novo, '(?<!\d)(20\d{6})_\d{6}(?!\d)', '${1}_HORA') }
+  # .ps1 com acento precisa da marca UTF-8 (BOM), senao o PowerShell 5 le errado e o script publicado nao roda.
+  $cod = if ($_.Extension -eq ".ps1") { New-Object System.Text.UTF8Encoding($true) } else { $utf8NoBom }
+  if ($novo -cne $orig -or $_.Extension -eq ".ps1") { [System.IO.File]::WriteAllText($_.FullName, $novo, $cod) }
+}
+
 # 7. Trava anti-vazamento
 $forbiddenFiles = Get-ChildItem -Path $dstRoot -Recurse -File | Where-Object {
   $_.FullName -notlike "$dstRoot\.git\*" -and (
@@ -105,11 +133,17 @@ if ($forbiddenFiles) {
   throw "TRAVA ANTI-VAZAMENTO: arquivo proibido no staging: $($forbiddenFiles[0].FullName)"
 }
 Get-ChildItem -Path $dstRoot -Recurse -File | Where-Object {
-  $_.FullName -notlike "$dstRoot\.git\*" -and $_.Extension -in @(".ps1", ".md", ".txt", ".java", ".html", ".json")
+  $_.FullName -notlike "$dstRoot\.git\*" -and $_.Extension -in $extTexto
 } | ForEach-Object {
   $raw = [System.IO.File]::ReadAllText($_.FullName, [System.Text.Encoding]::UTF8)
   if ($raw -match '(ks-pass\s+pass:|-(?:store|key)pass\s+)(?!<SENHA_REMOVIDA>)') {
     throw "TRAVA ANTI-VAZAMENTO: possivel senha encontrada em $($_.FullName)"
+  }
+  if ($raw -match $reSerial -or $raw -match $reUsuario -or $raw.Contains($env:USERNAME)) {
+    throw "TRAVA ANTI-VAZAMENTO: dado pessoal (serial, usuario ou caminho) em $($_.FullName)"
+  }
+  foreach ($t in $termos) {
+    if ($raw.IndexOf($t.De, [StringComparison]::OrdinalIgnoreCase) -ge 0) { throw "TRAVA ANTI-VAZAMENTO: termo privado em $($_.FullName)" }
   }
 }
 
@@ -163,11 +197,11 @@ function Get-Icon($name) {
 }
 
 # 11. Downloads (GitHub Releases)
-$latestApkFile = Get-ChildItem -Path (Join-Path $srcRoot "04_apks_e_chave") -File -Filter "camera_ultra_dualrear_*.apk" | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+$latestApkFile = Get-ChildItem -Path (Join-Path $srcRoot "04_apks_e_chave") -File -Filter "camera_ultra_atual_instalado.apk" | Sort-Object LastWriteTime -Descending | Select-Object -First 1
 $latestApkName = if ($latestApkFile) { $latestApkFile.Name } else { "camera_ultra_atual_instalado.apk" }
 $apkDefs = @(
-  @{ releaseName = "camera_ultra_atual.apk"; srcName = $latestApkName; label = "Câmera Ultra (Atual)"; desc = "Build principal mais recente ($latestVersion) — Gravação Dupla 2 traseiras, 4K30, SEF e flip corrigidos." },
-  @{ releaseName = "assistente_ultra.apk"; srcName = "assistente_ultra.apk"; label = "Assistente Ultra"; desc = "App companheiro (br.camera.ultraassistant) assinado com a mesma chave." },
+  @{ releaseName = "camera_ultra_atual.apk"; srcName = $latestApkName; label = "Câmera Ultra (Atual)"; desc = "Build principal mais recente ($latestVersion), para o Galaxy S25 Ultra. Novidades no CHANGELOG." },
+  @{ releaseName = "assistente_ultra.apk"; srcName = "assistente_ultra_limites.apk"; label = "Assistente Ultra"; desc = "App companheiro (br.camera.ultraassistant) assinado com a mesma chave." },
   @{ releaseName = "camera_ultra_estavel_sq1088.apk"; srcName = "camera_ultra_estavel_sq1088.apk"; label = "Câmera Ultra Baseline (sq1088)"; desc = "Versão estável de referência (fallback seguro)." }
 )
 $downloads = @()

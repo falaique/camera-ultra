@@ -21,14 +21,42 @@ Versões anteriores: `lista_prioridades_camera_app.antes_consolidada.md` e `list
 > **Passagem de bastão (25/12): ler [PASSAGEM_DE_BASTAO.md](PASSAGEM_DE_BASTAO.md).** O Ique mandou continuar em 25/12
 > (nova sessão), seguindo os próximos passos desse arquivo.
 
-- [ ] **Comando de voz sem gastar CPU** (25/12, em andamento; o Ique deixou a ordem da lista por minha conta):
-  - Ideia: o app ouve com um detector de som próprio e só manda ao reconhecedor do Google o trecho curto que parece um
-    comando (`EXTRA_AUDIO_SOURCE`), em vez de deixar o reconhecedor ouvindo e reiniciando a cada ~8 s.
-  - Arquivos: `Voice.java` (backup `java_antes\Voice.java.antes_vozvad.java`), novo `VozCalc.java`, teste `testes\VozCalcTest.java`.
-  - Chave: `debug.clone.vozvad 0` volta ao modo antigo.
-  - [ ] Passo 1: detector escrito e testado no PC com voz sintetizada.
-  - [ ] Passo 2: conferir no aparelho se o reconhecedor aceita o áudio enviado pelo app (se não aceitar, a ideia muda).
-  - [ ] Passo 3: medir a CPU antes e depois, e o Ique confirma falando "xis".
+### Ordem de trabalho (25/12; o Ique deixou por minha conta e pediu os perfis de cor nas prioridades)
+
+1. **(feito) fix86:** voz sem gastar CPU, frases à escolha, Câmera lenta escondida e proteção do modo salvo.
+2. **Testes do que já está pronto, sem código:** trocar de lente gravando a 120; taxa de bits pelo `flags.txt`; FPS automático no
+   escuro; zoom 30x e 100x no vídeo; 8K com HDR; Timelapse 5x; Simultânea em LOG; limites do Auto com flash; um DNG por lente.
+3. **Perfis de cor (prioridade do Ique):** um perfil (preto e branco) no JPG e no RAW, para provar que combinam no Lightroom;
+   medir se a curva de tom e a matriz valem no vídeo gravando; LOG com cópia já com o LUT aplicado (SDR ou HDR), LUT próprio e embutidos;
+   depois os seis estilos.
+4. **Foto manual:** velocidade acima de 1 s sem RAW (ligar o RAW com aviso na traseira, parar em 1 s na frontal); balanço de branco
+   da frontal nos extremos.
+5. **Vídeo, o que falta pouco:** travar o balanço de branco gravando; tela de taxa de bits; "Tocar AF/AE" no Vídeo; FPS automático.
+6. **Tela:** círculo preto no flash frontal, botão de brilho máximo, grades extras.
+7. **Sessão de testes com o Ique** (girar, andar, varrer, folha impressa, algo distante) e conserto do que ela apontar.
+8. **Barras, modos e zoom:** gerenciador de modos, Timelapse, esconder controles gravando, lente ao abrir, nomes em mm ou X.
+9. Panorâmica, pastas, controles manuais no Vídeo, menu de áudio.
+10. **Enquadramento automático próprio** com LOG e HDR em todas as lentes (antes, medir se a câmera aceita mover o recorte).
+11. **Motor próprio de fusão RAW:** bracketing, HDR com RAW, Noturno com RAW, astrofotografia.
+12. Gravação dupla, pesquisa e modos novos; visual Canon aos poucos.
+
+- [x] **Comando de voz sem gastar CPU** (**fix86**, instalada em 25/12): o app ouve com um detector próprio e só manda ao
+  reconhecedor do Google o trecho curto que parece comando. Reconhecedor de 38% para 0% de um núcleo em silêncio. Detalhes,
+  chaves e backups no CHANGELOG.
+  - [ ] O Ique confirma no uso, falando ("capturar" é a que ele mais usa). "Xis" curto passa perto do limite do detector.
+- [x] **Frases de voz à escolha** (fix86): dois campos em "Ícones e modos" (foto e vídeo), separadas por vírgula. Testado com "olha
+  o passarinho". Falta uma frase própria de vídeo.
+- [x] **Esconder a Câmera lenta** (fix86): escondida por padrão; a chave "Modo Câmera lenta" em "Ícones e modos" traz de volta.
+  Corrigido junto: o app não abria quando o modo salvo estava escondido.
+  - [ ] O Ique confirma se fica assim.
+- [ ] **Conferir na câmera oficial os itens pendentes** (pedido do Ique, 25/12; só olhar). Visto até agora:
+  - Vídeo: no topo Flash, Superestável, Tamanho, Exposição, HDR e Log; no painel rápido, Proporção e Gravações duplas. Não tem
+    ISO, velocidade, foco nem WB no Vídeo comum: isso só existe no Vídeo Pro.
+  - Opções de áudio ficam nas Configurações, assim como "FPS automático" (30 e 60 fps) e "Salvar em arquivos separados".
+  - Timelapse: Flash, Exposição, Velocidade e HDR; zooms 0,6/1/2/3/5. Sem Log, como o nosso hoje.
+  - Retrato: Iluminação, Efeitos, zooms 1/2/3/5. Vídeo retrato: Tamanho, HDR, Efeitos, zooms 1/2. Panorâmica: só 0,6x e 1x, sem
+    frontal.
+  - Falta: Noturno, Gravação dupla e digitalização de documentos.
 - [ ] **Próximos passos da passagem de bastão** (25/12, em andamento):
   - [x] 1. Restaurar o aparelho: Filtros desligados; Foto e Vídeo conferidos no fim dos testes (25/12).
   - [x] 3. Painel de estabilização no 240: "digital" apagada (**fix83**, instalada). Visto falhar antes; depois, apagada no
@@ -178,7 +206,7 @@ Versões anteriores: `lista_prioridades_camera_app.antes_consolidada.md` e `list
 - [ ] **Câmera lenta 3x/5x usa recorte digital da 1x**, não as lentes nativas (ver seção 15). O Ique pensa em **tirar o modo
   Câmera lenta** (25/12), já que o Vídeo grava em 120 e 240. Diferença: a Câmera lenta captura a 120 e salva já devagar (2,5 s
   viram 10,3 s a 30); o Vídeo a 240 sai em velocidade normal e se desacelera na edição. Dá para só esconder em Ícones e modos.
-- [ ] **Comando de voz gasta bateria e esquenta** (medido em 25/12): com a câmera aberta, o reconhecedor do Google fica
+- [x] **Comando de voz gasta bateria e esquenta** (resolvido na fix86, ver "0. Em andamento"; medido em 25/12): com a câmera aberta, o reconhecedor do Google fica
   em ~48% de um núcleo, reiniciando a cada ~8 s; na tela inicial, 0%. A oficial usa o motor da Samsung
   (`com.sec.facatfunction`), que o nosso app não alcança (pede captura de áudio privilegiada). Os outros reconhecedores do
   aparelho (`asi`, `dev`) não têm português (erro 13). Opções: desligar o comando de voz nas configurações da câmera;
@@ -237,6 +265,21 @@ Já existe algo parecido no Assistant; melhorar.
   `ProfileHueSatMap`/`ProfileLookTable`), sem alterar os dados do sensor, para poder trocar ou tirar na revelação. Só
   aparece em programas que leem o perfil do DNG (Lightroom/Camera Raw); outros podem ignorar. Conferir se o JPG e o DNG
   aberto no Lightroom ficam parecidos.
+- [ ] **Os mesmos perfis de cor no vídeo** (pergunta do Ique, 25/12: usar o LOG ou o HDR com outro perfil). Viável; usar a mesma
+  definição de estilo da foto. Visto no aparelho em 25/12: as câmeras anunciam curva de tom própria (512 pontos) e matriz de cor
+  (`tonemap` 0, `colorCorrection` 0); o app já aplica tabela 3D na prévia do LOG (`Lut`). Ordem proposta:
+  1. Medir se a curva e a matriz valem **durante a gravação** (SDR, 4K 30 e 120, todas as lentes). Se valerem: estilo no arquivo
+     sem gastar GPU (contraste, saturação, preto e branco).
+  2. LOG: prévia com o estilo, arquivo LOG limpo e um `.cube` do estilo ao lado, para a edição (como o RAW + perfil).
+  3. **LOG + cópia com o LUT aplicado** (pedido do Ique, 25/12). Grava só o LOG; ao parar, o app gera a cópia em segundo plano
+     (decodifica, aplica a tabela na GPU, codifica de novo), sem pesar na gravação e valendo também a 120. Opções:
+     - Salvar: só LOG · LOG + cópia (LOG como margem de segurança) · só a cópia (apagar o LOG só depois de conferir a cópia).
+     - Formato da cópia: SDR (Rec.709) ou HDR (HLG 10 bits). Os LUTs da Samsung (`SamsungLog_to_…`, 5) são SDR; o HDR pede
+       conversão própria.
+     - LUT: os padrão, um `.cube` carregado pelo usuário, ou os que o Ique entregar, embutidos no app.
+     - Medir: tempo por minuto de vídeo, bateria, espaço, e o que acontece se fechar o app no meio (a cópia tem de poder recomeçar).
+  4. Gravar já com a tabela aplicada ao vivo pela GPU: só se a cópia depois não bastar; até 30/60 quadros/s, medindo o calor.
+  - Falta do Ique: os arquivos `.cube` que ele quer embutir.
 - [ ] **"Melhorar automaticamente"** do ProShot (age no JPG capturado junto do RAW): ver o que faz e se serve.
 - [ ] **Botão de brilho máximo** da tela durante o uso do app, ligado ou desligado pelo usuário. Há uma versão feita no
   outro PC a portar; soma-se ao brilho máximo no disparo frontal (fix50) e no Noturno frontal, como o original faz.
@@ -455,6 +498,11 @@ Já existe algo parecido no Assistant; melhorar.
   - [ ] **UX opcional estilo Nokia Pro + Moto X (`wFED_jXdvr4`):**
     - [ ] **Modo "Visor Limpo" anti-toque acidental:** esconde menus fixos (inclusive durante gravação), combinando **roda radial na borda esquerda (Moto X)** para ajustes rápidos (Flash, Timer, Grade, Smart 10Q) com **arcos concêntricos na borda direita (Nokia Pro)** para ISO/Velocidade/EV/Foco/WB.
     - [ ] **Tocar na tela para fotografar / segurar para Smart Burst** + deslizar da borda direita para abrir a Galeria e *slide-to-zoom*.
+- [ ] **Repaginação Visual Canon EOS R-Series (`canon_ui`) — [BAIXÍSSIMA PRIORIDADE: fazer aos poucos ao longo dos itens mais importantes, sem atrasar bugs ou recursos centrais]** — seguir [DIRETRIZES_UI_CANON.md](DIRETRIZES_UI_CANON.md) e [mockups/canon_ui/README.md](mockups/canon_ui/README.md):
+  - [ ] **Fase A (Skin Canon + Assistant):** aplicar tokens `#000000`/`#C4161C`/`#4AB8FF`, anel L-Series no obturador, lente ativa em `#C4161C`, barra Pro Canon, ícones `ic_canon_ultra_*` + `canon-samsung-skin`, e repaginar `br.camera.ultraassistant` nas 5 guias coloridas (Tela 05).
+  - [ ] **Fase B (HUD & Dupla Canon):** mãozinha IS `#34D058`, nível eletrônico, grades extras (Áurea/Mira/Quadrado), e Gravação Dupla Canon (Tela 04).
+  - [ ] **Fase C (Visor Limpo Híbrido):** chave no Assistant alternando Tela 03 (Barra Pro) ↔ Tela 06 (Roda Radial Moto X + Arcos Pro).
+  - [ ] **Fase D (Smart Burst Editor):** `SmartBurstActivity` nas 5 guias coloridas Canon (Tela 02).
 
 ## 12. Feito
 
@@ -558,7 +606,7 @@ pedido da foto (disparo de um quadro, `ENABLE_ZSL`, chaves `dynamicshot` zeradas
   ligado/desligado; o "Max" é do S26U.
 - (Filtro criado de foto existente: respondido pelo teste de 24/12 — não dá para consertar; o "+" foi removido na
   fix81, ver seção 1.)
-- Câmera lenta: esconder o modo (religável em Ícones e modos), ou manter só com 1x e 2x?
+- Câmera lenta: escondida na fix86 (religável em "Ícones e modos"). Fica assim?
 - Quick Record: qual gesto vira rajada e qual vira segurar?
 
 ---

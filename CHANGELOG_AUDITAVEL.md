@@ -6,6 +6,47 @@
 
 ---
 
+## v0.13-fix86 (2026-12-25) — Comando de voz sem gastar CPU, frases à escolha e Câmera lenta escondida
+
+- **Defeito:** com o comando de voz ligado, o reconhecedor do Google ficava ouvindo sem parar, com 38% de um núcleo (~48% em
+  outra medição do mesmo dia), o que gasta bateria e esquenta.
+- **Voz** (`Voice.java`, novos `VozCalc.java` e `VozFrases.java`): o app abre o microfone, um detector próprio separa trechos
+  curtos com tom de voz e só esses vão ao reconhecedor (`EXTRA_AUDIO_SOURCE`). Barulho contínuo, TV e fala longa não passam.
+  Chaves: `debug.clone.vozvad 0` (modo antigo), `vozton 0` (sem checagem de tom de voz), `vozfonte` (entrada do microfone).
+- **Frases** (`Ocultos.java`, "Ícones e modos"): dois campos, foto e vídeo, separados por vírgula. As de fábrica continuam:
+  capturar, sorria, foto, xis, cheese; gravar, filmar.
+- **Câmera lenta** (`Fx.MODE_HIDE`, `Ocultos.java`): escondida por padrão, religável em "Ícones e modos". O Vídeo já grava em 120
+  e 240.
+- **Defeito encontrado no caminho** (`vc/j.smali`, `n()`): com "Modo de câmera" mantido e o modo salvo escondido depois, o app
+  **não abria** ("There is no command id corresponding to the shooting mode id : 11"). Agora abre no Foto.
+- **Backups:** `java_antes\Voice.java.antes_vozvad.java`, `Ocultos.java.antes_vozvad.java`, `Fx.java.antes_lenta.java`;
+  `smali_patches\smali_modosalvo\`.
+- **Verificado no PC:** `VozCalcTest` 79, `VozFrasesTest` 27, `ModoOcultoTest` 12 e `ModoInicialTest` 8, sem falhas.
+- **Verificado no aparelho com arquivo de voz:** "xis", "foto", "sorria" e "capturar" (normal, baixo, com chiado e rápido) tiram foto;
+  "gravar" e "filmar" gravam, com som no arquivo; frase própria "olha o passarinho" tira foto; "não", "oi" e conversas não
+  fazem nada. Na versão final foram repetidos "capturar" e "xis".
+- **Verificado pelo microfone real** (voz tocada na caixa de som do PC): "capturar", "xis" e "foto" tiraram fotos.
+- **CPU do reconhecedor:** 38% → 0% em silêncio. Com ventilador ao fundo, uma versão de teste ainda gastava 9%; depois da
+  checagem de tom de voz, nenhum trecho foi enviado em 27 s. **Versão final: 1% em 35 s** (1 trecho enviado).
+- **Modo salvo escondido:** a versão sem a proteção não abria; com ela, abre, 0 fechamentos.
+- **Teste de fumaça do Foto, versão final (completo):** traseira 0,6/1/1,5/2/3/5x sem RAW, UW/W/T/ST com RAW, frontal 1x e 1,5x com e
+  sem RAW: 5 controles e 5 menus abrem, 0 fechamentos. Roteiro novo, dentro do aparelho: `fumaca.sh`.
+- **Não conferido:** o Ique falando de verdade; "xis" curto pode falhar (passa perto do limite do detector); modo salvo com Retrato.
+- **APK:** `04_apks_e_chave\camera_ultra_v013_fix86_voz_leve.apk` (sha256 `1cb85ff2bfe749d0…`), instalado. A anterior é
+  `camera_ultra_atual_instalado.antes_fix86.apk` (fix85).
+
+## 2026-12-25 — Publicação no GitHub sem dados pessoais
+
+- **Pedido do Ique:** atualizar o GitHub, conferir o que já estava lá e o que ia subir, e apagar o que fosse sensível.
+- **Achado:** nenhuma senha, chave, e-mail, token ou localização, no estado atual ou em qualquer commit antigo. Havia número de
+  série do aparelho, pasta do usuário do Windows, nomes de computadores e rotina, em documentos e roteiros.
+- **`publicar.ps1`:** limpa a cópia publicada (serial, pasta do usuário, termos de uma lista privada, hora no nome das fotos) e
+  trava se sobrar algo. Deixa de copiar dois diários internos. Envia o APK e o Assistente atuais (antes pegava versões de 19 e
+  20/12) e mantém a marca UTF-8 dos `.ps1` (sem ela, o roteiro publicado não rodava).
+- **Histórico do repositório reescrito** com a mesma limpeza. Cópia completa do anterior guardada fora do repositório.
+- **Regras para os próximos agentes:** `01_documentacao\PUBLICAR_NO_GITHUB.md`, citado em `CLAUDE.md`, `AGENTS.md` e `README.md`.
+- **Para quem instala:** mesmo pacote, assinatura e `versionCode`; instala por cima, sem perder ajustes.
+
 ## 2026-12-25 — Mockups de Interface Visual Canon para o Câmera Ultra (`01_documentacao/mockups/canon_ui/`)
 
 - **Objetivo:** Repaginar os 4 mockups existentes (`mockup_pro_camera.svg`, `mockup_smart_cam_editor.svg`, `mockup_camera_ultra_adaptado.svg`, `mockup_motox_nokia_combinado.svg`) na identidade visual Canon EOS R-Series (`#000000` OLED, Vermelho `#C4161C`, Ciano `#4AB8FF`, 5 guias coloridas) e propor 2 novas telas + 14 ícones específicos do Câmera Ultra (somente documentação/mockups; nenhum código/APK alterado).

@@ -1,6 +1,6 @@
 {
-    "generatedAt":  "2026-12-25T16:11:22-03:00",
-    "latestVersion":  "v0.13-fix13-probar",
+    "generatedAt":  "2026-12-25T17:05:33-03:00",
+    "latestVersion":  "v0.13-fix86",
     "repoOwner":  "falaique",
     "repoName":  "camera-ultra",
     "repoUrl":  "https://github.com/falaique/camera-ultra",
@@ -9,10 +9,10 @@
                       {
                           "name":  "camera_ultra_atual.apk",
                           "label":  "Câmera Ultra (Atual)",
-                          "size":  "70,72 MB",
-                          "bytes":  74154113,
+                          "size":  "70,95 MB",
+                          "bytes":  74399873,
                           "url":  "https://github.com/falaique/camera-ultra/releases/latest/download/camera_ultra_atual.apk",
-                          "description":  "Build principal mais recente (v0.13-fix13-probar) — Gravação Dupla 2 traseiras, 4K30, SEF e flip corrigidos."
+                          "description":  "Build principal mais recente (v0.13-fix86), para o Galaxy S25 Ultra. Novidades no CHANGELOG."
                       },
                       {
                           "name":  "assistente_ultra.apk",
@@ -39,9 +39,9 @@
                      "path":  "./CHANGELOG_AUDITAVEL.md",
                      "icon":  "📝",
                      "category":  "Raiz / Histórico",
-                     "tag":  "v0.13-fix13-probar",
+                     "tag":  "v0.13-fix86",
                      "tagColor":  "amber",
-                     "size":  "195,0 KB",
+                     "size":  "198,6 KB",
                      "description":  "Histórico cronológico versionado com arquivos tocados, chaves debug.clone.* e evidências reais no S25 Ultra."
                  },
                  {
@@ -53,7 +53,7 @@
                      "category":  "Raiz / Guia",
                      "tag":  "regras",
                      "tagColor":  "moss",
-                     "size":  "4,5 KB",
+                     "size":  "4,6 KB",
                      "description":  "Guia principal, estrutura da pasta e regras inegociáveis do projeto."
                  },
                  {
@@ -82,20 +82,12 @@
                                           "description":  "Documentação — Camera_3A_AE_AF_Spec.md (7,1 KB)"
                                       },
                                       {
-                                          "name":  "CONTINUAR_HISTORICO.md",
-                                          "path":  "./01_documentacao/CONTINUAR_HISTORICO.md",
+                                          "name":  "DIRETRIZES_UI_CANON.md",
+                                          "path":  "./01_documentacao/DIRETRIZES_UI_CANON.md",
                                           "icon":  "📄",
                                           "category":  "Documentação",
-                                          "size":  "152,6 KB",
-                                          "description":  "Documentação — CONTINUAR_HISTORICO.md (152,6 KB)"
-                                      },
-                                      {
-                                          "name":  "guias_tecnicos/HANDOFF_8K.md",
-                                          "path":  "./01_documentacao/guias_tecnicos/HANDOFF_8K.md",
-                                          "icon":  "📄",
-                                          "category":  "Documentação",
-                                          "size":  "9,7 KB",
-                                          "description":  "Documentação — guias_tecnicos/HANDOFF_8K.md (9,7 KB)"
+                                          "size":  "6,3 KB",
+                                          "description":  "Documentação — DIRETRIZES_UI_CANON.md (6,3 KB)"
                                       },
                                       {
                                           "name":  "guias_tecnicos/Samsung_Camera_HAL_200MP_Guia_Tecnico.md",
@@ -150,16 +142,16 @@
                                           "path":  "./01_documentacao/lista_prioridades_camera_app.md",
                                           "icon":  "📄",
                                           "category":  "Documentação",
-                                          "size":  "49,3 KB",
-                                          "description":  "Documentação — lista_prioridades_camera_app.md (49,3 KB)"
+                                          "size":  "54,5 KB",
+                                          "description":  "Documentação — lista_prioridades_camera_app.md (54,5 KB)"
                                       },
                                       {
                                           "name":  "lista_unica_consolidada_camera_app.md",
                                           "path":  "./01_documentacao/lista_unica_consolidada_camera_app.md",
                                           "icon":  "📄",
                                           "category":  "Documentação",
-                                          "size":  "37,6 KB",
-                                          "description":  "Documentação — lista_unica_consolidada_camera_app.md (37,6 KB)"
+                                          "size":  "37,5 KB",
+                                          "description":  "Documentação — lista_unica_consolidada_camera_app.md (37,5 KB)"
                                       },
                                       {
                                           "name":  "mockups/canon_ui/README.md",
@@ -182,8 +174,16 @@
                                           "path":  "./01_documentacao/PASSAGEM_DE_BASTAO.md",
                                           "icon":  "📄",
                                           "category":  "Documentação",
-                                          "size":  "4,6 KB",
-                                          "description":  "Documentação — PASSAGEM_DE_BASTAO.md (4,6 KB)"
+                                          "size":  "5,5 KB",
+                                          "description":  "Documentação — PASSAGEM_DE_BASTAO.md (5,5 KB)"
+                                      },
+                                      {
+                                          "name":  "PUBLICAR_NO_GITHUB.md",
+                                          "path":  "./01_documentacao/PUBLICAR_NO_GITHUB.md",
+                                          "icon":  "📄",
+                                          "category":  "Documentação",
+                                          "size":  "4,3 KB",
+                                          "description":  "Documentação — PUBLICAR_NO_GITHUB.md (4,3 KB)"
                                       },
                                       {
                                           "name":  "S25U_Lentes_SuperBinning.md",
@@ -361,8 +361,8 @@
                                           "path":  "./02_codigo_fonte/jv/cam/src/br/clone/Ocultos.java",
                                           "icon":  "⚡",
                                           "category":  "Código Java",
-                                          "size":  "5,2 KB",
-                                          "description":  "Código Java — cam/src/br/clone/Ocultos.java (5,2 KB)"
+                                          "size":  "7,2 KB",
+                                          "description":  "Código Java — cam/src/br/clone/Ocultos.java (7,2 KB)"
                                       },
                                       {
                                           "name":  "cam/src/br/clone/PassiveCamDevice.java",
@@ -393,8 +393,24 @@
                                           "path":  "./02_codigo_fonte/jv/cam/src/br/clone/Voice.java",
                                           "icon":  "⚡",
                                           "category":  "Código Java",
-                                          "size":  "12,7 KB",
-                                          "description":  "Código Java — cam/src/br/clone/Voice.java (12,7 KB)"
+                                          "size":  "18,5 KB",
+                                          "description":  "Código Java — cam/src/br/clone/Voice.java (18,5 KB)"
+                                      },
+                                      {
+                                          "name":  "cam/src/br/clone/VozCalc.java",
+                                          "path":  "./02_codigo_fonte/jv/cam/src/br/clone/VozCalc.java",
+                                          "icon":  "⚡",
+                                          "category":  "Código Java",
+                                          "size":  "6,5 KB",
+                                          "description":  "Código Java — cam/src/br/clone/VozCalc.java (6,5 KB)"
+                                      },
+                                      {
+                                          "name":  "cam/src/br/clone/VozFrases.java",
+                                          "path":  "./02_codigo_fonte/jv/cam/src/br/clone/VozFrases.java",
+                                          "icon":  "⚡",
+                                          "category":  "Código Java",
+                                          "size":  "2,3 KB",
+                                          "description":  "Código Java — cam/src/br/clone/VozFrases.java (2,3 KB)"
                                       },
                                       {
                                           "name":  "cam/src/br/clone/WbCalc.java",
@@ -999,8 +1015,8 @@
                                           "path":  "./03_scripts_build/publicar.ps1",
                                           "icon":  "⚙️",
                                           "category":  "Script Build",
-                                          "size":  "12,0 KB",
-                                          "description":  "Script Build — publicar.ps1 (12,0 KB)"
+                                          "size":  "14,6 KB",
+                                          "description":  "Script Build — publicar.ps1 (14,6 KB)"
                                       }
                                   ]
                  },

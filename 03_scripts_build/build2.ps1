@@ -1,4 +1,4 @@
-$w = "$env:USERPROFILE\AppData\Local\Temp\claude\s\269357473632\scratchpad"
+﻿$w = "$env:USERPROFILE\AppData\Local\Temp\claude\s\269357473632\scratchpad"
 $env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"; $env:PATH = "$env:JAVA_HOME\bin;$env:PATH"
 $aj = "$env:LOCALAPPDATA\apktool\apktool.jar"; $bt = "$env:LOCALAPPDATA\Android\Sdk\build-tools\36.0.0"
 $kd = "E:\Google Drive\Arquivos\Pessoal\Meu Drive\apks\PASTA_DA_CHAVE"

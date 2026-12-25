@@ -1,4 +1,4 @@
-# Igual a jv\compile.ps1 cam + build_ultra.ps1, mas com o apktool.jar do LocalCache do Claude
+﻿# Igual a jv\compile.ps1 cam + build_ultra.ps1, mas com o apktool.jar do LocalCache do Claude
 # (o Antigravity nao enxerga %LOCALAPPDATA%\apktool, que e virtualizado para o app do Claude).
 # Compila Fx/Voice/... -> smali, copia para ultra_src, troca o pacote, builda, alinha e assina com clone.jks. Nao instala.
 param([string]$Saida = "")

@@ -3,21 +3,21 @@
 Ler nesta ordem: `CLAUDE.md` → `README.md` §2 (regras) → este arquivo → `lista_prioridades_camera_app.md` (§0) → topo do
 `CHANGELOG_AUDITAVEL.md`. O §3 do README é de 20/12: o estado atual é este.
 
-**Ordem do Ique (25/12):** depois desta entrega, **esperar ele mandar continuar**. Não avançar sozinho.
+**Ordem do Ique (25/12, mais recente):** continuar pela lista sem esperar por ele; a ordem de trabalho está no §0 da lista.
 
 ## Estado
-- Aparelho: `br.camera.ultra` = **fix85** (sha256 `6e3a6897406e25cb…`, conferido no aparelho). Assistant não mudou.
-- APK: `04_apks_e_chave\camera_ultra_v013_fix85_lentes_reais.apk` e `camera_ultra_atual_instalado.apk` (igual; o anterior,
-  fix82, é `…atual_instalado.antes_fix85.apk`). O `camera_ultra_atual_instalado.apk` da raiz é antigo (20/12).
-- Teste de fumaça da fix85 (todas as lentes e frontal, com e sem RAW): **passou**, 0 fechamentos. Nada rodando.
-- Últimas tarefas (CHANGELOG fix83 a fix85): estabilização digital apagada no 240; 120 quadros/s com lentes óticas; no 240 só
-  1x, 1,5x e 2x.
+- Aparelho: `br.camera.ultra` = **fix86** (sha256 `1cb85ff2bfe749d0…`). Assistant não mudou.
+- APK: `04_apks_e_chave\camera_ultra_v013_fix86_voz_leve.apk` e `camera_ultra_atual_instalado.apk` (igual; a anterior, fix85, é
+  `…atual_instalado.antes_fix86.apk`). O `camera_ultra_atual_instalado.apk` da raiz é antigo (20/12).
+- Teste de fumaça da fix86 (todas as lentes e frontal, com e sem RAW): **passou**, 0 fechamentos.
+- GitHub: publicar só pelo `publicar.ps1`, seguindo `PUBLICAR_NO_GITHUB.md`.
+- Últimas tarefas (CHANGELOG): lentes óticas a 120 (fix85); voz sem gastar CPU, frases à escolha e Câmera lenta escondida (fix86).
 - Barra ISO/velocidade/EV/foco/WB (fix82): se sumir de novo, guardar `logcat -s CloneFix` antes de fechar o app.
 
 ## Construir
 - Árvore de build: `%USERPROFILE%\AppData\Local\Temp\claude\s\269357473632\scratchpad` (`ultra_src` smali,
   `jv\cam` Java, `uast_src` Assistant). Está em **pasta temporária**; cópia em
-  `02_codigo_fonte\arvore_build_fix82_2026-12-25.zip` (sem `build\` e `jv\out`). O zip é da fix82: para chegar à fix85, copiar
+  `02_codigo_fonte\arvore_build_fix82_2026-12-25.zip` (sem `build\` e `jv\out`). O zip é da fix82: para chegar à fix86, copiar também `smali_patches\smali_modosalvo\vc_j.smali` → `vc\j.smali` (em `smali_classes2`) e copiar
   por cima `02_codigo_fonte\jv\cam\src` e `smali_patches\smali_otico\` (`re_q.smali` → `re\q.smali`, `p8_n1.smali` → `p8\n1.smali`).
   Se a temporária sumir: extrair o zip e trocar `$w` na linha 6 de `03_scripts_build\build_agy.ps1`.
 - Build (não instala, ~3 min):
@@ -33,16 +33,18 @@ Ler nesta ordem: `CLAUDE.md` → `README.md` §2 (regras) → este arquivo → `
 - Câmera: `am start -n br.camera.ultra/com.sec.android.app.camera.Camera`. Oficial:
   `com.sec.android.app.camera/com.sec.android.app.camera.Camera`. Ícones e modos: `br.camera.ultra/br.clone.Ocultos`.
 - Scripts: `05_testes_e_evidencias\scripts_2026-12-25\` (cópias; capturas vão para `%TEMP%\camera_testes`; de lá só o
-  `logcheck.ps1` foi executado). `espera_livre.ps1` (aparelho ocioso) · `fumaca_fix81.ps1` (teste completo) ·
+  `logcheck.ps1` foi executado). `fumaca.sh` (25/12) roda no próprio aparelho e é o mais rápido. `espera_livre.ps1` (aparelho ocioso) · `fumaca_fix81.ps1` (teste completo) ·
   `logcheck.ps1` (fechamentos) · `barra_final.ps1` (barra) · `estab_dim.ps1` · `oficial_zoom_video.ps1`.
 - A câmera fecha sozinha após 2 min parada (não é erro).
 
-## Próximos passos (quando o Ique mandar)
-1. **Comando de voz** gastando ~48% de um núcleo (§1 da lista; prioridade pedida pelo Ique em 25/12).
-2. **Câmera lenta:** o Ique pensa em tirar o modo; falta ele confirmar (esconder em `Fx.MODE_HIDE` + `Ocultos`, §15).
-3. Conferir os limites do Assistant ("Nenhum") e a troca de lente durante a gravação a 120.
-4. Depois: §1 (estabilização/4K120, >1 s sem RAW), decisões do Ique (câmera lenta 3x/5x, comando de voz), §3 (velocidade
-   mínima com flash/24 MP; matriz de WB da frontal, opcional), §4 RAW, §5 Noturno, §6 panorama, §7 vídeo, §14.
+## Próximos passos
+1. Seguir a "Ordem de trabalho" do §0 da lista: testes do que já está pronto, depois perfis de cor (prioridade do Ique).
+2. Trocar de lente gravando a 120: `troca_gravando.ps1` está escrito, mas a leitura da tela falhou na primeira tentativa.
+3. Perfis no RAW: `Fx.dngBaselineEv` recebe o cabeçalho principal do DNG; `Dng$Ifd.put` precisa aceitar o tipo 11 (float, 4 bytes).
+4. Perfis no JPG: `SecImageCodecNodeBase` já chama `Fx.noiteNitidez` com a foto em YUV antes do JPEG.
+5. **Trilha paralela de BAIXÍSSIMA PRIORIDADE — Repaginação Visual Canon EOS R-Series** (fazer **aos poucos**, só quando sobrar margem após ou entre os itens mais importantes; ler `01_documentacao\DIRETRIZES_UI_CANON.md` e `01_documentacao\mockups\canon_ui\README.md`):
+   - **Fase A (após fechar fix84):** aplicar tema Canon (`#C4161C` / `#4AB8FF` / `#000000`) na barra Pro, pílula de lentes, anel L-Series do obturador e ícones em `res/drawable/`, além de repaginar o Assistant (`uast_src`, Tela 05 com 5 guias coloridas).
+   - **Fases B–D:** HUD/Nível eletrônico/Grades + Gravação Dupla Canon (Telas 03–04) → Visor Limpo Moto X + Arcos Pro (Telas 01/06) → Editor Smart Burst 10Q (Tela 02). Sempre em builds separados das correções críticas de HAL.
 
 ## Regras do Ique
 - Chamar de **Ique**, responder em português, direto e com evidência (separar escrito, compilado e verificado). No

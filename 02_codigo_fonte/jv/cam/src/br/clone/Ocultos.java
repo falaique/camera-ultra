@@ -5,8 +5,12 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.graphics.Typeface;
 import android.os.Bundle;
+import android.text.Editable;
+import android.text.InputType;
+import android.text.TextWatcher;
 import android.util.Log;
 import android.widget.CompoundButton;
+import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.Switch;
@@ -32,6 +36,7 @@ public class Ocultos extends Activity {
     { "beta", "Modo BETA", "Modo BETA (retrato de uma lente) na lista de modos." },
     { "comida", "Modo Comida", "Modo Comida na lista de modos." },
     { "pro", "Modo Pro", "Modo Pro na lista de modos (tem as predefinições salvas). Oculto: os controles manuais ficam no Foto." },
+    { "lenta", "Modo Câmera lenta", "Modo Câmera lenta na lista de modos: grava a 120 e já salva devagar. Oculto: use o Vídeo em 120 ou 240." },
   };
 
   static SharedPreferences prefs(Context c) { return c.getSharedPreferences(PREFS, 0); }
@@ -86,9 +91,46 @@ public class Ocultos extends Activity {
     d.setPadding(0, dp(8), 0, dp(20));
     box.addView(d);
     for (String[] it : ITENS) box.addView(row(it[1], it[2], it[0]));
+    TextView v = new TextView(this);
+    v.setText("Comandos de voz");
+    v.setTextSize(2, 22f);
+    v.setTypeface(Typeface.DEFAULT_BOLD);
+    v.setPadding(0, dp(28), 0, 0);
+    box.addView(v);
+    TextView vd = new TextView(this);
+    vd.setText("Suas frases, separadas por vírgula. Use frases curtas, de até 2 segundos. \"Xis\", \"foto\", \"sorria\", \"capturar\", \"gravar\" e \"filmar\" continuam valendo. O comando de voz precisa estar ligado nas configurações da câmera.");
+    vd.setTextSize(2, 14f);
+    vd.setPadding(0, dp(8), 0, dp(8));
+    box.addView(vd);
+    box.addView(campo("Frases para tirar foto", "olha o passarinho, família", Voice.FRASES_FOTO));
+    box.addView(campo("Frases para começar a gravar", "ação, valendo", Voice.FRASES_VIDEO));
     ScrollView sv = new ScrollView(this);
     sv.addView(box);
     setContentView(sv);
+  }
+
+  private LinearLayout campo(String titulo, String exemplo, final String key) {
+    LinearLayout c = new LinearLayout(this);
+    c.setOrientation(LinearLayout.VERTICAL);
+    c.setPadding(0, dp(14), 0, dp(14));
+    TextView a = new TextView(this);
+    a.setText(titulo);
+    a.setTextSize(2, 18f);
+    EditText e = new EditText(this);
+    e.setText(getSharedPreferences(Voice.PREFS, 0).getString(key, ""));
+    e.setHint("Ex.: " + exemplo);
+    e.setContentDescription(titulo);
+    e.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+    e.addTextChangedListener(new TextWatcher() {
+      @Override public void beforeTextChanged(CharSequence s, int i, int n, int d) {}
+      @Override public void onTextChanged(CharSequence s, int i, int n, int d) {}
+      @Override public void afterTextChanged(Editable s) {
+        getSharedPreferences(Voice.PREFS, 0).edit().putString(key, s.toString()).apply();
+      }
+    });
+    c.addView(a);
+    c.addView(e);
+    return c;
   }
 
   private LinearLayout row(String titulo, String desc, final String key) {

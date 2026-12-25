@@ -1471,6 +1471,7 @@ public final class Fx {
     { "beta", "SHOOTING_MODE_SELFIE_FOCUS" },
     { "comida", "SHOOTING_MODE_FOOD" },
     { "pro", "SHOOTING_MODE_PRO" },
+    { "lenta", "SHOOTING_MODE_SLOW_MOTION" },
   };
   /** Comandos "desligado" de cada item (d8/r.c/d dao a configuracao f0 e o valor). */
   private static final String[][] OFF_CMD = {
