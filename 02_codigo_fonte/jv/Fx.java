@@ -32,11 +32,18 @@ public final class Fx {
   private static Float minFocus = null;
   private static Rect half = null;
 
-  /** Chamado em vc.j.Z(modo): FOOD (13) vira Foto (0) com a flag macro ligada. */
+  /** Primeira chamada de vc.j.Z(modo), ao abrir: Simultanea e Pro escondido nao reabrem (br.clone.ModoInicial). */
   private static boolean booted = false;
-  public static int boot(int m) { if (!booted) { booted = true; if (m == 42) { log("boot: modo 42 (dual) salvo -> Foto"); return 0; } } return m; }
+  public static int boot(int m) {
+    if (booted) return m;
+    booted = true;
+    int n = ModoInicial.de(m, Ocultos.on("pro"));
+    if (n != m) log("boot: modo " + m + " salvo -> Foto");
+    return n;
+  }
+  /** Chamado em vc.j.Z(modo): FOOD (13) vira Foto (0) com a flag macro ligada. */
   public static int mode(int m) {
-    feWanted = 0;
+    if (m != 0) { manualIso = 0; manualNs = 0; manualEv = null; manualFocus = -1; manualKelvin = 0; lenteEsquecer(); }
     focusEnhancerActive = false;
     if (m != 0) previewZoom(1.0f);
     if (m == 13) { macro = true; log("macro: ligado (FOOD -> Foto)"); return 0; }
@@ -45,32 +52,18 @@ public final class Fx {
     return m;
   }
 
-  // Trava do Aprimoramento de Foco: com zoom >= 1.45x a troca automatica de lente congela o HAL (PCR timeout).
-  private static volatile int feWanted = 0;
-  private static volatile float feZoom = 1.0f;
-  private static final String FE_KEY = "samsung.android.control.adaptiveLensMode";
+  // ---------- Aprimoramento de Foco REMOVIDO (23/12/2026) ----------
+  // A troca automatica do HAL (adaptiveLensMode=1) congela a camera no clone. debug.clone.fe=1 devolve o recurso.
+  /** Gancho em xc.e.b(int): sem faixa de zoom valida, o botao nunca aparece. */
+  public static boolean feRemoved() { return prop("debug.clone.fe", 0f) == 0f; }
 
-  /** Chamado em u8.p.c para toda chave de captura. debug.clone.fezoom=0 desliga a trava. */
+  /** Chamado em u8.p.c: nunca envia o pedido de troca automatica ao HAL. */
   public static Object feReq(Object self, Object key, Object val) {
-    if (Caps.appMode != 0 || !(key instanceof CaptureRequest.Key) || Boolean.TRUE.equals(busy.get())) return val;
-    String n = ((CaptureRequest.Key<?>) key).getName();
-    if (n.equals(FE_KEY) && val instanceof Integer) {
-      feWanted = (Integer) val;
-      if (feWanted != 0 && feZoom >= 1.45f && prop("debug.clone.fezoom", 1f) != 0f) {
-        log("fe: bloqueado no zoom " + feZoom);
-        return Integer.valueOf(0);
-      }
-    } else if ((n.equals("samsung.android.scaler.zoomRatio") || n.equals("android.control.zoomRatio")) && val instanceof Float) {
-      boolean was = feZoom >= 1.45f;
-      feZoom = (Float) val;
-      boolean now = feZoom >= 1.45f;
-      if (was != now && feWanted != 0 && prop("debug.clone.fezoom", 1f) != 0f) {
-        try {
-          busy.set(Boolean.TRUE);
-          put(self, new CaptureRequest.Key<Integer>(FE_KEY, Integer.class), Integer.valueOf(now ? 0 : feWanted));
-          log("fe: zoom " + feZoom + " -> " + (now ? "desligado" : "religado"));
-        } finally { busy.set(Boolean.FALSE); }
-      }
+    if (val instanceof Float && key instanceof CaptureRequest.Key && ((CaptureRequest.Key<?>) key).getName().equals("samsung.android.scaler.zoomRatio")) manualZoom = (Float) val;
+    if (feRemoved() && key instanceof CaptureRequest.Key && val instanceof Integer && (Integer) val != 0
+        && ((CaptureRequest.Key<?>) key).getName().equals("samsung.android.control.adaptiveLensMode")) {
+      log("fe: removido, pedido " + val + " -> 0");
+      return Integer.valueOf(0);
     }
     return val;
   }
@@ -81,6 +74,24 @@ public final class Fx {
       focusEnhancerActive = on;
       log("focusEnhancer: cond=" + cond + " state=" + state);
     }
+  }
+
+  /** Sensor que o driver esta usando na camera 0 (56 = 1x; 58 = 0,6x; 52 = 3x; 54 = 5x). */
+  private static volatile String sensorAtual;
+  public static void noteSensor(String id) { sensorAtual = id; }
+
+  /** Noturno fora do sensor 1x: foto comum, porque o processamento noturno nao salva nada nesses sensores. */
+  private static boolean noiteSimples() {
+    boolean r = noiteForaDo1x();
+    if (r) log("noite: sensor " + sensorAtual + " -> foto comum");
+    return r;
+  }
+
+  /** Sem log: CamCapability.v() tambem usa, para avisar o obturador no inicio da captura. */
+  public static boolean noiteForaDo1x() {
+    if (noiteExpNs() > 0) return true;   // teste de noturno longo: quadro unico em qualquer camera
+    String s = sensorAtual;
+    return Caps.appMode == 18 && "0".equals(Caps.cam) && s != null && !"56".equals(s) && !"5".equals(s) && prop("debug.clone.noitesimples", 1f) != 0f;
   }
 
   /** Modo Noturno / Focus Enhancer: lentes nao-1x (0.6x/3x/5x) com SuperNight (0x50..0x5F) ou Tetra SR (0x124) usam quadro unico para evitar SIGSEGV/SIGABRT no RAW_CAPTURE 4000x3000. */
@@ -95,6 +106,8 @@ public final class Fx {
       boolean isNight = (mode >= 0x50 && mode <= 0x5F) || (modeA >= 0x50 && modeA <= 0x5F);
       boolean isTetraSr = (mode == 0x124 || modeA == 0x124);
       if (!isNight && !isTetraSr) return;
+      // O quadro unico deixava o Noturno sem salvar nada em 0,6x, 3x e 5x. debug.clone.noiteunico=1 volta.
+      if (isNight && !isTetraSr && Caps.appMode == 18 && prop("debug.clone.noiteunico", 0f) == 0f) return;
       Object phys = c.getField("e").get(dsInfo);
       if (phys != null && !"56".equals(phys.toString())) {
         c.getField("a").setInt(dsInfo, 0);
@@ -106,7 +119,204 @@ public final class Fx {
   }
 
   public static boolean nightSingle(Object dsInfo) {
-    return false;
+    noturnoNaMao(dsInfo);
+    // longa: sem o modo noturno no pedido, senao o sensor troca o tempo pelo da tabela dele
+    if (noiteExpNs() > 0 && dsInfo != null) {
+      try { for (String f : new String[] {"a", "b", "c"}) dsInfo.getClass().getField(f).setInt(dsInfo, 0); }
+      catch (Exception e) { log("noite: longo ds " + e); }
+    }
+    return noiteSimples();
+  }
+
+  /** Camera 0: o noturno no tripe (0x51) sai preto e os de recorte no sensor (2x: 0x140, 0x141) falham no driver.
+   *  Pede o equivalente na mao (0x50) ou na mao maximo (0x54); 0x57/0x58 sao o mesmo recorte, nao observados.
+   *  O modo vai nos bits altos da condicao (b) e baixos do processamento (a). debug.clone.noitemao=0 desliga. */
+  public static void noturnoNaMao(Object dsInfo) {
+    quadroTeste = 0;   // disparo novo (usado pelo teste debug.clone.noitezerar)
+    if (Caps.appMode != 18 || dsInfo == null || prop("debug.clone.noitemao", 1f) == 0f) return;
+    try {
+      java.lang.reflect.Field fa = dsInfo.getClass().getField("a"), fb = dsInfo.getClass().getField("b");
+      int b = fb.getInt(dsInfo), m = b >>> 16;
+      int n = (m == 0x51 || m == 0x140 || m == 0x57) ? 0x50 : (m == 0x141 || m == 0x58) ? 0x54 : m;
+      // Teste: debug.clone.noiteforca obriga um modo (84 = 0x54, 86 = 0x56) e noitequadros o numero de quadros,
+      // para reproduzir com o celular parado o que a cena escura pede.
+      boolean noite = m >= 0x50 && m <= 0x5f;
+      int forca = (int) prop("debug.clone.noiteforca", 0f), quadros = (int) prop("debug.clone.noitequadros", 0f);
+      if (forca > 0 && noite) n = forca;
+      int baixo = quadros > 0 && noite ? quadros : b & 0xffff;
+      if (n == m && baixo == (b & 0xffff)) return;
+      fb.setInt(dsInfo, (n << 16) | baixo);
+      int a = fa.getInt(dsInfo);
+      if ((a & 0xffff) == m) fa.setInt(dsInfo, (a & 0xffff0000) | n);
+      log("noite: modo " + m + " -> " + n);
+    } catch (Exception e) { log("noite: modo nao lido " + e); }
+  }
+
+  /** Noturno: a escolha Maximo/Automatico fica guardada; sem isto o modo voltava ao automatico a cada entrada. */
+  public static void noiteSalvar(Object opcao) {
+    try { Raw.app().getSharedPreferences("clone_noite", 0).edit().putBoolean("max", "MAX".equals(String.valueOf(opcao))).apply(); }
+    catch (Throwable t) { log("noite: opcao nao salva " + t); }
+  }
+
+  public static boolean noiteMaxSalvo() {
+    try { return Raw.app().getSharedPreferences("clone_noite", 0).getBoolean("max", false); }
+    catch (Throwable t) { return false; }
+  }
+
+  // ---- Quadro noturno com metadados zerados: o sensor as vezes entrega o 1o quadro com balanco de branco, nivel de
+  //      preto e mapa de sombra em zero; e a referencia da fusao, entao a foto inteira saia preta (24/12, 02:55).
+  private static volatile float[] ganhoBom, pretoBom;
+  private static volatile android.hardware.camera2.params.LensShadingMap sombraBoa;
+  private static volatile boolean quadroZerado;
+  private static long noiteVistoEm;
+  private static volatile int quadroTeste;
+
+  private static boolean noiteChavesVistas;
+  private static String arr(Object a) {
+    StringBuilder b = new StringBuilder("[");
+    for (int i = 0, n = Math.min(8, java.lang.reflect.Array.getLength(a)); i < n; i++) b.append(i > 0 ? "," : "").append(java.lang.reflect.Array.get(a, i));
+    return b.append(']').toString();
+  }
+
+  /** Previa do Noturno: guarda balanco de branco e mapa de sombra validos para o caso acima. */
+  private static void noiteVisto(android.hardware.camera2.TotalCaptureResult r) {
+    long agora = android.os.SystemClock.uptimeMillis();
+    if (Caps.appMode != 18 || agora - noiteVistoEm < 500) return;
+    noiteVistoEm = agora;
+    noiteBotao();
+    if (prop("debug.clone.noitelog", 0f) != 0f) {
+      Long pe = r.get(android.hardware.camera2.CaptureResult.SENSOR_EXPOSURE_TIME);
+      Integer pi = r.get(android.hardware.camera2.CaptureResult.SENSOR_SENSITIVITY);
+      Integer ae = r.get(android.hardware.camera2.CaptureResult.CONTROL_AE_MODE);
+      log("noite: previa sensor=" + sensorAtual + " t=" + pe + " iso=" + pi + " ae=" + ae);
+      if (prop("debug.clone.noitelog", 0f) >= 2f && !noiteChavesVistas) {
+        noiteChavesVistas = true;
+        for (android.hardware.camera2.CaptureResult.Key<?> k : r.getKeys()) {
+          String n = k.getName();
+          if (!n.toLowerCase(java.util.Locale.ROOT).matches(".*(lux|bright|bv|aec|light|tripod|motion|shake|stable).*")) continue;
+          try { Object v = r.get(k); log("noite: chave " + n + " = " + (v != null && v.getClass().isArray() ? arr(v) : v)); }
+          catch (Throwable t) { log("noite: chave " + n + " " + t); }
+        }
+      }
+    }
+    try {
+      android.hardware.camera2.params.RggbChannelVector g = r.get(android.hardware.camera2.CaptureResult.COLOR_CORRECTION_GAINS);
+      if (g != null && g.getGreenEven() > 0f) ganhoBom = new float[] {g.getRed(), g.getGreenEven(), g.getGreenOdd(), g.getBlue()};
+    } catch (Throwable ignored) {}
+    try {
+      android.hardware.camera2.params.LensShadingMap m = r.get(android.hardware.camera2.CaptureResult.STATISTICS_LENS_SHADING_CORRECTION_MAP);
+      if (m != null) sombraBoa = m;
+    } catch (Throwable ignored) {}
+  }
+
+  /** ExtraCaptureInfo: ganhos de cada quadro. Teste: debug.clone.noitezerar=1 zera o 1o quadro de cada disparo, como o
+   *  sensor fez; debug.clone.noitesanear=0 deixa zerado. */
+  public static void noiteGanhos(float[] g) {
+    if (g == null || g.length < 4) return;
+    if (Caps.appMode == 18 && quadroTeste++ == 0 && prop("debug.clone.noitezerar", 0f) != 0f) java.util.Arrays.fill(g, 0f);
+    quadroZerado = !(g[1] > 0f);
+    if (!quadroZerado) { ganhoBom = g.clone(); return; }
+    if (prop("debug.clone.noitesanear", 1f) == 0f) return;
+    float[] b = ganhoBom != null ? ganhoBom : new float[] {2f, 1f, 1f, 2f};
+    System.arraycopy(b, 0, g, 0, 4);
+    log("noite: quadro sem balanco de branco, usado o ultimo valido " + java.util.Arrays.toString(b));
+  }
+
+  public static float[] noitePreto(float[] p) {
+    if (p == null || p.length == 0) return p;
+    if (quadroZerado && prop("debug.clone.noitezerar", 0f) != 0f) p = new float[p.length];
+    if (p[0] > 0f) { pretoBom = p.clone(); return p; }
+    if (!quadroZerado || prop("debug.clone.noitesanear", 1f) == 0f) return p;
+    float[] b = pretoBom != null ? pretoBom.clone() : new float[] {256f, 256f, 256f, 256f};   // RAW de 12 bits
+    log("noite: quadro sem nivel de preto, usado " + java.util.Arrays.toString(b));
+    return b;
+  }
+
+  public static Object noiteSombra(Object m) {
+    if (quadroZerado && prop("debug.clone.noitezerar", 0f) != 0f) m = null;
+    if (m instanceof android.hardware.camera2.params.LensShadingMap) {
+      if (!quadroZerado) sombraBoa = (android.hardware.camera2.params.LensShadingMap) m;
+      return m;
+    }
+    if (!quadroZerado || sombraBoa == null || prop("debug.clone.noitesanear", 1f) == 0f) return m;
+    log("noite: quadro sem mapa de sombra, usado o ultimo valido");
+    return sombraBoa;
+  }
+
+  // ---- Nitidez so do Noturno: reforco no brilho (Y) da foto ja fundida, antes de virar JPEG.
+  /** SecImageCodecNodeBase.processPictureYuv: so fotos tiradas no modo Noturno (shooting mode 31 no proprio quadro).
+   *  debug.clone.noitenitidez = forca (padrao 1,2; 0 desliga; 1,6 ja deixa halo nas bordas). */
+  public static void noiteNitidez(Object img) {
+    float forca = prop("debug.clone.noitenitidez", 1.2f);
+    if (img == null || forca <= 0f) return;
+    java.nio.ByteBuffer bb = null;
+    try {
+      Object info = img.getClass().getMethod("getImageInfo").invoke(img);
+      if (!fotoNoturna(info)) return;
+      android.util.Size tam = (android.util.Size) info.getClass().getMethod("getSize").invoke(info);
+      Object passo = info.getClass().getMethod("getStrideInfo").invoke(info);
+      int w = tam.getWidth(), h = tam.getHeight();
+      int linha = passo == null ? w : (Integer) passo.getClass().getMethod("getRowStride").invoke(passo);
+      bb = (java.nio.ByteBuffer) img.getClass().getMethod("rentByteBuffer").invoke(img);
+      if (linha < w || w < 16 || h < 16 || bb.capacity() < (long) linha * h) { log("noite: nitidez pulada " + w + "x" + h + " linha " + linha); return; }
+      long t = android.os.SystemClock.uptimeMillis();
+      nitidezY(bb, w, h, linha, forca);
+      log("noite: nitidez " + forca + " em " + w + "x" + h + " (" + (android.os.SystemClock.uptimeMillis() - t) + " ms)");
+    } catch (Throwable t) { log("noite: nitidez " + t); }
+    finally {
+      if (bb != null) try { img.getClass().getMethod("returnByteBuffer", java.nio.ByteBuffer.class).invoke(img, bb); } catch (Throwable ignored) {}
+    }
+  }
+
+  /** Quadro de uma foto do modo Noturno? Le o modo de disparo gravado no resultado da propria captura. */
+  private static boolean fotoNoturna(Object info) throws Exception {
+    Object md = info.getClass().getMethod("getCaptureMetadata").invoke(info);
+    if (md == null) return false;
+    Class<?> sem = Class.forName("com.samsung.android.camera.core2.local.vendorkey.SemCaptureResult");
+    Object chave = sem.getField("J0").get(null);
+    Object v = sem.getMethod("b", Class.forName("com.samsung.android.camera.core2.local.vendorkey.CaptureMetadata"),
+        android.hardware.camera2.CaptureResult.Key.class).invoke(null, md, chave);
+    return v instanceof Integer && ((Integer) v).intValue() == 31;
+  }
+
+  /** Mascara de nitidez 5x5 no plano Y, em 4 faixas. Diferencas pequenas (ruido) quase nao sao reforcadas e as
+   *  grandes sao limitadas para nao criar halo. */
+  private static void nitidezY(final java.nio.ByteBuffer bb, final int w, final int h, final int linha, float forca) throws InterruptedException {
+    final byte[] orig = new byte[linha * h];
+    java.nio.ByteBuffer d0 = bb.duplicate(); d0.clear(); d0.get(orig);
+    final int k = Math.round(forca * 256f);
+    final int n = 4;
+    Thread[] ts = new Thread[n];
+    for (int i = 0; i < n; i++) {
+      final int y0 = 2 + (h - 4) * i / n, y1 = 2 + (h - 4) * (i + 1) / n;
+      ts[i] = new Thread(new Runnable() { public void run() {
+        java.nio.ByteBuffer d = bb.duplicate(); d.clear();
+        int[][] s = new int[5][w];
+        byte[] saida = new byte[w];
+        for (int r = y0 - 2; r < y0 + 2; r++) somaLinha(orig, r * linha, w, s[r % 5]);
+        for (int r = y0; r < y1; r++) {
+          somaLinha(orig, (r + 2) * linha, w, s[(r + 2) % 5]);
+          int[] a = s[(r - 2) % 5], b = s[(r - 1) % 5], c = s[r % 5], e = s[(r + 1) % 5], f = s[(r + 2) % 5];
+          int o = r * linha;
+          System.arraycopy(orig, o, saida, 0, w);
+          for (int x = 2; x < w - 2; x++) {
+            int borrado = (a[x] + f[x] + 4 * (b[x] + e[x]) + 6 * c[x] + 128) >> 8;
+            int v = orig[o + x] & 0xff, dif = v - borrado, m = dif < 0 ? -dif : dif;
+            if (m < 4) dif = dif * m / 4; else if (dif > 24) dif = 24; else if (dif < -24) dif = -24;
+            int q = v + ((dif * k) >> 8);
+            saida[x] = (byte) (q < 0 ? 0 : q > 255 ? 255 : q);
+          }
+          d.position(o); d.put(saida, 0, w);
+        }
+      }});
+      ts[i].start();
+    }
+    for (Thread t : ts) t.join();
+  }
+
+  private static void somaLinha(byte[] s, int o, int w, int[] out) {
+    for (int x = 2; x < w - 2; x++)
+      out[x] = (s[o + x - 2] & 0xff) + (s[o + x + 2] & 0xff) + 4 * ((s[o + x - 1] & 0xff) + (s[o + x + 1] & 0xff)) + 6 * (s[o + x] & 0xff);
   }
 
   private static volatile float lastPreviewZoom = 1.0f;
@@ -182,7 +392,7 @@ public final class Fx {
   // MediaRecorder.setCaptureRate (descarta quadros). Abaixo de 5x continua o hyperlapse do HAL.
   private static volatile java.lang.ref.WeakReference<Object> stRef = new java.lang.ref.WeakReference<Object>(null);
   private static volatile boolean tlVid = false, lcReg = false;
-  private static void keepSt(Object st) { if (st != null && stRef.get() != st) stRef = new java.lang.ref.WeakReference<Object>(st); }
+  public static void keepSt(Object st) { if (st != null && stRef.get() != st) stRef = new java.lang.ref.WeakReference<Object>(st); }
   private static void regLife() {
     if (lcReg) return;
     try {
@@ -342,7 +552,7 @@ public final class Fx {
       log("timelapse: lente 5x nativa, velocidade " + sp + " -> " + x + "x (captura " + rate + " qps, video " + fps + " qps)");
     } catch (Throwable t) { log("timelapse: erro captureRate " + t); }
   }
-  private static float prop(String k, float d) { try { Class<?> sp = Class.forName("android.os.SystemProperties"); String s = (String) sp.getMethod("get", String.class, String.class).invoke(null, k, ""); return s.isEmpty() ? d : Float.parseFloat(s); } catch (Throwable t) { return d; } }
+  static float prop(String k, float d) { try { Class<?> sp = Class.forName("android.os.SystemProperties"); String s = (String) sp.getMethod("get", String.class, String.class).invoke(null, k, ""); return s.isEmpty() ? d : Float.parseFloat(s); } catch (Throwable t) { return d; } }
   private static void put(Object self, Object key, Object val) {
     try {
       java.lang.reflect.Method m = self.getClass().getMethod("c", CaptureRequest.Key.class, Object.class);
@@ -354,8 +564,66 @@ public final class Fx {
   private static volatile int frontWbKelvin = 4500;
   private static final ThreadLocal<Boolean> wbBusy = new ThreadLocal<Boolean>();
 
+  // A frontal ignora o Kelvin da Samsung: o manual vai por ganhos E matriz. Sem a matriz o aparelho usava a
+  // identidade (cor crua do sensor), que puxa para verde/magenta. Ganhos: ultimo automatico levado ao Kelvin pedido.
+  private static final java.util.concurrent.ConcurrentHashMap<String, Object[]> wbAutomatico =
+      new java.util.concurrent.ConcurrentHashMap<String, Object[]>();   // camera -> {R, B, Kelvin, matriz}
+  private static final java.util.concurrent.ConcurrentHashMap<String, double[][]> wbSensor =
+      new java.util.concurrent.ConcurrentHashMap<String, double[][]>();
+
+  private static boolean frontal(String cam) { return "1".equals(cam) || "3".equals(cam); }
+
+  private static double[] nove(android.hardware.camera2.params.ColorSpaceTransform t) {
+    double[] r = new double[9];
+    for (int l = 0; l < 3; l++) for (int c = 0; c < 3; c++) r[3 * l + c] = t.getElement(c, l).doubleValue();
+    return r;
+  }
+
+  /** {matriz 1, matriz 2, calibracao, forward 1, forward 2, {Kelvin das duas luzes}} do sensor. */
+  private static double[][] sensorCor(String cam) throws Exception {
+    double[][] s = wbSensor.get(cam);
+    if (s != null) return s;
+    android.hardware.camera2.CameraCharacteristics c = ((android.hardware.camera2.CameraManager)
+        Raw.app().getSystemService(android.content.Context.CAMERA_SERVICE)).getCameraCharacteristics(cam);
+    s = new double[][] {
+        nove(c.get(android.hardware.camera2.CameraCharacteristics.SENSOR_COLOR_TRANSFORM1)),
+        nove(c.get(android.hardware.camera2.CameraCharacteristics.SENSOR_COLOR_TRANSFORM2)),
+        nove(c.get(android.hardware.camera2.CameraCharacteristics.SENSOR_CALIBRATION_TRANSFORM1)),
+        nove(c.get(android.hardware.camera2.CameraCharacteristics.SENSOR_FORWARD_MATRIX1)),
+        nove(c.get(android.hardware.camera2.CameraCharacteristics.SENSOR_FORWARD_MATRIX2)),
+        { WbCalc.iluminanteK(c.get(android.hardware.camera2.CameraCharacteristics.SENSOR_REFERENCE_ILLUMINANT1)),
+          WbCalc.iluminanteK(c.get(android.hardware.camera2.CameraCharacteristics.SENSOR_REFERENCE_ILLUMINANT2)) } };
+    wbSensor.put(cam, s);
+    return s;
+  }
+
+  /** {ganhos, matriz} do WB manual da frontal a k K. */
+  private static Object[] wbFrontal(int k) {
+    float r = 1.65f * (k / 4500f), b = 1.85f * (4500f / k);              // reserva, se o sensor nao informar nada
+    android.hardware.camera2.params.ColorSpaceTransform matriz = null;
+    try {
+      double[][] s = sensorCor(Caps.cam);
+      Object[] a = wbAutomatico.get(Caps.cam);
+      if (a != null) {
+        float[] g = WbCalc.ajustar((Float) a[0], (Float) a[1], (Integer) a[2], k, s[0], s[5][0], s[1], s[5][1], s[2]);
+        r = g[0]; b = g[1];
+        matriz = (android.hardware.camera2.params.ColorSpaceTransform) a[3];
+      } else {                                                            // nenhum quadro automatico visto nesta camera
+        double[] g = WbCalc.ganhos(k, s[0], s[5][0], s[1], s[5][1], s[2]);
+        r = (float) g[0]; b = (float) g[1];
+        double[] m = WbCalc.matriz(k, s[3], s[5][0], s[4], s[5][1]);
+        int[] e = new int[18];
+        for (int i = 0; i < 9; i++) { e[2 * i] = (int) Math.round(m[i] * 10000); e[2 * i + 1] = 10000; }
+        matriz = new android.hardware.camera2.params.ColorSpaceTransform(e);
+      }
+    } catch (Throwable t) { log("wb: front sensor " + t); }
+    r = Math.max(1f, Math.min(4f, r)); b = Math.max(1f, Math.min(4f, b));
+    log("wb: front kelvin=" + k + " -> gains R=" + r + " B=" + b + (matriz == null ? " sem matriz" : ""));
+    return new Object[] { new android.hardware.camera2.params.RggbChannelVector(r, 1.0f, 1.0f, b), matriz };
+  }
+
   public static Object wbReq(Object self, Object key, Object val) {
-    if (Caps.appMode != 0 || !"1".equals(Caps.cam) || !(key instanceof CaptureRequest.Key)
+    if (Caps.appMode != 0 || !frontal(Caps.cam) || !(key instanceof CaptureRequest.Key)
         || Boolean.TRUE.equals(wbBusy.get()) || prop("debug.clone.frontwb", 1f) == 0f) return val;
     String n = ((CaptureRequest.Key<?>) key).getName();
     try {
@@ -365,14 +633,11 @@ public final class Fx {
         if (k >= 1500 && k <= 12000) {
           frontWbManual = true;
           frontWbKelvin = k;
-          float r = Math.max(0.8f, Math.min(3.2f, 1.65f * (k / 4500f)));
-          float b = Math.max(0.8f, Math.min(3.5f, 1.85f * (4500f / k)));
-          android.hardware.camera2.params.RggbChannelVector gains =
-              new android.hardware.camera2.params.RggbChannelVector(r, 1.0f, 1.0f, b);
+          Object[] w = wbFrontal(k);
           put(self, CaptureRequest.CONTROL_AWB_MODE, Integer.valueOf(0));
           put(self, CaptureRequest.COLOR_CORRECTION_MODE, Integer.valueOf(0));
-          put(self, CaptureRequest.COLOR_CORRECTION_GAINS, gains);
-          log("wb: front kelvin=" + k + " -> gains R=" + r + " B=" + b);
+          put(self, CaptureRequest.COLOR_CORRECTION_GAINS, w[0]);
+          if (w[1] != null) put(self, CaptureRequest.COLOR_CORRECTION_TRANSFORM, w[1]);
         }
       } else if (n.equals("android.control.awbMode") && val instanceof Integer) {
         int m = ((Integer) val).intValue();
@@ -930,6 +1195,19 @@ public final class Fx {
         + (facing == 1 && palm != 0 ? " -> detector deve ligar" : " -> detector desligado"));
   }
   private static volatile long palmAt;
+  private static long palmStart, palmPrev;
+
+  /** So libera o disparo por palma depois de 1 s com a mao na frente (avisos seguidos, sem falha maior que 500 ms). */
+  public static Object palmHeld(Object rect) {
+    if (rect == null) return null;
+    long now = android.os.SystemClock.uptimeMillis();
+    long gap = now - palmPrev;
+    palmPrev = now;
+    if (gap > 500) palmStart = now;
+    if (prop("debug.clone.reqlog", 0f) != 0f) log("palma: aviso, intervalo=" + gap + " ms, segurando=" + (now - palmStart) + " ms");
+    if (now - palmStart < 1000) return null;
+    return rect;
+  }
   public static void palmSeen(Object rect) {
     long now = android.os.SystemClock.uptimeMillis();
     if (now - palmAt < 1000) return;
@@ -1179,6 +1457,8 @@ public final class Fx {
     { "movimento", "MOTION_PHOTO_SELECT_MENU", "MOTION_PHOTO_TOGGLE_MENU" },
   };
   /** Proporcao do video (16:9, 1:1, Full) saiu da barra de baixo: fica na linha Proporcao do painel "Tamanho do video". */
+  private static final String[] FOTO_SEM_TAMANHO = { "BACK_CAMERA_PICTURE_SIZE_MENU", "BACK_CAMERA_PICTURE_SIZE_TOGGLE_MENU",
+      "BACK_CAMERA_PICTURE_SIZE_WITH_MEDIUM_MENU", "FRONT_CAMERA_PICTURE_SIZE_TOGGLE_MENU" };
   private static final String[] RATIO_BAR = { "BACK_CAMCORDER_RATIO_MENU", "BACK_CAMCORDER_RATIO_TOGGLE_MENU", "FRONT_CAMCORDER_RATIO_MENU", "FRONT_CAMCORDER_RATIO_TOGGLE_MENU" };
   /** Gravacao Simultanea: sem opcao de salvar (sempre 2 arquivos) e sem a Gravacao Dupla da barra do Video. */
   private static final String[] SIMUL_BAR = { "DUAL_RECORDING_V2_SAVE_OPTION_MENU", "INDICATOR_DUAL_RECORDING_V2_SAVE_OPTION", "DUAL_RECORDING_IN_VIDEO_MODE_MENU", "INDICATOR_DUAL_RECORDING_IN_VIDEO_MODE", "DUAL_RECORDING_V2_TYPE_TOGGLE_MENU" };
@@ -1187,6 +1467,7 @@ public final class Fx {
     { "vretrato", "SHOOTING_MODE_LIVE_FOCUS_VIDEO", "SHOOTING_MODE_PORTRAIT_VIDEO" },
     { "beta", "SHOOTING_MODE_SELFIE_FOCUS" },
     { "comida", "SHOOTING_MODE_FOOD" },
+    { "pro", "SHOOTING_MODE_PRO" },
   };
   /** Comandos "desligado" de cada item (d8/r.c/d dao a configuracao f0 e o valor). */
   private static final String[][] OFF_CMD = {
@@ -1217,6 +1498,56 @@ public final class Fx {
       }
     } catch (Throwable ignored) {}
   }
+  /** Ferramentas do Pro na barra do Foto (objetivo: o Foto substituir o Pro). Entram antes do divisor, nos dois
+   *  lugares que estavam vagos na barra. debug.clone.medicao=0 desliga. */
+  @SuppressWarnings({"unchecked", "rawtypes"})
+  private static void fotoFerramentas(java.util.ArrayList<Object> out) {
+    try {
+      java.util.ArrayList<String> nomes = new java.util.ArrayList<String>();
+      for (Object o : out) nomes.add(String.valueOf(o));
+      java.util.ArrayList<String> quero = new java.util.ArrayList<String>();
+      if (prop("debug.clone.medicao", 1f) != 0f) quero.add("EXPOSURE_METERING_MENU");
+      if (prop("debug.clone.monitor", 1f) != 0f)   // zebra e false color: mesmo icone e menu do Pro
+        quero.add((nomes.contains("FRONT_FLASH_MENU") ? "FRONT" : "BACK") + "_PRO_EXPOSURE_MONITOR_MENU");
+      Class j0 = Class.forName("l9.j0");
+      for (String novo : quero) {
+        if (nomes.contains(novo)) continue;
+        int pos = nomes.indexOf("QUICK_SETTING_INDICATOR_DIVIDER");
+        if (pos < 0) pos = nomes.indexOf("PICTURE_FORMAT_INDICATOR_MENU");
+        if (pos < 0) pos = nomes.size();
+        out.add(pos, Enum.valueOf(j0, novo));
+        nomes.add(pos, novo);
+      }
+    } catch (Throwable t) { log("ferramentas: barra " + t); }
+  }
+
+  /** vc/r0 e vc/k0 so salvam e leem EXPOSURE_METERING e o monitor de exposicao (zebra, false color) no Pro
+   *  (modo 3): o Foto conta como Pro nesses pontos. Com o ajuste salvo, o proprio app cuida do pedido da camera. */
+  public static int modoMedicao(int modo) { return Caps.appMode == 0 ? 3 : modo; }
+
+  /** Zebra / false color que o app desenha agora (br.clone.Monitor): a escolha do menu do Pro, por camera. */
+  static int monitorEfeito() {
+    try {
+      Object st = stRef.get();
+      if (st == null || prop("debug.clone.monitor", 1f) == 0f) return 0;
+      return MonitorCalc.efeito(Caps.appMode, sget(st, fenum(monitorChave(""))));
+    } catch (Throwable t) { return 0; }
+  }
+
+  /** Nivel do zebra em IRE (70..100), da lista do proprio app. */
+  static int zebraIre() {
+    try {
+      android.content.Context c = Raw.app();
+      String[] v = c.getResources().getStringArray(
+          c.getResources().getIdentifier("exposure_monitor_zebra_pattern_value", "array", c.getPackageName()));
+      return MonitorCalc.nivel(v, sget(stRef.get(), fenum(monitorChave("_ZEBRA_PATTERN"))));
+    } catch (Throwable t) { return 100; }
+  }
+
+  private static String monitorChave(String fim) {
+    return ("1".equals(Caps.cam) || "3".equals(Caps.cam) ? "FRONT" : "BACK") + "_PRO_EXPOSURE_MONITOR" + fim;
+  }
+
   private static void qsUpdate(String cmdName, int val, boolean on) {
     try {
       Object p = qsPres == null ? null : qsPres.get();
@@ -1226,6 +1557,13 @@ public final class Fx {
       p.getClass().getMethod("D", j0, Integer.class, Boolean.class, Boolean.class)
           .invoke(p, cmd, Integer.valueOf(val), Boolean.valueOf(on), null);
     } catch (Throwable t) { log("qsUpdate erro: " + t); }
+  }
+  /** Caps desliga a Foto em movimento direto na preferencia quando o RAW liga: o icone da barra nao fica
+   *  sabendo e continuava amarelo. Aqui ele passa a "desligado". */
+  public static void movimentoDesligado() {
+    new android.os.Handler(android.os.Looper.getMainLooper()).post(new Runnable() { public void run() {
+      qsUpdate("MOTION_PHOTO_SELECT_MENU", 0, false);
+    } });
   }
   public static boolean simulLogOn() {
     try {
@@ -1262,6 +1600,18 @@ public final class Fx {
     return n.equals("BACK_TORCH") || n.equals("LOG_VIDEO_INDICATOR") || n.equals("HLG_INDICATOR")
         || n.equals("EXPOSURE_VALUE") || n.equals("VIDEO_STABILISATION") || n.equals("CLONE_STAB");
   }
+  /** vc/r.h: regras de esmaecimento que faltam no app (DimExtra), pelo mecanismo dele: a opcao afetada guarda o
+   *  valor e o recebe de volta quando quem a desligou e desligada. */
+  public static void dimExtra(Object ctl, java.util.ArrayList lista, int valor, Object dimmer) {
+    try {
+      String[] alvos = DimExtra.alvos(String.valueOf(dimmer), valor);
+      if (alvos.length == 0) return;
+      Class<?> f0 = Class.forName("l9.f0");
+      java.lang.reflect.Method d = ctl.getClass().getMethod("d", f0, boolean.class, int.class, java.util.ArrayList.class, f0);
+      for (String a : alvos) d.invoke(ctl, f0.getMethod("valueOf", String.class).invoke(null, a), true, 0, lista, dimmer);
+      log("dim: " + dimmer + " tambem desliga " + java.util.Arrays.toString(alvos));
+    } catch (Throwable t) { log("dim: extra " + t); }
+  }
   @SuppressWarnings({"rawtypes", "unchecked"})
   private static void simulVideoControls(java.util.List out) {
     try {
@@ -1294,8 +1644,9 @@ public final class Fx {
       java.util.HashSet<String> hide = new java.util.HashSet<String>();
       for (String[] g : QS_HIDE) if (!Ocultos.on(g[0])) for (int i = 1; i < g.length; i++) hide.add(g[i]);
       for (String h : RATIO_BAR) hide.add(h);
-      if (prop("debug.clone.photoratio", 1f) != 0f) hide.add("BACK_CAMERA_PICTURE_RATIO_MENU");
-      if (Caps.appMode == 0) {
+      if (Caps.appMode == 0) for (String h : FOTO_SEM_TAMANHO) hide.add(h);
+      if (prop("debug.clone.photoratio", 1f) != 0f && Caps.appMode != 0) hide.add("BACK_CAMERA_PICTURE_RATIO_MENU");
+      if (Caps.appMode == 0 && prop("debug.clone.autoraw", 1f) == 0f) {   // RAW no Foto automatico
         hide.add("PICTURE_FORMAT_INDICATOR_MENU");
         hide.add("PICTURE_FORMAT_INDICATOR");
       }
@@ -1310,10 +1661,14 @@ public final class Fx {
         out.add(o);
       }
       if (simul) simulVideoControls(out);
+      if (Caps.appMode == 0 && all.indexOf("_FLASH_MENU") >= 0) fotoFerramentas(out);
       if (Caps.appMode == 0 && all.indexOf("FRONT_FLASH_MENU") >= 0) {
         try {
           Class j0 = Class.forName("l9.j0");
           if (all.indexOf("BACK_PHOTO_WHITE_BALANCE_MENU") < 0) out.add(Enum.valueOf(j0, "BACK_PHOTO_WHITE_BALANCE_MENU"));
+          // a frontal tambem faz RAW: mesmo botao da traseira, no mesmo canto (debug.clone.rawfrente=0 desliga)
+          if (all.indexOf("PICTURE_FORMAT_INDICATOR_MENU") < 0 && prop("debug.clone.autoraw", 1f) != 0f
+              && prop("debug.clone.rawfrente", 1f) != 0f) out.add(Enum.valueOf(j0, "PICTURE_FORMAT_INDICATOR_MENU"));
         } catch (Throwable ignored) {}
       }
       if ((Caps.appMode == 0 || Caps.appMode == 42) && prop("debug.clone.hideqsbtn", 1f) != 0f
@@ -1325,19 +1680,21 @@ public final class Fx {
         } catch (Throwable ignored) {}
       }
       boolean backPhoto = Caps.appMode == 0 && all.indexOf("BACK_FLASH_MENU") >= 0;
-      boolean wantRawBar = false;
-      if (Caps.appMode == 0 && isRawActive() && stRef.get() != null) {
+      boolean wantRawBar = backPhoto && isRawActive() && rawphys() != 0f;   // RAW ligado: uma lente por vez, como no Pro
+      if (Caps.appMode == 0 && prop("debug.clone.autoraw", 1f) == 0f && isRawActive() && stRef.get() != null) {
         try { sset(stRef.get(), fenum("PICTURE_FORMAT_INDICATOR"), 0); } catch (Throwable ignored) {}
       }
-      if (wantRawBar != rawPhysLastBar) {
+      if (backPhoto && wantRawBar != rawPhysLastBar) {   // so a traseira manda na lente; a frontal nao zera
         rawPhysLastBar = wantRawBar;
         if (!wantRawBar && rawPhysLens != 0) {
+          lenteAjustes(3);
           rawPhysLens = 0;
           if (lastCam != null) smoothReopen(lastCam);
         } else if (wantRawBar) {
-          rawPhysLens = 3;
+          rawPhysLens = 0;
           rawPhysLastZoom = 1000;
-          if (lastCam != null) smoothReopen(lastCam);
+          // religa a lente principal e leva o zoom ao nativo (o zoom continuo anterior nao pode sobrar no RAW)
+          if (lastCam instanceof android.app.Activity) rawPhysSelect((android.app.Activity) lastCam, 3, 1000); else rawPhysLens = 3;
         }
         if (backPhoto) rawZoomRefresh();
       }
@@ -1364,8 +1721,9 @@ public final class Fx {
       java.util.HashSet<String> hide = new java.util.HashSet<String>();
       for (String[] g : QS_HIDE) if (!Ocultos.on(g[0])) for (int i = 1; i < g.length; i++) hide.add(g[i]);
       for (String h : RATIO_BAR) hide.add(h);
-      if (prop("debug.clone.photoratio", 1f) != 0f) hide.add("BACK_CAMERA_PICTURE_RATIO_MENU");
-      if (Caps.appMode == 0) {
+      if (Caps.appMode == 0) for (String h : FOTO_SEM_TAMANHO) hide.add(h);
+      if (prop("debug.clone.photoratio", 1f) != 0f && Caps.appMode != 0) hide.add("BACK_CAMERA_PICTURE_RATIO_MENU");
+      if (Caps.appMode == 0 && prop("debug.clone.autoraw", 1f) == 0f) {   // RAW no Foto automatico
         hide.add("PICTURE_FORMAT_INDICATOR_MENU");
         hide.add("PICTURE_FORMAT_INDICATOR");
       }
@@ -1396,19 +1754,21 @@ public final class Fx {
         }
       }
       boolean backPhoto = Caps.appMode == 0 && all.indexOf("BACK_FLASH_MENU") >= 0;
-      boolean wantRawBar = false;
-      if (Caps.appMode == 0 && isRawActive() && stRef.get() != null) {
+      boolean wantRawBar = backPhoto && isRawActive() && rawphys() != 0f;   // RAW ligado: uma lente por vez, como no Pro
+      if (Caps.appMode == 0 && prop("debug.clone.autoraw", 1f) == 0f && isRawActive() && stRef.get() != null) {
         try { sset(stRef.get(), fenum("PICTURE_FORMAT_INDICATOR"), 0); } catch (Throwable ignored) {}
       }
-      if (wantRawBar != rawPhysLastBar) {
+      if (backPhoto && wantRawBar != rawPhysLastBar) {   // so a traseira manda na lente; a frontal nao zera
         rawPhysLastBar = wantRawBar;
         if (!wantRawBar && rawPhysLens != 0) {
+          lenteAjustes(3);
           rawPhysLens = 0;
           if (lastCam != null) smoothReopen(lastCam);
         } else if (wantRawBar) {
-          rawPhysLens = 3;
+          rawPhysLens = 0;
           rawPhysLastZoom = 1000;
-          if (lastCam != null) smoothReopen(lastCam);
+          // religa a lente principal e leva o zoom ao nativo (o zoom continuo anterior nao pode sobrar no RAW)
+          if (lastCam instanceof android.app.Activity) rawPhysSelect((android.app.Activity) lastCam, 3, 1000); else rawPhysLens = 3;
         }
         if (backPhoto) rawZoomRefresh();
       }
@@ -1418,17 +1778,14 @@ public final class Fx {
     } catch (Throwable t) { log("ocultos: erro lista " + t); return l; }
   }
   private static final java.util.HashSet<String> modeSeen = new java.util.HashSet<String>();
-  /** e5/f.c1(nome): atributos do modo; modo oculto = enable=false e sem camera (igual ao Expert RAW desligado). */
+  /** e5/f.c1(nome): atributos do modo; modo oculto = os de ModoOculto (desligado; o Pro continua registrado). */
   public static java.util.Map modeAttr(String name) {
     try {
       for (String[] g : MODE_HIDE) {
         for (int i = 1; i < g.length; i++) {
           if (g[i].equals(name) && !Ocultos.on(g[0])) {
             if (modeSeen.add(name + "#h")) log("ocultos: modo " + name + " escondido (" + g[0] + ")");
-            java.util.HashMap<String, String> m = new java.util.HashMap<String, String>();
-            m.put("back", ""); m.put("front", ""); m.put("enable", "false"); m.put("more", "false");
-            m.put("order", "-1"); m.put("info", "-1"); m.put("big-info", "false");
-            return m;
+            return ModoOculto.atributos(name);
           }
         }
       }
@@ -1539,29 +1896,22 @@ public final class Fx {
       if (!smoothReopen(cam)) { lastCam = cam; reopenLater(0); }
     } }, ms);
   }
-  private static void clearMakerBuilders(Object eng) {
+  private static final BuildersVelhos builders = new BuildersVelhos();
+  /** Gancho no inicio de MakerBase.createRequestBuilder: depois de uma troca de lente, o maker descarta os builders
+   *  guardados (podem ter o physicalId antigo) antes de criar o primeiro novo. A regra esta em BuildersVelhos. */
+  public static void antesDoBuilder(Object mk) {
     try {
-      Object mh = eng.getClass().getField("b").get(eng);
-      java.util.ArrayList<Object> mks = new java.util.ArrayList<Object>();
-      Object fc = dfield(mh, "c");
-      if (fc instanceof java.util.Map) mks.addAll(((java.util.Map<?, ?>) fc).values());
-      Object fb = dfield(mh, "b");
-      if (fb instanceof java.util.Map) mks.addAll(((java.util.Map<?, ?>) fb).values());
-      Object ff = dfield(mh, "f");
-      if (ff != null) mks.add(ff);
+      if (!builders.refazer(mk)) return;
       int n = 0;
-      for (Object mk : mks) {
-        if (mk == null) continue;
-        for (String fn : new String[] { "mPreviewRequestBuilderMap", "mPictureRequestBuilderMap", "mRecordRequestBuilderMap" }) {
-          try {
-            Object mo = dfield(mk, fn);
-            if (mo instanceof java.util.Map) { ((java.util.Map<?, ?>) mo).clear(); n++; }
-          } catch (Throwable ignored) {}
-        }
+      for (String fn : new String[] { "mPreviewRequestBuilderMap", "mPictureRequestBuilderMap", "mRecordRequestBuilderMap" }) {
+        try {
+          Object mo = dfield(mk, fn);
+          if (mo instanceof java.util.Map) { ((java.util.Map<?, ?>) mo).clear(); n++; }
+        } catch (Throwable ignored) {}
       }
-      log("dualrear: builders de makers limpos (n=" + n + ")");
+      log("dualrear: builders do maker refeitos (n=" + n + ")");
     } catch (Throwable t) {
-      log("dualrear: clearMakerBuilders erro " + t);
+      log("dualrear: antesDoBuilder erro " + t);
     }
   }
   private static boolean smoothReopen(final Object cam) {
@@ -1582,7 +1932,7 @@ public final class Fx {
             if (dualReopenPending) {
               dualReopenPending = false; lastCam = cam;
               try {
-                clearMakerBuilders(eng);
+                builders.trocou();
                 Object cur = st.getClass().getMethod("h").invoke(st);
                 eng.getClass().getMethod("E0", Class.forName("l9.x")).invoke(eng, cur);
                 log("dualrear: transicao -> switchCamera nativo (sem Reapply)");
@@ -1617,7 +1967,7 @@ public final class Fx {
   }
   private static void reconnect(Object cam, Object st, Object eng) {
     try {
-      clearMakerBuilders(eng);
+      builders.trocou();
       if (!((Boolean) cam.getClass().getMethod("h0").invoke(cam)).booleanValue()) { log("estab: reconnect: modo nao ativo"); return; }
       Class<?> ec = eng.getClass();
       Object x = ec.getMethod("E", boolean.class).invoke(eng, false);
@@ -1745,6 +2095,77 @@ public final class Fx {
     } catch (Throwable t) { }
   }
 
+  // ---- Foto sempre em 12 MP, e guarda contra sessao por lente que nao abre ----
+  private static int[] resTam(Object r) throws Exception {
+    return new int[] { (Integer) r.getClass().getMethod("m").invoke(r), (Integer) r.getClass().getMethod("d").invoke(r) };
+  }
+  private static boolean resGrande(int id) {
+    try {
+      int[] t = resTam(Class.forName("l9.a2").getMethod("j", int.class).invoke(null, id));
+      return (long) t[0] * t[1] > 13000000L;
+    } catch (Throwable e) { return false; }
+  }
+  /** Mesma proporcao em 12 MP: com 50/200 MP a sessao RAW e recusada e o app deixa de abrir. */
+  private static int res12(int id) {
+    try {
+      Class<?> c = Class.forName("l9.a2");
+      int[] atual = resTam(c.getMethod("j", int.class).invoke(null, id));
+      double razao = (double) atual[0] / atual[1];
+      int melhor = id; long area = 0;
+      for (Object r : (Object[]) c.getMethod("values").invoke(null)) {
+        if (!((Enum) r).name().matches("RESOLUTION_\\d+X\\d+")) continue;
+        int[] t = resTam(r);
+        long a = (long) t[0] * t[1];
+        if ((t[0] == 4000 || t[0] == 3000) && a <= 12100000L && a > area && Math.abs((double) t[0] / t[1] - razao) < 0.02) {
+          area = a; melhor = (Integer) r.getClass().getMethod("e").invoke(r);
+        }
+      }
+      return melhor;
+    } catch (Throwable e) { log("res: " + e); return id; }
+  }
+  /** vc/j.d: no Foto a resolucao e sempre 12 MP (o botao de resolucao saiu; 50 MP + RAW derrubava o app). */
+  private static volatile boolean res12Gravando;
+  public static int resRaw(final Object key, final int v) {
+    if (Caps.appMode != 0 || !(key instanceof Enum) || !"BACK_CAMERA_RESOLUTION".equals(((Enum) key).name()) || !resGrande(v)) return v;
+    final int novo = res12(v);
+    final Object st = stRef.get();
+    if (novo != v && st != null && !res12Gravando) {
+      res12Gravando = true;   // grava uma vez, para quem le o ajuste por outro caminho
+      new android.os.Handler(android.os.Looper.getMainLooper()).post(new Runnable() { public void run() {
+        if (Caps.appMode == 0) { sset(st, key, novo); log("res: Foto voltou de " + v + " para " + novo); }
+        res12Gravando = false;
+      }});
+    }
+    return novo;
+  }
+
+  private static volatile int guarda = -1;
+  private static volatile boolean guardaPendente;
+  private static android.content.SharedPreferences guardaPrefs() { return Raw.app().getSharedPreferences("clone_guarda", 0); }
+  /** true quando a ultima sessao RAW por lente nunca entregou previa (o app caiu): desta vez abre com zoom continuo. */
+  private static boolean semLente() {
+    if (guarda < 0) {
+      try {
+        int pid = guardaPrefs().getInt("lente_pid", 0);
+        guarda = pid != 0 && pid != android.os.Process.myPid() ? 1 : 0;
+        if (guarda == 1) {
+          guardaPrefs().edit().remove("lente_pid").commit();
+          log("guarda: a sessao RAW por lente nao abriu na ultima vez -> zoom continuo nesta");
+          toastMain("O RAW por lente falhou na \u00faltima abertura. Usando zoom cont\u00ednuo desta vez.");
+        }
+      } catch (Throwable t) { return false; }
+    }
+    return guarda == 1;
+  }
+  private static float rawphys() { return semLente() ? 0f : prop("debug.clone.rawphys", 1f); }
+  private static void guardaArmar() {
+    try { guardaPrefs().edit().putInt("lente_pid", android.os.Process.myPid()).commit(); guardaPendente = true; } catch (Throwable t) { log("guarda: " + t); }
+  }
+  private static void guardaOk() {
+    if (!guardaPendente) return;
+    guardaPendente = false;
+    try { guardaPrefs().edit().remove("lente_pid").apply(); } catch (Throwable ignored) {}
+  }
   public static int compGet(Object st) {
     try {
       int sup = sget(st, fenum("SUPER_VIDEO_STABILIZATION"));
@@ -2248,8 +2669,10 @@ public final class Fx {
   private static volatile int simulLastView = -1;
   private static volatile long simulFixT = 0;
 
-  /** a19j: orientacao fisica pelo acelerometro. Retrato (9:16) -> lado a lado; paisagem (16:9) -> empilhado. */
+  /** a19j: orientacao fisica pelo sensor. Retrato (9:16) -> lado a lado; paisagem (16:9) -> empilhado. A decisao
+   *  (quando trocar) fica em Giro. */
   private static volatile Boolean simulPortraitAccel;
+  private static final Giro simulGiro = new Giro();
   private static volatile Boolean simulLastPortrait;
   private static volatile boolean simulAccelInit;
   private static void simulAccelInit(android.content.Context c) {
@@ -2258,16 +2681,14 @@ public final class Fx {
     try {
       android.hardware.SensorManager sm = (android.hardware.SensorManager) c.getSystemService(android.content.Context.SENSOR_SERVICE);
       if (sm == null) return;
-      android.hardware.Sensor s = sm.getDefaultSensor(android.hardware.Sensor.TYPE_ACCELEROMETER);
+      android.hardware.Sensor s = sm.getDefaultSensor(android.hardware.Sensor.TYPE_GRAVITY);   // sem os trancos da mao
+      if (s == null) s = sm.getDefaultSensor(android.hardware.Sensor.TYPE_ACCELEROMETER);
       if (s == null) return;
       sm.registerListener(new android.hardware.SensorEventListener() {
         public void onSensorChanged(android.hardware.SensorEvent e) {
-          float ax = Math.abs(e.values[0]), ay = Math.abs(e.values[1]);
-          if (ax + ay < 3f) return; // aparelho deitado: usar rotacao da tela
-          boolean p = ay >= ax;
-          Boolean old = simulPortraitAccel;
-          simulPortraitAccel = p;
-          if (old != null && old.booleanValue() != p && Caps.appMode == 42 && lastCam instanceof android.app.Activity) {
+          boolean mudou = simulGiro.ler(e.values[0], e.values[1], e.values[2], e.timestamp / 1000000L);
+          simulPortraitAccel = simulGiro.retrato();
+          if (mudou && Caps.appMode == 42 && lastCam instanceof android.app.Activity) {
             simulResize((android.app.Activity) lastCam, simulLastView);
           }
         }
@@ -2431,11 +2852,11 @@ public final class Fx {
       simulAccelInit(a);
       int rot = a.getWindowManager().getDefaultDisplay().getRotation();
       boolean displayPortrait = rot == android.view.Surface.ROTATION_0 || rot == android.view.Surface.ROTATION_180;
-      boolean portrait = displayPortrait;
-      Boolean acc = simulPortraitAccel;
-      if (acc != null && prop("debug.clone.simulaccel", 1f) != 0f) {
-        portrait = acc.booleanValue();
-      }
+      // Tela que gira junto com o aparelho: o layout segue a tela (uma troca so). Tela travada: o sensor.
+      // debug.clone.simultela=0 volta a seguir o sensor mesmo com a tela girando.
+      Boolean acc = prop("debug.clone.simulaccel", 1f) != 0f ? simulPortraitAccel : null;
+      int pedido = prop("debug.clone.simultela", 1f) != 0f ? a.getRequestedOrientation() : 1;
+      boolean portrait = Giro.previaEmPe(displayPortrait, pedido, acc);
       Boolean lastP = simulLastPortrait;
       boolean rotChanged = mode >= 0 && lastP != null && lastP.booleanValue() != portrait;
       simulLastPortrait = portrait;
@@ -2505,7 +2926,8 @@ public final class Fx {
         if (fw0 == fw1 && fh0 == fh1 && fl0 == fl1 && ft0 == ft1) {
           simulBlurMaybeEnd();
         } else {
-          if (mode >= 0 && rotChanged) simulBlurStart(a);
+          // sem animacao ao girar (pedido do Ique, 24/12). debug.clone.simulblur=1 volta o desfoque de transicao.
+          if (mode >= 0 && rotChanged && prop("debug.clone.simulblur", 0f) != 0f) simulBlurStart(a);
           if (simulAnim != null) { simulAnim.cancel(); simulAnim = null; }
           simulAnimBusy = false;
           flp.width = fw1; flp.height = fh1;
@@ -2628,6 +3050,22 @@ public final class Fx {
   // Nao ha mais botao de alternar divisao nem icone proprio. Este laco so mantem a geometria.
   private static volatile java.lang.ref.WeakReference<Object> simulProc = new java.lang.ref.WeakReference<Object>(null);
   private static volatile boolean simulBtnLoop = false;
+  // O app mexeu na previa (a tela girou): ajusta ANTES de desenhar. Ajustar depois mostrava um quadro com a previa
+  // em tela cheia e esticada, um "flash" a cada giro.
+  private static final android.view.ViewTreeObserver.OnPreDrawListener simulAntes = new android.view.ViewTreeObserver.OnPreDrawListener() {
+    private int seguidos;   // nunca segura mais de 2 quadros: segurar sempre congelaria a tela
+    public boolean onPreDraw() {
+      android.view.View sv = simulSv;
+      android.view.ViewGroup.LayoutParams lp = sv == null ? null : sv.getLayoutParams();
+      if (lp == null || Caps.appMode != 42 || !(lastCam instanceof android.app.Activity) || seguidos >= 2
+          || (lp.width == simulSvSet[0] && lp.height == simulSvSet[1])) { seguidos = 0; return true; }
+      int w = lp.width, h = lp.height;
+      simulResizeUi((android.app.Activity) lastCam, simulLastView);
+      if (lp.width == w && lp.height == h) { seguidos = 0; return true; }
+      seguidos++;
+      return false;
+    }
+  };
 
   private static void simulSetVisById(android.view.View root, String idName, int vis) {
     try {
@@ -2666,6 +3104,7 @@ public final class Fx {
     simulAccelInit(a);
     a.runOnUiThread(new Runnable() { public void run() {
       try {
+        a.getWindow().getDecorView().getViewTreeObserver().removeOnPreDrawListener(simulAntes);
         if (Caps.appMode != 42 || lastCam != a || prop("debug.clone.simul", 1f) == 0f) {
           simulBtnLoop = false;
           simulLastPortrait = null;
@@ -2673,6 +3112,7 @@ public final class Fx {
           if (Caps.appMode != 0) simulSetVisById(a.getWindow().getDecorView(), "quick_setting_list_area", android.view.View.VISIBLE);
           simulSv = null; simulSvOrig = null; return;
         }
+        a.getWindow().getDecorView().getViewTreeObserver().addOnPreDrawListener(simulAntes);
         simulHideDesc(a.getWindow().getDecorView(), "Controles r\u00e1pidos");
         simulSetVisById(a.getWindow().getDecorView(), "quick_setting_list_area", android.view.View.GONE);
         simulEnsure("DUAL_RECORDING_V2_SAVE_OPTION_MULTI_FILE");
@@ -2912,7 +3352,30 @@ public final class Fx {
   private static final java.util.HashMap<String, String> dual3aResLast = new java.util.HashMap<String, String>();
   private static long dual3aResT = 0;
   public static void dual3aResult(android.hardware.camera2.TotalCaptureResult r) {
+    guardaOk();
     try {
+      boolean pro = r != null && proCru();
+      if (r != null && (pro || Caps.appMode == 0 && isoPedido() == 0 && exposureNs() == 0)) {   // exposicao que a previa esta usando: completa o valor automatico na foto
+        Integer ae = r.get(android.hardware.camera2.CaptureResult.CONTROL_AE_MODE);
+        Long pe = r.get(android.hardware.camera2.CaptureResult.SENSOR_EXPOSURE_TIME);
+        Integer pi = r.get(android.hardware.camera2.CaptureResult.SENSOR_SENSITIVITY);
+        if (pe != null && pi != null && (!pro || ae == null || ae != CaptureRequest.CONTROL_AE_MODE_OFF)) {
+          seenNs = pe;
+          seenIso = pi;
+          Integer ev = r.get(android.hardware.camera2.CaptureResult.CONTROL_AE_EXPOSURE_COMPENSATION);
+          seenEv = ev == null ? 0 : ev;
+          if (!medido) { medido = true; if (pro) manualResend(); }   // 1a medicao: remonta a previa do Pro com o manual
+        }
+      }
+      if (r != null) { dofFeed(r); wbSeen(r); noiteVisto(r); bktVisto(); }
+      if (r != null && (Caps.appMode == 0 || Caps.appMode == 1) && prop("debug.clone.reqlog", 0f) != 0f) {   // 1 = video
+        Float fd = r.get(android.hardware.camera2.CaptureResult.LENS_FOCUS_DISTANCE);
+        Integer am = r.get(android.hardware.camera2.CaptureResult.CONTROL_AF_MODE);
+        String s = "af=" + am + " dist=" + (fd == null ? "?" : String.valueOf(Math.round(fd * 10f) / 10f))
+            + " cam=" + Caps.cam + " exp_us=" + (seenResNs(r) / 1000) + " iso=" + r.get(android.hardware.camera2.CaptureResult.SENSOR_SENSITIVITY)
+            + " wb=" + r.get(android.hardware.camera2.CaptureResult.CONTROL_AWB_MODE);
+        if (!s.equals(focusSeen)) { focusSeen = s; log("probar: resultado foco " + s); }
+      }
       if (r == null || Caps.appMode != 42 || prop("debug.clone.dual3a", 1f) == 0f) return;
       try {
         java.util.Map<String, android.hardware.camera2.CaptureResult> pm0 = r.getPhysicalCameraResults();
@@ -2951,10 +3414,1669 @@ public final class Fx {
     } catch (Throwable t) { }
   }
 
+  // ---------- ISO/velocidade manuais no modo Foto, comandados pela barra nativa do Pro ----------
+  // Mesmo formato do modo Pro da Samsung: o automatico fica ligado, 0 = a camera calcula o valor.
+  // Aplicado so durante o build() e desfeito depois: voltar para AUTO nao deixa estado preso.
+  private static volatile long seenNs = 8333333L;
+  private static volatile int seenIso = 100;
+  private static String focusSeen = "";
+  private static volatile int manualIso = 0;          // 0 = automatico
+  private static volatile String shutterName;                   // rotulo do app para a velocidade escolhida
+  private static volatile long manualNs = 0;          // 0 = automatico
+  private static volatile Integer manualEv = null;     // passos de compensacao
+  private static volatile int manualFocus = -1;        // posicao da lente; -1 = autofoco
+  private static volatile int manualKelvin = 0;        // 0 = automatico
+  private static volatile float manualZoom = 1.0f;
+  /** Ultimo valor de cada controle (1 ISO, 2 velocidade, 3 EV, 4 foco, 5 Kelvin), no formato que o seletor espera. */
+  private static final int[] lastVal = { 0, 4, -1, 0, 100, 50, 0 };
+  private static final int[] lastValPadrao = lastVal.clone();
+  // RAW por lente: cada lente volta com o ajuste que usou por ultimo
+  private static final java.util.HashMap<Integer, Object[]> porLente = new java.util.HashMap<Integer, Object[]>();
+  private static int ajusteLente = 3;      // dona dos valores atuais (0 e 3 sao a principal)
+  private static void lenteAjustes(int lente) {
+    int k = lente == 0 ? 3 : lente;
+    if (k == ajusteLente) return;
+    porLente.put(ajusteLente, new Object[]{ manualIso, manualNs, manualEv, manualFocus, manualKelvin, lastVal.clone(), shutterName });
+    Object[] a = porLente.get(k);
+    manualIso = a == null ? 0 : (Integer) a[0];
+    manualNs = a == null ? 0L : (Long) a[1];
+    manualEv = a == null ? null : (Integer) a[2];
+    manualFocus = a == null ? -1 : (Integer) a[3];
+    manualKelvin = a == null ? 0 : (Integer) a[4];
+    System.arraycopy(a == null ? lastValPadrao : (int[]) a[5], 0, lastVal, 0, lastVal.length);
+    shutterName = a == null ? null : (String) a[6];
+    ajusteLente = k;
+    log("lente " + k + ": iso=" + manualIso + " ns=" + manualNs + " ev=" + manualEv + " foco=" + manualFocus + " k=" + manualKelvin);
+  }
+  private static void lenteEsquecer() { porLente.clear(); ajusteLente = 3; }
+  private static final ThreadLocal<java.util.ArrayList<Object[]>> manualPrev = new ThreadLocal<java.util.ArrayList<Object[]>>();
+
+
+  private static final java.util.HashMap<String, Float> minFocusBy = new java.util.HashMap<String, Float>();
+
+  /** Distancia minima de foco (dioptrias) da camera em uso. */
+  private static float minFocus() {
+    Float v = minFocusBy.get(Caps.cam);
+    if (v != null) return v;
+    float r = 10f;
+    try {
+      android.hardware.camera2.CameraManager cm = (android.hardware.camera2.CameraManager)
+          ((android.content.Context) lastCam).getSystemService(android.content.Context.CAMERA_SERVICE);
+      Float m = cm.getCameraCharacteristics(Caps.cam).get(android.hardware.camera2.CameraCharacteristics.LENS_INFO_MINIMUM_FOCUS_DISTANCE);
+      if (m != null) r = m;
+    } catch (Throwable t) { log("manual: foco minimo " + t); }
+    minFocusBy.put(Caps.cam, r);
+    log("manual: foco minimo cam " + Caps.cam + " = " + r);
+    return r;
+  }
+
+  private static long seenResNs(android.hardware.camera2.TotalCaptureResult r) {
+    Long v = r.get(android.hardware.camera2.CaptureResult.SENSOR_EXPOSURE_TIME);
+    return v == null ? 0 : v;
+  }
+
+  /** "2" e a ultrawide fisica que o RAW por lente abre: continua sendo a traseira. */
+  private static String camBase() { return "2".equals(Caps.cam) ? "0" : Caps.cam; }
+
+  private static boolean manualCam() {
+    String c = camBase();
+    return Caps.appMode == 0 && ("0".equals(c) || "1".equals(c));
+  }
+
+  @SuppressWarnings({"unchecked", "rawtypes"})
+  private static void mset(CaptureRequest.Builder b, java.util.ArrayList<Object[]> prev, CaptureRequest.Key k, Object v) {
+    try {
+      Object old = b.get(k);
+      b.set(k, v);
+      prev.add(new Object[] { k, old });
+    } catch (Throwable t) { log("manual: " + k.getName() + " " + t); }
+  }
+
+  private static CaptureRequest.Key<?> semKey(String field) throws Exception {
+    java.lang.reflect.Field f = Class.forName("com.samsung.android.camera.core2.local.vendorkey.SemCaptureRequest").getDeclaredField(field);
+    f.setAccessible(true);
+    return (CaptureRequest.Key<?>) f.get(null);
+  }
+
+  // Tempo pedido no manual (0 = automatico). Vai inteiro na foto; a previa fica limitada a previaMax().
+  private static long exposureNs() {
+    float ms = prop("debug.clone.msforce", 0f);                       // teste: forca o tempo, em milissegundos
+    if (ms > 0) return (long) (ms * 1000000L);
+    float s = prop("debug.clone.expsec", 0f);                        // teste: forca a velocidade, em segundos
+    return s > 0 ? Math.round(s * 1000d) * 1000000L : manualNs;
+  }
+  /** ISO pedido no manual do Foto (0 = automatico). debug.clone.isoforce forca um valor, para medir a faixa real de cada lente. */
+  private static int isoPedido() { int f = (int) prop("debug.clone.isoforce", 0f); return f > 0 ? f : manualIso; }
+  private static boolean fotoLonga() { return Caps.appMode == 0 && exposureNs() > 1000000000L; }
+  /** Tempo e ISO do manual do Foto: o que ficou no automatico compensa o outro, pela ultima medicao automatica. */
+  private static long[] manualExp() {
+    int pedido = isoPedido();
+    int iso = pedido <= 0 ? 0 : Limites.isoEfetivo(pedido, pisoIsoSeletor(), isoMax());   // abaixo do piso a camera aplica o piso
+    long ns = exposureNs();
+    double total = (double) seenNs * seenIso;
+    long n = ns > 0 ? ns : Limites.tempoAuto(total, iso, Limites.tetoAuto(Caps.cam, rawBound, manualZoom));
+    if (ns <= 0) n = Limites.prender(n, tempoLimite());             // o automatico respeita a velocidade minima
+    int i = iso > 0 ? iso : (int) Math.max(isoMin(), Math.min(isoMax(), total / n));
+    int teto = iso > 0 ? 0 : isoLimite();
+    if (teto > 0 && i > teto) i = teto;                              // e o ISO maximo
+    return new long[] { n, i };
+  }
+
+  // ---- Limites do Auto (Camera Assistant: "ISO maximo" e "velocidade minima") ----
+  private static final CaptureRequest.Key<Integer> LIM_ISO = new CaptureRequest.Key<Integer>("samsung.android.sensor.maxSensitivity", Integer.class);
+  private static final CaptureRequest.Key<Long> LIM_TEMPO = new CaptureRequest.Key<Long>("samsung.android.sensor.maxExposureTime", Long.class);
+  private static String limUltimo = "";
+  private static final java.util.WeakHashMap<Object, Boolean> limNossos = new java.util.WeakHashMap<Object, Boolean>();
+
+  private static int ajuste(String nome) {
+    try { Object st = stRef.get(); return st == null ? 0 : sget(st, fenum(nome)); } catch (Throwable t) { return 0; }
+  }
+  private static int isoLimite() {
+    int d = (int) prop("debug.clone.isolimite", 0f);                 // teste: forca o ISO maximo
+    return d > 0 ? d : Limites.iso(ajuste("MAXIMUM_ISO"));
+  }
+  private static long tempoLimite() {
+    float ms = prop("debug.clone.tempolimite", 0f);                  // teste: forca a velocidade minima, em ms
+    return ms > 0 ? (long) (ms * 1000000L) : Limites.tempoNs(ajuste("MINIMUM_SHUTTER_SPEED"));
+  }
+
+  private static final java.util.WeakHashMap<Object, android.util.Range<Integer>> limFpsAntes =
+      new java.util.WeakHashMap<Object, android.util.Range<Integer>>();
+
+  /** fps > 0: aperta a faixa do pedido (guardando a do app); 0: devolve a do app, se este gancho a mudou. */
+  private static void limitesFps(CaptureRequest.Builder b, int fps, int modo) {
+    if (fps <= 0) {
+      if (limFpsAntes.containsKey(b)) b.set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, limFpsAntes.remove(b));
+      return;
+    }
+    android.util.Range<Integer> app = limFpsAntes.containsKey(b) ? limFpsAntes.get(b) : b.get(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE);
+    if (app == null) return;
+    int[] f = Limites.faixaFps(fps, app.getLower(), app.getUpper(), modo == 0);
+    limFpsAntes.put(b, app);
+    b.set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, new android.util.Range<Integer>(f[0], f[1]));
+  }
+
+  /** Vale em todos os modos e cameras, menos onde o modo tem os proprios tempos; no manual valem os valores da
+   *  pessoa. debug.clone.limites=0 desliga. */
+  private static void limitesAuto(CaptureRequest.Builder b) {
+    try {
+      if (b == null || prop("debug.clone.limites", 1f) == 0f) return;
+      Integer ae = b.get(CaptureRequest.CONTROL_AE_MODE);
+      if (ae != null && ae.intValue() == CaptureRequest.CONTROL_AE_MODE_OFF) return;
+      int m = Caps.appMode;
+      int iso = Limites.valeIso(m) ? isoLimite() : 0;
+      long ns = Limites.valeTempo(m) ? tempoLimite() : 0L;
+      Integer antesIso = b.get(LIM_ISO);
+      Long antesNs = b.get(LIM_TEMPO);
+      boolean nosso = limNossos.containsKey(b);
+      if (Limites.deveEscrever(iso, antesIso == null ? null : Long.valueOf(antesIso.longValue()), nosso))
+        b.set(LIM_ISO, Integer.valueOf(iso));
+      if (Limites.deveEscrever(ns, antesNs, nosso)) b.set(LIM_TEMPO, Long.valueOf(ns));
+      if (iso > 0 || ns > 0) limNossos.put(b, Boolean.TRUE); else limNossos.remove(b);
+      // a frontal ignora as duas chaves (testado): a velocidade minima vai pela faixa de fps; ISO nao tem como
+      limitesFps(b, "1".equals(Caps.cam) || "3".equals(Caps.cam) ? Limites.fpsFrontal(ns) : 0, m);
+      String s = "iso " + iso + ", tempo " + ns + " ns, modo " + m;
+      if (!s.equals(limUltimo)) { limUltimo = s; log("limites do Auto: " + s); }
+    } catch (Throwable t) { log("limites: " + t); }
+  }
+
+  /** Faixa de ISO 10-12800: completa a lista de passos do seletor com os codigos que a tabela do app ganhou
+   *  (o app cria so 15). Chamado no fim da inicializacao de je.a. */
+  public static void isoPassos(java.util.ArrayList<Integer> passos) {
+    try {
+      int[] tab = (int[]) Class.forName("te.u0").getField("b").get(null);
+      for (int codigo = passos.size() + 1; codigo < tab.length; codigo++) passos.add(codigo);
+    } catch (Throwable t) { log("iso: passos " + t); }
+  }
+
+  /** Teto do ISO manual do aparelho agora (modo, camera e RAW). A regra esta em IsoDial.teto. */
+  public static int isoTeto(int sensor) {
+    String c = camBase();
+    int t = IsoDial.teto(sensor, Caps.appMode == 0, "1".equals(c) || "3".equals(c), isRawActive());
+    String s = "iso: teto " + t + " (camera " + Caps.cam + " modo " + Caps.appMode + ")";
+    if (!s.equals(tetoUltimo)) { tetoUltimo = s; log(s); }          // a barra consulta isto 4 vezes por segundo
+    return t;
+  }
+  private static String tetoUltimo = "";
+
+  /** Maior tempo por quadro na previa, em ns (a regra esta em PreviaTeto.ns). debug.clone.previamax em ms. */
+  private static long previaMax() { return PreviaTeto.ns(isRawActive(), "1".equals(camBase()), prop("debug.clone.previamax", 0f)); }
+
+  private static int isoMax() {
+    try {
+      String id = rawBound != null ? rawBound : Caps.cam;
+      CameraManager cm = (CameraManager) Raw.app().getSystemService("camera");
+      android.util.Range<Integer> r = cm.getCameraCharacteristics(id).get(android.hardware.camera2.CameraCharacteristics.SENSOR_INFO_SENSITIVITY_RANGE);
+      if (r != null) return isoTeto(r.getUpper());
+    } catch (Throwable ignored) {}
+    return isoTeto(3200);
+  }
+
+  private static volatile String fisica;   // sensor fisico que a camera "0" informou no ultimo quadro
+
+  private static String sensorIso() {
+    return Limites.sensorDaFoto(Caps.cam, rawBound, "0".equals(Caps.cam) ? fisica : null);
+  }
+
+  /** Gancho em ge/h.t: piso do seletor de ISO = o do sensor que faz a foto, nao o da camera logica. */
+  public static int isoPiso(int doApp) { return manualCam() ? pisoIsoSeletor() : doApp; }
+
+  private static String[] nomesIso() {
+    android.content.Context cx = (android.content.Context) lastCam;
+    return cx.getResources().getStringArray(cx.getResources().getIdentifier("iso_value", "array", cx.getPackageName()));
+  }
+
+  /** Primeiro passo do seletor que o sensor aceita (a 5x declara 28 e a tabela pula de 25 para 32). */
+  private static int pisoIsoSeletor() {
+    int piso = isoMin();
+    try { int v = IsoDial.acima(nomesIso(), piso); return v > 0 ? v : piso; } catch (Throwable t) { log("iso: piso " + t); return piso; }
+  }
+
+  /** ISO mais baixo do sensor que esta gerando a imagem (o ProShot chega a 12 na principal). */
+  private static int isoMin() {
+    try {
+      String id = sensorIso();
+      CameraManager cm = (CameraManager) Raw.app().getSystemService("camera");
+      android.util.Range<Integer> r = cm.getCameraCharacteristics(id).get(android.hardware.camera2.CameraCharacteristics.SENSOR_INFO_SENSITIVITY_RANGE);
+      if (r != null) return r.getLower();
+    } catch (Throwable t) { log("manual: iso minimo " + t); }
+    return 50;
+  }
+
+  /** Panorama na frontal (recurso do clone): o app manda a previa do panorama com intencao de FOTO e, com ela,
+   *  a camera frontal para de medir a luz (exposicao congelada e EV sem efeito). Com a intencao de PREVIA ela
+   *  volta a medir. A traseira nao precisa. debug.clone.panointent=0 desliga. */
+  private static void panoFrontAe(CaptureRequest.Builder b) {
+    try {
+      if (b == null || Caps.appMode != 5 || !"1".equals(Caps.cam) || !panoOn()
+          || prop("debug.clone.panointent", 1f) == 0f) return;
+      Integer intent = b.get(CaptureRequest.CONTROL_CAPTURE_INTENT);
+      if (intent == null || intent != CaptureRequest.CONTROL_CAPTURE_INTENT_STILL_CAPTURE) return;
+      java.util.ArrayList<Object[]> prev = manualPrev.get();
+      if (prev == null) { prev = new java.util.ArrayList<Object[]>(); manualPrev.set(prev); }
+      mset(b, prev, CaptureRequest.CONTROL_CAPTURE_INTENT, CaptureRequest.CONTROL_CAPTURE_INTENT_PREVIEW);
+    } catch (Throwable t) { log("panorama: intencao " + t); }
+  }
+
+  private static void manualApply(CaptureRequest.Builder b) {    manualPrev.remove();
+    if (b == null || !manualCam()) return;
+    proBarEnsure();
+    int iso = isoPedido(), pos = manualFocus, k = manualKelvin;
+    long ns = exposureNs();
+    Integer ev = manualEv;
+    if (iso <= 0 && ns <= 0) troca.automatico();
+    if (iso <= 0 && ns <= 0 && ev == null && pos < 0 && k <= 0 && focusMulti == 0) return;
+    java.util.ArrayList<Object[]> prev = new java.util.ArrayList<Object[]>();
+    if (iso > 0 || ns > 0) {
+      // A foto leva o tempo pedido (stillApply). A previa fica fluida: no maximo previaMax() por quadro,
+      // e o que falta de tempo vai em ISO, ate o limite do sensor.
+      long[] e = manualExp();
+      long n = e[0];
+      int i = (int) e[1];
+      long teto = previaMax();
+      if (n > teto) { i = (int) Math.min(isoMax(), (double) i * n / teto); n = teto; }
+      mset(b, prev, CaptureRequest.CONTROL_AE_MODE, aeManual());
+      mset(b, prev, CaptureRequest.SENSOR_SENSITIVITY, i);
+      mset(b, prev, CaptureRequest.SENSOR_EXPOSURE_TIME, n);
+      troca.manual(n, i, android.os.SystemClock.elapsedRealtime());
+      sentNs = n;
+    }
+    if (ev != null) mset(b, prev, CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION, ev);
+    if (focusMulti == 1 && pos < 0) {        // no Foto o app nao envia o Multiplo sozinho
+      try { mset(b, prev, semKey("S"), Integer.valueOf(1)); } catch (Throwable t) { log("manual: multi " + t); }
+    }
+    try {
+      if (pos >= 0) {
+        mset(b, prev, CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_OFF);
+        mset(b, prev, CaptureRequest.LENS_FOCUS_DISTANCE, -1f);   // como o Pro: quem comanda e a focusLensPos   // chave da Samsung e ignorada no Foto
+        mset(b, prev, semKey("E0"), Integer.valueOf(pos));    // posicao no formato Samsung (o peak nativo pode depender dela)
+        mset(b, prev, semKey("w0"), Integer.valueOf(2));     // transientAction=2 liga a linha verde (valores lidos do Pro nativo)
+        mset(b, prev, semKey("E"), Integer.valueOf(0));      // focusPeakingColor
+        mset(b, prev, semKey("F"), Integer.valueOf(1));      // focusPeakingIntensity
+      }
+      if (k > 0 && frontal(Caps.cam)) {          // a frontal ignora Kelvin: ganhos e matriz, como em wbReq
+        Object[] w = wbFrontal(k);
+        mset(b, prev, CaptureRequest.CONTROL_AWB_MODE, 0);
+        mset(b, prev, CaptureRequest.COLOR_CORRECTION_MODE, 0);
+        mset(b, prev, CaptureRequest.COLOR_CORRECTION_GAINS, w[0]);
+        if (w[1] != null) mset(b, prev, CaptureRequest.COLOR_CORRECTION_TRANSFORM, w[1]);
+      } else if (k > 0) {
+        mset(b, prev, CaptureRequest.CONTROL_AWB_MODE, 101);
+        mset(b, prev, semKey("q"), Integer.valueOf(k));
+      }
+    } catch (Throwable t) { log("manual: chave " + t); }
+    manualPrev.set(prev);
+  }
+
+  private static final PreviaTeto.Troca troca = new PreviaTeto.Troca();
+  /** Antes de cada pedido do motor (x8/y, na thread da fila, antes das travas). No preparo do disparo sem RAW,
+   *  espera os quadros do ajuste antigo sairem da memoria da camera (a regra esta em PreviaTeto.esperaZslMs). */
+  public static void antesDoPedido(Enum<?> pedido) {
+    try {
+      if (pedido == null || !"PREPARE_TAKE_PICTURE".equals(pedido.name())) return;
+      if (!manualCam() || exposureNs() <= 0 && isoPedido() <= 0 || PreviaTeto.rawHonra(isRawActive(), "1".equals(camBase()))) return;
+      long ms = PreviaTeto.esperaZslMs(sentNs, troca.desde(android.os.SystemClock.elapsedRealtime()));
+      if (ms > 0) { log("manual: espera " + ms + " ms pelos quadros novos"); Thread.sleep(ms); }
+    } catch (Throwable t) { log("manual: espera " + t); }
+  }
+
+  /** Prazo dos pedidos bloqueantes do motor (o disparo tem 30 s, depois "Erro na camera"): nos tempos longos soma a exposicao. */
+  public static int blockMs(int ms) {
+    try {
+      long ne = noiteExpNs();   // noturno longo: ate 6 quadros desse tempo, com folga
+      if (ne > 0) return ms + (int) (ne / 1000000L) * 12;
+      // quadro lento da previa: a velocidade escolhida, ou a automatica do ISO manual (ate 1/10), que foi no pedido
+      long quadro = !manualCam() ? 0 : exposureNs() > 0 ? Math.min(exposureNs(), previaMax()) : isoPedido() > 0 ? sentNs : 0;
+      ms += (int) PreviaTeto.folgaMs(quadro);
+      long n = fotoLonga() ? exposureNs() : proLongaNs();
+      if (n > 0) return ms + (int) (n / 1000000L) * 2;
+    } catch (Throwable ignored) {}
+    return ms;
+  }
+
+  /** Modo Pro com tempo acima de 30 s: o app monta o pedido sozinho, mas so espera 35 s pela foto. */
+  private static long proLongaNs() throws Exception {
+    Object cam = lastCam;
+    if (Caps.appMode != 3 || cam == null) return 0;
+    int us = sget(cam.getClass().getField("j").get(cam), fenum("SHUTTER_SPEED"));
+    return us > 30000000 ? us * 1000L : 0;
+  }
+
+  // Pro com RAW: Caps.halPro abre a camera no modo normal, que ignora a exposicao manual da Samsung (AE ligado + tempo).
+  private static boolean proCru() { return Caps.appMode == 3 && Caps.plain && prop("debug.clone.proman", 1f) != 0f; }
+  private static volatile boolean medido, proFlush;
+  private static volatile int seenEv;
+  private static float evPasso;
+
+  /** Tamanho de um passo do EV (em pontos de luz), lido da camera principal. */
+  private static float evStep() {
+    if (evPasso <= 0) {
+      try {
+        android.hardware.camera2.CameraManager m = (android.hardware.camera2.CameraManager) ((android.app.Activity) lastCam).getSystemService("camera");
+        evPasso = m.getCameraCharacteristics("0").get(android.hardware.camera2.CameraCharacteristics.CONTROL_AE_COMPENSATION_STEP).floatValue();
+      } catch (Throwable t) { log("pro: passo do ev " + t); evPasso = 0.1f; }
+    }
+    return evPasso;
+  }
+
+  /** Como no ProShot: automatico desligado, tempo e ISO direto no pedido. Os valores vem dos ajustes do Pro
+   *  (0 = automatico; o pedido da foto pode trazer um ISO que o app calculou). O que ficou em automatico
+   *  compensa o outro com a ultima medicao, somando o EV mudado depois dela. A previa para em 1 s. */
+  private static void proManual(CaptureRequest.Builder b, boolean foto) {
+    try {
+      if (b == null || !proCru() || lastCam == null) return;
+      Object st = lastCam.getClass().getField("j").get(lastCam);
+      long n = sget(st, fenum("SHUTTER_SPEED")) * 1000L;            // ajuste em microssegundos
+      int idx = sget(st, fenum("ISO"));                             // posicao na tabela de ISO do app
+      int[] tab = (int[]) Class.forName("te.u0").getField("b").get(null);
+      int i = idx > 0 && idx < tab.length ? tab[idx] : 0;
+      int forcaIso = (int) prop("debug.clone.isoforce", 0f);        // chaves de teste da faixa do sensor
+      float forcaMs = prop("debug.clone.msforce", 0f);
+      if (forcaIso > 0) i = forcaIso;
+      if (forcaMs > 0) n = (long) (forcaMs * 1000000L);
+      if (!foto) proDrain(n > 0 ? Math.min(n, 1000000000L) : 0);
+      if (n <= 0 && i <= 0 || !foto && !medido) return;
+      Integer ev = b.get(CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION);
+      double total = (double) seenNs * seenIso * Math.pow(2, ((ev == null ? 0 : ev) - seenEv) * evStep());
+      Integer app = foto ? b.get(CaptureRequest.SENSOR_SENSITIVITY) : null;
+      if (i <= 0) i = (int) Math.max(foto || n > 1000000000L ? isoMin() : 50, Math.min(isoMax(), total / n));
+      if (n <= 0) n = (long) Math.max(125000, Math.min(33333333L, total / i));
+      if (!foto) n = Math.min(n, 1000000000L);
+      if (foto) {
+        b.set(CaptureRequest.CONTROL_AE_MODE, aeManual());
+        b.set(CaptureRequest.SENSOR_SENSITIVITY, i);
+        b.set(CaptureRequest.SENSOR_EXPOSURE_TIME, n);
+        log("pro: foto " + (n / 1000000.0) + " ms iso " + i + " (ajuste iso " + idx + ", pedido do app iso " + app + ", ev " + ev + ")");
+        reqLog(b);
+        return;
+      }
+      java.util.ArrayList<Object[]> prev = new java.util.ArrayList<Object[]>();
+      mset(b, prev, CaptureRequest.CONTROL_AE_MODE, aeManual());
+      mset(b, prev, CaptureRequest.SENSOR_SENSITIVITY, i);
+      mset(b, prev, CaptureRequest.SENSOR_EXPOSURE_TIME, n);
+      manualPrev.set(prev);
+    } catch (Throwable x) { log("pro: manual " + x); }
+  }
+
+  /** Quando o tempo da previa do Pro cai muito, descarta os quadros lentos da fila, como no Foto. */
+  private static void proDrain(final long next) {
+    final Object cam = lastCam;
+    if (proFlush || sentNs < 200000000L || next >= sentNs / 2 || !(cam instanceof android.app.Activity)) { if (!proFlush) sentNs = next; return; }
+    proFlush = true;
+    ((android.app.Activity) cam).getWindow().getDecorView().post(() -> {
+      flushSlow(next);
+      sentNs = next;
+      proFlush = false;
+      engineApply((android.app.Activity) cam);
+    });
+  }
+
+  /** Pedido da foto (montado fora do gancho da previa). No Foto so nos tempos acima de 1 s ele leva o manual;
+   *  no Pro com RAW, sempre que houver manual. O pedido e novo a cada disparo, entao nao ha o que desfazer. */
+  public static void stillApply(CaptureRequest.Builder b) {
+    try {
+      if (b == null) return;
+      fotoDesfaz(b);
+      limitesAuto(b);          // o pedido da foto e montado aqui, fora do gancho da previa
+      Integer intent = b.get(CaptureRequest.CONTROL_CAPTURE_INTENT);
+      if (intent == null || intent.intValue() != CaptureRequest.CONTROL_CAPTURE_INTENT_STILL_CAPTURE) return;
+      if (prop("debug.clone.reqlog", 0f) >= 2f) reqLog(b);      // diagnostico: o que o pedido da foto leva
+      int flash = flashValor();
+      if (Caps.appMode == 0 || Caps.appMode == 18) {
+        // o pedido da foto e reaproveitado entre disparos: a lanterna posta por nos tem de sair quando desligada
+        boolean lanterna = Caps.appMode == 0 ? flash == 3 : noiteLanterna() > 0;
+        Integer fm = b.get(CaptureRequest.FLASH_MODE);
+        if (lanterna) b.set(CaptureRequest.FLASH_MODE, CaptureRequest.FLASH_MODE_TORCH);
+        else if (fm != null && fm.intValue() == CaptureRequest.FLASH_MODE_TORCH) b.set(CaptureRequest.FLASH_MODE, CaptureRequest.FLASH_MODE_OFF);
+      }
+      if (Caps.appMode == 18) {
+        log("noite: pedido lanterna=" + noiteLanterna() + " ae=" + b.get(CaptureRequest.CONTROL_AE_MODE)
+            + " flash=" + b.get(CaptureRequest.FLASH_MODE) + " iso=" + b.get(CaptureRequest.SENSOR_SENSITIVITY)
+            + " t=" + b.get(CaptureRequest.SENSOR_EXPOSURE_TIME));
+        reqLog(b);
+      }
+      noiteLongo(b);
+      boolean pro = proCru();
+      if (!(pro || manualCam() && (exposureNs() > 0 || isoPedido() > 0))) { limitesRaw(b, flash); return; }
+      if (pro) { proManual(b, true); return; }
+      long[] e = manualExp();
+      long n = e[0];
+      int i = (int) e[1];
+      java.util.ArrayList<Object[]> antes = new java.util.ArrayList<Object[]>();
+      fotoSet(b, antes, CaptureRequest.CONTROL_AE_MODE, aeManual());
+      fotoSet(b, antes, CaptureRequest.SENSOR_SENSITIVITY, i);
+      fotoSet(b, antes, CaptureRequest.SENSOR_EXPOSURE_TIME, n);
+      fotoSet(b, antes, CaptureRequest.CONTROL_ENABLE_ZSL, Boolean.FALSE);   // com ZSL o driver devolve um quadro da previa
+      fotoAntes.put(b, antes);
+      log("manual: foto " + (n / 1000000.0) + " ms iso " + i);
+      reqLog(b);
+    } catch (Throwable t) { log("longa: " + t); }
+  }
+
+  /** Com RAW os streams sao da lente fisica e o HAL ignora as chaves de limite (testado): a foto, que ja e de um
+   *  quadro so, leva a exposicao da previa trazida para dentro do limite. So sem flash (senao a previa nao vale).
+   *  So na traseira: a frontal tira a foto com a exposicao da previa, diga o pedido o que disser (testado). */
+  private static void limitesRaw(CaptureRequest.Builder b, int flash) {
+    if (Caps.appMode != 0 || !"0".equals(camBase()) || !Caps.rawOn() || prop("debug.clone.limites", 1f) == 0f) return;
+    if (flash == 1 || flash == 2) return;
+    long[] e = Limites.prenderExposicao(seenNs, seenIso, tempoLimite(), isoLimite(), isoMin(), isoMax(), 66666667L);
+    if (e == null) return;
+    java.util.ArrayList<Object[]> antes = new java.util.ArrayList<Object[]>();
+    fotoSet(b, antes, CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_OFF);
+    fotoSet(b, antes, CaptureRequest.SENSOR_SENSITIVITY, (int) e[1]);
+    fotoSet(b, antes, CaptureRequest.SENSOR_EXPOSURE_TIME, e[0]);
+    fotoSet(b, antes, CaptureRequest.CONTROL_ENABLE_ZSL, Boolean.FALSE);
+    fotoAntes.put(b, antes);
+    log("limites com RAW: foto " + (e[0] / 1000000.0) + " ms iso " + e[1] + " (previa " + (seenNs / 1000000.0) + " ms iso " + seenIso + ")");
+    reqLog(b);
+  }
+
+  // O pedido da foto e reaproveitado entre disparos: o que o manual mudou e desfeito no disparo seguinte.
+  private static final java.util.WeakHashMap<CaptureRequest.Builder, java.util.ArrayList<Object[]>> fotoAntes = new java.util.WeakHashMap<CaptureRequest.Builder, java.util.ArrayList<Object[]>>();
+  private static void fotoSet(CaptureRequest.Builder b, java.util.ArrayList<Object[]> antes, CaptureRequest.Key k, Object v) {
+    try { Object old = b.get(k); b.set(k, v); antes.add(new Object[] { k, old, v }); }
+    catch (Throwable t) { log("manual: " + k.getName() + " " + t); }
+  }
+  private static void fotoDesfaz(CaptureRequest.Builder b) {
+    java.util.ArrayList<Object[]> antes = fotoAntes.remove(b);
+    if (antes == null) return;
+    for (int i = antes.size() - 1; i >= 0; i--) {
+      try {
+        CaptureRequest.Key k = (CaptureRequest.Key) antes.get(i)[0];
+        if (java.util.Objects.deepEquals(b.get(k), antes.get(i)[2])) b.set(k, antes.get(i)[1]);   // so se o app nao mudou depois
+      } catch (Throwable ignored) {}
+    }
+  }
+
+  // ---- Noturno longo (teste): debug.clone.noiteexp = segundos por quadro; debug.clone.noiteiso = ISO (0 = calcula a
+  //      mesma luz do plano da 1x na cena escura, 1955 ISO.s, corrigida pela abertura da lente). O pedido e
+  //      reaproveitado: o que mudamos volta ao original no disparo seguinte sem o teste.
+  private static final java.util.WeakHashMap<CaptureRequest.Builder, Object[]> noiteAntes = new java.util.WeakHashMap<CaptureRequest.Builder, Object[]>();
+  private static volatile int noiteQuadroN;
+
+  private static long noiteExpNs() {
+    if (Caps.appMode != 18) return 0;
+    float s = prop("debug.clone.noiteexp", 0f);
+    return s > 0 ? (long) (s * 1e9) : 0;
+  }
+
+  @SuppressWarnings("unchecked")
+  private static void noiteLongo(CaptureRequest.Builder b) throws Exception {
+    Object[] antes = noiteAntes.remove(b);
+    long ns = noiteExpNs();
+    if (antes == null && ns <= 0) return;
+    // condicao e extra do modo noturno: com eles o sensor troca o tempo pedido pelo da tabela do noturno
+    CaptureRequest.Key<Integer> cond = (CaptureRequest.Key<Integer>) semKey("y"), extra = (CaptureRequest.Key<Integer>) semKey("x");
+    if (antes != null) {
+      b.set(CaptureRequest.CONTROL_AE_MODE, (Integer) antes[0]);
+      b.set(CaptureRequest.CONTROL_ENABLE_ZSL, (Boolean) antes[1]);
+      b.set(cond, (Integer) antes[2]);
+      b.set(extra, (Integer) antes[3]);
+    }
+    if (ns <= 0) return;
+    int iso = (int) prop("debug.clone.noiteiso", 0f);
+    if (iso <= 0) {
+      float f = abertura();
+      iso = (int) (1955f * (f / 1.7f) * (f / 1.7f) / (ns / 1e9f));
+    }
+    iso = Math.max(isoMin(), Math.min(3200, iso));
+    noiteAntes.put(b, new Object[] {b.get(CaptureRequest.CONTROL_AE_MODE), b.get(CaptureRequest.CONTROL_ENABLE_ZSL), b.get(cond), b.get(extra)});
+    b.set(cond, 0);
+    b.set(extra, 0);
+    b.set(CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_OFF);
+    b.set(CaptureRequest.SENSOR_SENSITIVITY, iso);
+    b.set(CaptureRequest.SENSOR_EXPOSURE_TIME, ns);
+    b.set(CaptureRequest.CONTROL_ENABLE_ZSL, Boolean.FALSE);
+    log("noite: longo " + (ns / 1000000L) + " ms iso " + iso + " pedido " + (++noiteQuadroN));
+  }
+
+  /** Abertura da lente em uso (os sensores fisicos nao aparecem no CameraManager: tabela do S25 Ultra). */
+  private static float abertura() {
+    if (!"0".equals(camBase())) return 2.2f;
+    String s = sensorAtual;
+    return "58".equals(s) ? 1.9f : "52".equals(s) ? 2.4f : "54".equals(s) ? 3.4f : 1.7f;
+  }
+
+  /** Ajuste de flash da camera traseira: 0 desligado, 2 ligado, 3 lanterna (0 na frontal). O video tem o ajuste dele. */
+  private static int flashValor() {
+    try {
+      if (lastCam == null || !"0".equals(camBase())) return 0;
+      return sget(lastCam.getClass().getField("j").get(lastCam), fenum("BACK_FLASH"));
+    } catch (Throwable t) { return 0; }
+  }
+
+  /** Modo de exposicao do pedido manual. Com o flash ligado a Samsung usa um modo proprio (103, "manual com flash
+   *  sempre", te.u0.c); o OFF comum nao dispara, e com FLASH_MODE SINGLE derruba o servico de camera. */
+  private static int aeManual() { return flashValor() == 2 ? 103 : CaptureRequest.CONTROL_AE_MODE_OFF; }
+
+  /** Noturno com lanterna (botao proprio, desligado por padrao): acesa na previa e no disparo, para a camera medir a
+   *  cena ja iluminada. So na traseira. Teste: debug.clone.noitelanterna=1 so nos quadros (nao teve efeito), 2 forca. */
+  private static int noiteLanterna() {
+    if (!"0".equals(camBase())) return 0;
+    int teste = (int) prop("debug.clone.noitelanterna", 0f);
+    return teste > 0 ? teste : noitePref("lanterna") ? 2 : 0;
+  }
+
+  private static boolean noitePref(String chave) {
+    try { return Raw.app().getSharedPreferences("clone_noite", 0).getBoolean(chave, false); }
+    catch (Throwable t) { return false; }
+  }
+
+  // ---- Bracketing DNG: botao no Foto com RAW ligado; abre a tela propria br.clone.Bkt ----
+  private static android.widget.TextView bktBtn;
+  private static long bktVistoEm;
+
+  private static void bktVisto() {
+    long agora = android.os.SystemClock.uptimeMillis();
+    if (agora - bktVistoEm < 500) return;
+    bktVistoEm = agora;
+    final Object cam = lastCam;
+    if (!(cam instanceof android.app.Activity)) return;
+    final android.app.Activity a = (android.app.Activity) cam;
+    a.runOnUiThread(new Runnable() { public void run() { bktAtualiza(a); } });
+  }
+
+  /** Sensor da lente RAW em uso, no formato da tela de bracketing. */
+  private static String bktLente() {
+    if ("1".equals(Caps.cam) || "3".equals(Caps.cam)) return "frontal";
+    return rawPhysLens == 1 ? "2" : rawPhysLens == 2 ? "6" : rawPhysLens == 4 ? "7" : "5";
+  }
+
+  private static void bktAtualiza(final android.app.Activity a) {
+    try {
+      android.widget.TextView t = bktBtn;
+      if (t != null && (t.getContext() != a || !t.isAttachedToWindow())) { bktBtn = null; t = null; }
+      if (Caps.appMode != 0 || !isRawActive() || prop("debug.clone.bkt", 1f) == 0f) {
+        if (t != null) { ((android.view.ViewGroup) t.getParent()).removeView(t); bktBtn = null; }
+        return;
+      }
+      if (t == null) {
+        final android.widget.TextView n = new android.widget.TextView(a);
+        float d = a.getResources().getDisplayMetrics().density;
+        n.setText("BKT DNG");
+        n.setContentDescription("Bracketing DNG");
+        n.setTextSize(13f);
+        n.setTextColor(0xFFFFFFFF);
+        n.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        n.setPadding((int) (12 * d), (int) (7 * d), (int) (12 * d), (int) (7 * d));
+        android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
+        bg.setColor(0x99000000); bg.setCornerRadius(18 * d);
+        n.setBackground(bg);
+        n.setOnClickListener(new android.view.View.OnClickListener() { public void onClick(android.view.View v) {
+          try {
+            a.startActivity(new android.content.Intent(a, Bkt.class).putExtra("lente", bktLente()));
+          } catch (Throwable e) { log("bkt: abrir " + e); }
+        }});
+        android.widget.FrameLayout.LayoutParams lp = new android.widget.FrameLayout.LayoutParams(-2, -2,
+            android.view.Gravity.TOP | android.view.Gravity.START);
+        lp.leftMargin = (int) (14 * d);
+        ((android.view.ViewGroup) a.getWindow().getDecorView()).addView(n, lp);
+        bktBtn = t = n;
+      }
+      int app = a.getResources().getIdentifier("quick_setting_button_main", "id", a.getPackageName());
+      android.view.View ref = app == 0 ? null : a.findViewById(app);
+      // Deitado, os atalhos viram uma coluna na borda esquerda e o chip caia em cima do botao RAW: vai para o lado dela.
+      android.util.DisplayMetrics tela = a.getResources().getDisplayMetrics();
+      float dp = tela.density;
+      // abaixo da barra de atalhos, na altura do histograma: com os icones novos a barra chega ate o canto
+      int esq = (int) (14 * dp), topo = (int) (tela.heightPixels * 0.087f);
+      if (tela.widthPixels > tela.heightPixels && ref != null && ref.isShown()) {
+        int[] p = new int[2];
+        ref.getLocationInWindow(p);
+        if (p[0] < tela.widthPixels / 4) esq = p[0] + ref.getWidth() + (int) (8 * dp);
+      }
+      android.widget.FrameLayout.LayoutParams onde = (android.widget.FrameLayout.LayoutParams) t.getLayoutParams();
+      if (onde.leftMargin != esq || onde.topMargin != topo) { onde.leftMargin = esq; onde.topMargin = topo; t.setLayoutParams(onde); }
+      t.setVisibility(ref == null || ref.isShown() ? android.view.View.VISIBLE : android.view.View.INVISIBLE);
+    } catch (Throwable e) { log("bkt: botao " + e); }
+  }
+
+  private static android.widget.TextView noiteBtn;
+
+  private static void noiteBotaoRotulo(android.widget.TextView t) {
+    boolean ligada = noitePref("lanterna");
+    t.setText(ligada ? "Lanterna: ligada" : "Lanterna: desligada");
+    t.setTextColor(ligada ? 0xFFFFD400 : 0xFFFFFFFF);
+  }
+
+  /** Botao da lanterna no alto a esquerda do Noturno; some junto com os botoes do app (durante o disparo). */
+  private static void noiteBotao() {
+    final Object cam = lastCam;
+    android.widget.TextView cur = noiteBtn;
+    // So na traseira. Na frontal o botao era criado e a rotina abaixo o removia em seguida, sem parar: ficava piscando.
+    if (!"0".equals(camBase())) return;
+    if (!(cam instanceof android.app.Activity) || (cur != null && cur.isAttachedToWindow() && cur.getContext() == cam)) return;
+    final android.app.Activity a = (android.app.Activity) cam;
+    a.runOnUiThread(new Runnable() { public void run() {
+      try {
+        android.widget.TextView old = noiteBtn;
+        if (old != null && old.isAttachedToWindow() && old.getContext() == a) return;
+        final android.widget.TextView t = new android.widget.TextView(a);
+        float d = a.getResources().getDisplayMetrics().density;
+        t.setTextSize(13f);
+        t.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        t.setPadding((int) (12 * d), (int) (7 * d), (int) (12 * d), (int) (7 * d));
+        android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
+        bg.setColor(0x99000000); bg.setCornerRadius(18 * d);
+        t.setBackground(bg);
+        noiteBotaoRotulo(t);
+        t.setOnClickListener(new android.view.View.OnClickListener() { public void onClick(android.view.View v) {
+          try {
+            Raw.app().getSharedPreferences("clone_noite", 0).edit().putBoolean("lanterna", !noitePref("lanterna")).apply();
+            noiteBotaoRotulo(t);
+            log("noite: lanterna=" + noitePref("lanterna"));
+            engineApply(a);
+          } catch (Throwable e) { log("noite: botao " + e); }
+        }});
+        android.widget.FrameLayout.LayoutParams lp = new android.widget.FrameLayout.LayoutParams(-2, -2,
+            android.view.Gravity.TOP | android.view.Gravity.START);
+        lp.topMargin = (int) (a.getResources().getDisplayMetrics().heightPixels * 0.036f);
+        lp.leftMargin = (int) (14 * d);
+        ((android.view.ViewGroup) a.getWindow().getDecorView()).addView(t, lp);
+        noiteBtn = t;
+        final int app = a.getResources().getIdentifier("quick_setting_button_main", "id", a.getPackageName());
+        t.post(new Runnable() { public void run() {
+          if (Caps.appMode != 18 || lastCam != a || !"0".equals(camBase())) {
+            if (t.getParent() instanceof android.view.ViewGroup) ((android.view.ViewGroup) t.getParent()).removeView(t);
+            if (noiteBtn == t) noiteBtn = null;
+            return;
+          }
+          android.view.View ref = app == 0 ? null : a.findViewById(app);
+          t.setVisibility(ref == null || ref.isShown() ? android.view.View.VISIBLE : android.view.View.INVISIBLE);
+          t.postDelayed(this, 300);
+        }});
+      } catch (Throwable e) { log("noite: botao " + e); }
+    }});
+  }
+
+  /** Lanterna no Foto (e no Noturno com lanterna): acesa direto no pedido da previa (desfeito depois de montar). */
+  private static void lanternaPrevia(CaptureRequest.Builder b) {
+    if (b == null) return;
+    if (!(Caps.appMode == 0 && flashValor() == 3 || Caps.appMode == 18 && noiteLanterna() >= 2)) return;
+    java.util.ArrayList<Object[]> prev = manualPrev.get();
+    if (prev == null) { prev = new java.util.ArrayList<Object[]>(); manualPrev.set(prev); }
+    mset(b, prev, CaptureRequest.FLASH_MODE, CaptureRequest.FLASH_MODE_TORCH);
+  }
+
+  @SuppressWarnings({"unchecked", "rawtypes"})
+  private static void manualRestore(CaptureRequest.Builder b) {
+    java.util.ArrayList<Object[]> prev = manualPrev.get();
+    if (prev == null || b == null) return;
+    manualPrev.remove();
+    for (int i = prev.size() - 1; i >= 0; i--) {
+      try { b.set((CaptureRequest.Key) prev.get(i)[0], prev.get(i)[1]); } catch (Throwable ignored) {}
+    }
+  }
+
+  /** O app so remonta o pedido quando algo muda: mexe o zoom em 0,001x. Durante o arrasto envia a cada 60 ms
+   *  (tempo real); parado, volta ao zoom exato. */
+  private static boolean sendQueued, zoomNudged;
+  private static String barCam = "0";
+  private static Runnable zoomSettle;
+
+  private static void manualResend() {
+    Object cam = lastCam;
+    if (!(cam instanceof android.app.Activity) || sendQueued) return;
+    final android.view.View d = ((android.app.Activity) cam).getWindow().getDecorView();
+    sendQueued = true;
+    d.postDelayed(() -> {
+      sendQueued = false;
+      flushSlowFrames();
+      if (engineApply((android.app.Activity) cam)) return;
+      try {
+        final android.view.View zv = findZoomView(d);
+        if (zv == null) { log("manual: sem ZoomView"); return; }
+        final int z = Math.round(manualZoom * 1000f);
+        final java.lang.reflect.Method m = zv.getClass().getMethod("C1", int.class);
+        zoomNudged = !zoomNudged;
+        m.invoke(zv, zoomNudged ? z + 1 : z);
+        if (zoomSettle != null) d.removeCallbacks(zoomSettle);
+        zoomSettle = () -> {
+          if (!zoomNudged) return;
+          zoomNudged = false;
+          try { m.invoke(zv, z); } catch (Throwable t) { log("manual: erro zoom " + t); }
+        };
+        d.postDelayed(zoomSettle, 400);
+      } catch (Throwable t) { log("manual: erro reenvio " + t); }
+    }, 33);
+  }
+
+  private static java.lang.ref.WeakReference<Object> engineRef;
+  private static java.lang.ref.WeakReference<Object> engineOwner;
+
+  static Object findEngine(Object o, int depth, java.util.IdentityHashMap<Object, Boolean> seen) {
+    if (o == null || seen.put(o, Boolean.TRUE) != null) return null;
+    if (o.getClass().getName().equals("p8.e0")) return o;
+    if (depth <= 0) return null;
+    for (Class<?> c = o.getClass(); c != null && !c.getName().startsWith("android."); c = c.getSuperclass())
+      for (java.lang.reflect.Field f : c.getDeclaredFields()) {
+        if (f.getType().isPrimitive() || java.lang.reflect.Modifier.isStatic(f.getModifiers())) continue;
+        String n = f.getType().getName();
+        if (n.startsWith("java.") || n.startsWith("android.")) continue;
+        try {
+          f.setAccessible(true);
+          Object r = findEngine(f.get(o), depth - 1, seen);
+          if (r != null) return r;
+        } catch (Throwable ignored) {}
+      }
+    return null;
+  }
+
+  /** Caminho do modo Pro: grava um ajuste no motor da camera e manda aplicar; o pedido e remontado na hora. */
+  @SuppressWarnings({"unchecked", "rawtypes"})
+  private static boolean engineApply(android.app.Activity a) {
+    try {
+      Object e = engineRef == null ? null : engineRef.get();
+      if (e == null || engineOwner.get() != a) {
+        e = findEngine(a, 3, new java.util.IdentityHashMap<Object, Boolean>());
+        log("manual: motor=" + e);
+        if (e == null) return false;
+        engineRef = new java.lang.ref.WeakReference<Object>(e);
+        engineOwner = new java.lang.ref.WeakReference<Object>(a);
+      }
+      Class j1 = Class.forName("z8.j1");
+      final Object w0 = semKey("w0");
+      final Integer on = manualFocus >= 0 ? 2 : 0;
+      Class<?> a1 = Class.forName("z8.a1");
+      // o pedido do app devolve "nada mudou" quando o valor e igual; este sempre manda remontar
+      Object set = java.lang.reflect.Proxy.newProxyInstance(a1.getClassLoader(), new Class<?>[]{a1}, (proxy, m, args) -> {
+        if (m.getName().equals("a") && args != null && args.length == 1) {
+          if (Caps.appMode == 0) args[0].getClass().getMethod("c", CaptureRequest.Key.class, Object.class).invoke(args[0], w0, on);
+          return Boolean.TRUE;
+        }
+        return m.getName().equals("equals") ? (Object) (proxy == args[0]) : m.getName().equals("hashCode") ? (Object) 1 : "manualApply";
+      });
+      e.getClass().getMethod("b", j1, Object.class).invoke(e, Enum.valueOf(j1, "APPLY_SETTINGS"), set);
+      return true;
+    } catch (Throwable t) { log("manual: motor " + t); return false; }
+  }
+
+  private static int focusMulti = 0;      // 1 = varios pontos (Multiplo)
+  private static Object proPresenter;
+
+  /** Toque no menu de foco: 1 = Manual, 2 = Multiplo, 3 = Centro (numeros lidos no modo Pro). */
+  public static void focusType(int type) {
+    if (!manualCam()) return;
+    log("probar: menu de foco tipo=" + type);
+    appFocusType = type;
+    if (type == 1) { if (manualFocus < 0) manualOn(4); }
+    else manualFocus = -1;                 // Multiplo e Centro voltam ao automatico
+    focusMulti = type == 2 ? 1 : 0;
+    try {                                   // xd.i.A: o mesmo que o Pro faz (grade de pontos no Multiplo)
+      if (proPresenter != null) {
+        java.lang.reflect.Field d = Class.forName("xd.t").getField("D");
+        Object helper = d.get(proPresenter);
+        helper.getClass().getMethod("A", int.class).invoke(helper, type);
+      }
+    } catch (Throwable t) { log("manual: pontos de foco " + t); }
+    manualChanged();
+  }
+
+  // ---- Pontos do AF multiplo no modo Foto ----
+  // A camera manda a grade em cada quadro (dofMultiInfo/dofMultiData), mas no Foto o app nao a repassa a tela.
+  // Aqui ela e entregue a mesma rotina do Pro (v8.q), que mantem as regras de quando mostrar ou esconder.
+  private static java.lang.ref.WeakReference<Object> overlay = new java.lang.ref.WeakReference<Object>(null);   // jb.g
+  private static long dofAt;
+  private static int focusTapItem;
+  private static boolean dofFailed;
+
+  public static void overlayPresenter(Object p) { if (overlay.get() != p) overlay = new java.lang.ref.WeakReference<Object>(p); }
+
+  private static void dofFeed(android.hardware.camera2.TotalCaptureResult r) {
+    if (Caps.appMode != 0 || focusMulti != 1 || manualFocus >= 0 || overlay.get() == null || dofFailed) return;
+    long now = android.os.SystemClock.uptimeMillis();
+    if (now - dofAt < 100) return;
+    dofAt = now;
+    try {
+      int[] info = null, data = null;
+      for (android.hardware.camera2.CaptureResult.Key<?> k : r.getKeys()) {
+        if (k.getName().equals("samsung.android.control.dofMultiInfo")) info = (int[]) r.get(k);
+        else if (k.getName().equals("samsung.android.control.dofMultiData")) data = (int[]) r.get(k);
+      }
+      if (info == null || data == null || info.length < 2) return;
+      int n = info[0] * info[1];
+      if (n <= 0 || data.length < n * 4) return;
+      byte[] on = new byte[n];
+      boolean todas = prop("debug.clone.dofall", 0f) != 0f;                  // teste: acende todas
+      for (int i = 0; i < n; i++) on[i] = (byte) (todas || data[i * 4] == 5 ? 1 : 0);   // estado 5 = zona em foco
+      // o desenho final do app (o mesmo que v8.q chama); v8.q exige um ajuste que o app nao grava no Foto
+      new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> dofDraw(on));    } catch (Throwable t) { dofFailed = true; log("manual: pontos do AF " + t); }
+  }
+  private static Object fld(Object o, String n) throws Exception {
+    for (Class<?> c = o.getClass(); c != null; c = c.getSuperclass()) {
+      try { java.lang.reflect.Field f = c.getDeclaredField(n); f.setAccessible(true); return f.get(o); } catch (NoSuchFieldException e) { }
+    }
+    throw new NoSuchFieldException(n);
+  }
+  private static boolean dofSeenOnce;
+  private static void dofDraw(byte[] on) {
+    Object p = overlay.get();
+    if (p == null || focusMulti != 1 || manualFocus >= 0) return;
+    try {
+      Object layer = fld(p, "d"), grid = fld(layer, "h");
+      if (grid == null) return;
+      if (!"IDLE".equals(String.valueOf(fld(fld(fld(p, "c"), "g"), "j")))) {       // foco por toque: sem pontos, como no Pro
+        ((android.view.View) grid).setVisibility(android.view.View.INVISIBLE);
+        return;
+      }
+      java.lang.reflect.Constructor<?> c = Class.forName("com.samsung.android.sum.core.controller.e")
+          .getDeclaredConstructor(int.class, Object.class, Object.class);
+      c.setAccessible(true);
+      @SuppressWarnings("unchecked") java.util.function.Consumer<Object> draw = (java.util.function.Consumer<Object>) c.newInstance(0x11, layer, on);
+      draw.accept(grid);
+
+      if (!dofSeenOnce) { dofSeenOnce = true; log("manual: pontos do AF desenhados"); }
+    } catch (Throwable t) { dofFailed = true; log("manual: pontos do AF " + t); }
+  }
+  // travas de AF e AE separadas (segurar e arrastar): so o Pro liberava; o Foto tambem
+  public static boolean splitLock(int camera) { return Caps.appMode == 0 && camera == 0; }   // frontal: so a trava junta
+
+  // RAW ligado no Foto: um quadro so. O processamento de varios quadros do automatico trava quando o RAW vai junto.
+  public static void rawSingle(java.util.List list) {
+    try {
+      if (Caps.appMode != 0 || !(isRawActive() || fotoLonga()) || list == null || list.size() < 2 || prop("debug.clone.rawsingle", 1f) == 0f) return;
+      int n = list.size();
+      while (list.size() > 1) list.remove(list.size() - 1);
+      log("raw: " + n + " quadros -> 1");
+    } catch (Throwable t) { log("raw: um quadro " + t); }
+  }
+  public static boolean rawSimple() {
+    boolean r = (((Caps.appMode == 0 || (Caps.appMode == 3 && !rawPlain())) && isRawActive()) || fotoLonga()) && prop("debug.clone.rawsingle", 1f) != 0f || noiteSimples();
+    if (r) log("raw: captura simples");
+    return r;
+  }
+
+  // teste: 0 = RAW sem o modo simples do HAL
+  /** Foto sem o noturno automatico (a lua): noite so no modo dedicado. debug.clone.lua=1 volta. */
+  public static boolean semLua() { return Caps.appMode == 0 && prop("debug.clone.lua", 0f) == 0f; }
+  public static boolean noite(boolean visto) { if (visto && semLua()) { log("noite: cena escura ignorada no Foto"); return false; } return visto; }
+
+  public static boolean rawPlain() { return prop("debug.clone.rawplain", 1f) != 0f; }
+
+  // RAW no Foto: cada lente abre a camera propria do sensor (lente travada, RAW bruto)
+  private static boolean rawSolo() { return prop("debug.clone.rawsolo", 0f) != 0f; }
+  private static java.lang.reflect.Method mIdDaLente;
+  public static int rawOpenId(Object x) {
+    int id;
+    try {
+      if (mIdDaLente == null) { Class<?> c = Class.forName("l9.x"); java.lang.reflect.Method m = c.getDeclaredMethod("c", c); m.setAccessible(true); mIdDaLente = m; }
+      id = ((Integer) mIdDaLente.invoke(null, x)).intValue();
+    } catch (Exception e) { throw new RuntimeException(e); }
+    rawLastLens = String.valueOf(x);
+    if (!rawSolo() || !rawZoomMode() || !String.valueOf(x).startsWith("BACK")) return id;
+    int l = rawPhysLens;
+    int n = l == 1 ? 58 : l == 2 ? 52 : l == 3 ? 56 : l == 4 ? 54 : id;
+    if (n != id) log("rawsolo: " + x + " abre a camera " + n + " (era " + id + ")");
+    return n;
+  }
+
+  public static boolean rawKeepId(int n) {
+    return (n == 52 || n == 54 || n == 56) && rawSolo() && rawZoomMode();
+  }
+
+  // RAW: como o ProShot, camera 0 com cada saida presa ao sensor fisico (2 UW, 5 principal, 6 3x, 7 5x)
+  private static String rawLastLens = "";
+  private static volatile String rawBound;   // sensor ao qual a sessao atual foi presa (null = sessao normal)
+  private static boolean rawFisica() { return prop("debug.clone.rawfisica", 1f) != 0f; }
+  /** Sensor que deve alimentar a sessao com RAW ligado: 5 principal, 6 3x, 7 5x (a ultra-wide ja abre a camera 2). */
+  private static String rawSensor() {
+    if (!rawFisica() || (Caps.appMode != 0 && Caps.appMode != 3) || !isRawActive()) return null;
+    if (Caps.appMode == 0) return rawPhysLens == 2 ? "6" : rawPhysLens == 3 ? "5" : rawPhysLens == 4 ? "7" : null;
+    return "BACK_TELE".equals(rawLastLens) ? "6" : "BACK_SECOND_TELE".equals(rawLastLens) ? "7" : "BACK".equals(rawLastLens) ? "5" : null;
+  }
+  private static void rawPhysStreams(android.hardware.camera2.CameraDevice dev, android.hardware.camera2.params.SessionConfiguration sc) {
+    try {
+      rawBound = null;
+      if (dev != null) log("rawfisica: dev=" + dev.getId() + " modo=" + Caps.appMode + " cam=" + Caps.cam + " lente=" + rawPhysLens + " raw=" + isRawActive() + "/" + Caps.rawOn());
+      if (dev == null || sc == null || !"0".equals(dev.getId())) return;
+      String id = rawSensor();
+      if (id == null) return;
+      guardaArmar();
+      for (android.hardware.camera2.params.OutputConfiguration oc : sc.getOutputConfigurations()) oc.setPhysicalCameraId(id);
+      rawBound = id;
+      log("rawfisica: sessao no sensor " + id + " (" + sc.getOutputConfigurations().size() + " saidas)");
+    } catch (Throwable t) { log("rawfisica: erro " + t); }
+  }
+  public static boolean rawIsBound() { return rawBound != null; }
+  /** Caracteristicas do sensor que gerou o RAW, achado pela distancia focal: traseiras e depois a frontal. */
+  public static android.hardware.camera2.CameraCharacteristics rawLens(float focal) {
+    try {
+      CameraManager cm = (CameraManager) Raw.app().getSystemService("camera");
+      for (String id : new String[] {"5", "7", "6", "2", "1", "3"}) {
+        android.hardware.camera2.CameraCharacteristics c = cm.getCameraCharacteristics(id);
+        float[] f = c.get(android.hardware.camera2.CameraCharacteristics.LENS_INFO_AVAILABLE_FOCAL_LENGTHS);
+        if (f != null && f.length > 0 && Math.abs(f[0] - focal) < 0.15f) return c;
+      }
+    } catch (Throwable t) { log("rawlens: erro " + t); }
+    return null;
+  }
+  /** Compensacao extra no BaselineExposure do DNG, em centesimos de ponto. Padrao 0, como o ProShot. */
+  public static long dngExtraEv() { return Math.round(prop("debug.clone.dngev", 0f) * 100f); }
+  /** DNG: troca o resultado da camera logica pelo do sensor que gerou a imagem (lente, cor, ruido, sombreamento). */
+  public static android.hardware.camera2.CaptureResult rawResult(android.hardware.camera2.CaptureResult r) {
+    String id = rawBound;
+    if (id == null) return r;
+    try {
+      if (r instanceof android.hardware.camera2.TotalCaptureResult) {
+        android.hardware.camera2.CaptureResult p = ((android.hardware.camera2.TotalCaptureResult) r).getPhysicalCameraResults().get(id);
+        log("rawfisica: dados do sensor " + id + (p == null ? " AUSENTES" : " ok"));
+        if (p != null) return p;
+      } else log("rawfisica: resultado sem dados fisicos (" + (r == null ? "nulo" : r.getClass().getName()) + ")");
+    } catch (Throwable t) { log("rawfisica: erro resultado " + t); }
+    return r;
+  }
+
+  // Disparo cancelado (arrastar para o burst, segurar para o video): o app joga o JPG fora, o DNG vai junto.
+  private static volatile String rawPendente, rawEntregueNome, dngDescartado;
+  public static void rawPlanejado(String carimbo) { rawPendente = carimbo; dngDescartado = null; }
+  public static void rawEntregue() { if (rawPendente != null) rawEntregueNome = rawPendente; rawPendente = null; }
+  public static void rawDescartar() {
+    String n = rawPendente;
+    rawPendente = null;
+    if (n == null || n.equals(rawEntregueNome)) return;   // mesmo segundo de uma foto ja entregue: nao apaga nada
+    dngDescartado = n;
+    dngApagar(n);
+  }
+  public static boolean dngPode(String n) { return n == null || !n.equals(dngDescartado); }
+  public static void dngGravado(String n) { if (!dngPode(n)) dngApagar(n); }
+  private static void dngApagar(final String n) {
+    new Thread(new Runnable() { @Override public void run() {
+      try {
+        int k = Raw.app().getContentResolver().delete(android.provider.MediaStore.Images.Media.getContentUri("external_primary"),
+            "_display_name=? AND relative_path=?", new String[] {n + ".dng", "DCIM/Camera/"});
+        log("raw: disparo cancelado " + n + ", DNG apagado=" + k);
+      } catch (Throwable t) { log("raw: apagar " + t); }
+    } }, "dng-cancelado").start();
+  }
+  private static void manualChanged() {
+    log("manual: iso=" + manualIso + " ns=" + manualNs + " ev=" + manualEv + " foco=" + manualFocus + " k=" + manualKelvin);
+    manualResend();
+  }
+
+  private static void manualAuto(int item) {
+    if (item == 1) manualIso = 0;
+    else if (item == 2) manualNs = 0;
+    else if (item == 3) manualEv = null;
+    else if (item == 4) manualFocus = -1;
+    else if (item == 5 || item == 6) manualKelvin = 0;
+    else return;
+    manualChanged();
+  }
+
+  /** Gancho em a8/b: toque no botao AUTO/MANUAL (ou AF/MF) do seletor, antes de o app reposicionar. */
+  public static void proToggle(int item, boolean auto) {
+    if (!manualCam()) return;
+    log("probar: toque item=" + item + " auto=" + auto);
+    if (auto) manualAuto(item); else manualOn(item);
+  }
+
+  public static boolean proFocusMenu(boolean menu) { return menu; }
+
+  /** Botao AUTO -> MANUAL (ou AF -> MF): fixa o valor que a camera esta usando agora. */
+  private static void manualOn(int item) {
+    try {
+      if (item == 1 && manualIso <= 0) {
+        android.content.Context cx = (android.content.Context) lastCam;
+        String[] names = cx.getResources().getStringArray(cx.getResources().getIdentifier("iso_value", "array", cx.getPackageName()));
+        for (int i = 0; i < names.length; i++) {
+          String d = names[i].replaceAll("\\D", "");
+          if (d.isEmpty()) continue;
+          int v = Integer.parseInt(d);
+          if (manualIso == 0 || Math.abs(v - seenIso) < Math.abs(manualIso - seenIso)) { manualIso = v; lastVal[1] = i + 1; }
+        }
+      } else if (item == 2 && manualNs <= 0) {
+        int best = 1;
+        for (int i = 2; i < 39; i++) if (Math.abs(shutterNs(i) - seenNs) < Math.abs(shutterNs(best) - seenNs)) best = i;
+        lastVal[2] = best;
+        manualNs = shutterNs(best);
+      } else if (item == 4 && manualFocus < 0) {
+        manualFocus = (int) Math.max(0, Math.round(4096 - lastVal[4] * 20.48));
+      } else if (item == 5 && manualKelvin <= 0) {
+        manualKelvin = lastVal[5] * 100;
+      } else return;
+      manualChanged();
+    } catch (Throwable t) { log("probar: manual " + item + " " + t); }
+  }
+
+  private static Object jeAt(String field, int step) throws Exception {
+    java.lang.reflect.Field fl = Class.forName("je.a").getDeclaredField(field);
+    fl.setAccessible(true);
+    return ((java.util.List<?>) fl.get(null)).get(step);
+  }
+
+  /** Lista de velocidades do Pro; o texto de cada item traz valueNanoSec e displayStringResId. */
+  private static java.util.List<?> tabelaObturador() throws Exception {
+    Class<?> h1 = Class.forName("te.h1");
+    Object pro = null;
+    for (Object c : h1.getEnumConstants()) if (((Enum<?>) c).name().equals("PRO")) pro = c;
+    for (java.lang.reflect.Method m : Class.forName("te.i1").getDeclaredMethods())
+      if (m.getName().equals("e") && m.getParameterTypes().length == 1 && m.getParameterTypes()[0] == h1) {
+        m.setAccessible(true);
+        return (java.util.List<?>) m.invoke(null, pro);
+      }
+    return null;
+  }
+
+  private static long itemNs(String it) {
+    java.util.regex.Matcher mt = java.util.regex.Pattern.compile("valueNanoSec=(\\d+)").matcher(it);
+    return mt.find() ? Long.parseLong(mt.group(1)) : 0;
+  }
+
+  private static String itemNome(String it) {
+    java.util.regex.Matcher name = java.util.regex.Pattern.compile("displayStringResId=(\\d+)").matcher(it);
+    return name.find() && lastCam instanceof android.content.Context
+        ? ((android.content.Context) lastCam).getString(Integer.parseInt(name.group(1))) : null;
+  }
+
+  private static long shutterNs(int step) throws Exception {
+    java.util.List<?> tab = tabelaObturador();
+    if (tab == null) return 0;
+    String it = String.valueOf(tab.get(step));
+    String nome = itemNome(it);
+    if (nome != null) shutterName = nome;
+    log("probar: obturador " + step + " = " + shutterName);
+    return itemNs(it);
+  }
+
+  // ---- Valores do automatico na barra (como a camera oficial), no passo do seletor mais perto ----
+  private static long[] isoVals, tempoVals;
+  private static String[] isoNomes, tempoNomes;
+  private static final IsoDial.Estavel isoMostrado = new IsoDial.Estavel(), tempoMostrado = new IsoDial.Estavel();
+
+  /** {tempo, iso} que valem agora para os controles em automatico; null = ainda sem medida. */
+  private static long[] autoAgora() {
+    if (!medido) return null;
+    if (isoPedido() > 0 || exposureNs() > 0) return manualExp();   // o outro compensa: o que a foto vai levar
+    if (Caps.rawOn() && "0".equals(camBase()) && (tempoLimite() > 0 || isoLimite() > 0)) {   // com RAW a foto aplica o limite
+      long[] e = Limites.prenderExposicao(seenNs, seenIso, tempoLimite(), isoLimite(), isoMin(), isoMax(), 66666667L);
+      if (e != null) return e;
+    }
+    return new long[] { seenNs, seenIso };
+  }
+
+  private static String autoIsoTexto(long[] e) {
+    try {
+      if (e == null) return "AUTO";
+      if (isoVals == null) {
+        android.content.Context cx = (android.content.Context) lastCam;
+        String[] nomes = cx.getResources().getStringArray(cx.getResources().getIdentifier("iso_value", "array", cx.getPackageName()));
+        long[] v = new long[nomes.length];
+        for (int i = 0; i < nomes.length; i++) { String d = nomes[i].replaceAll("\\D", ""); v[i] = d.isEmpty() ? 0 : Long.parseLong(d); }
+        isoNomes = nomes;
+        isoVals = v;
+      }
+      int i = isoMostrado.passo(isoVals, e[1], 0.05);
+      return i < 0 ? "AUTO" : isoNomes[i];
+    } catch (Throwable t) { log("barra: iso " + t); return "AUTO"; }
+  }
+
+  private static String autoTempoTexto(long[] e) {
+    try {
+      if (e == null) return "AUTO";
+      if (tempoVals == null) {
+        java.util.List<?> tab = tabelaObturador();
+        long[] v = new long[tab.size()];
+        String[] n = new String[tab.size()];
+        for (int i = 0; i < v.length; i++) { String it = String.valueOf(tab.get(i)); n[i] = itemNome(it); v[i] = n[i] == null ? 0 : itemNs(it); }
+        tempoNomes = n;
+        tempoVals = v;
+      }
+      int i = tempoMostrado.passo(tempoVals, e[0], 0.05);
+      return i < 0 ? "AUTO" : comSegundos(tempoNomes[i]);
+    } catch (Throwable t) { log("barra: velocidade " + t); return "AUTO"; }
+  }
+
+  private static String comSegundos(String tempo) { return tempo.endsWith("s") ? tempo : tempo + "s"; }   // como a oficial
+
+  /** Gancho em xd.i.z: o seletor escolheu um passo (1 ISO, 2 velocidade, 3 EV, 4 foco, 5 Kelvin). */
+  public static void proSlider(int item, int step) {
+    try {
+      if (!manualCam()) return;
+      if (item == 1) {
+        int code = (Integer) jeAt("d", step);
+        android.content.Context cx = (android.content.Context) lastCam;
+        String[] names = cx.getResources().getStringArray(cx.getResources().getIdentifier("iso_value", "array", cx.getPackageName()));
+        String digits = names[code - 1].replaceAll("\\D", "");
+        lastVal[1] = code;
+        manualIso = digits.isEmpty() ? 0 : Integer.parseInt(digits);
+      } else if (item == 2) {
+        lastVal[2] = step + 1;                   // o app le a lista na posicao seguinte (xd.i.z)
+        manualNs = shutterNs(step + 1);
+      } else if (item == 3) {
+        lastVal[3] = (Integer) jeAt("e", step);
+        manualEv = lastVal[3];
+      } else if (item == 4) {
+        lastVal[4] = step;
+        manualFocus = (int) Math.max(0, Math.round(4096 - step * 20.48));
+      } else if (item == 5) {
+        lastVal[5] = (Integer) jeAt("f", step);
+        manualKelvin = lastVal[5] * 100;
+      } else return;
+      manualChanged();
+    } catch (Throwable t) { log("probar: slider " + item + " " + step + " " + t); }
+  }
+
+  /** Gancho em xd.p0: D e o X que fecha o controle; v marca o item aberto ou fechado. So registra no log:
+   *  fechar mantem o valor, como no Pro. Voltar ao automatico e o botao AUTO/AF ou o toque duplo no item. */
+  public static void proButton(String which, int item, boolean flag) {
+    if (!manualCam()) return;
+    log("probar: botao " + which + " item=" + item + " flag=" + flag);
+  }
+
+  /** Gancho em ge.h.A: o app reposiciona o seletor com o valor salvo (no Foto nada e salvo); usa o nosso. */
+  public static int proOpenStep(int item, int value, boolean auto) {
+    if (!manualCam() || item < 1 || item > 5) return value;
+    try {
+      if (item == 2 && lastVal[2] < 0) {          // partida em 1/60
+        int i = 0;
+        while (shutterNs(i) < 16000000L) i++;
+        lastVal[2] = i;
+      }
+      if (item == 1) return Math.max(lastVal[1], IsoDial.codigo(nomesIso(), pisoIsoSeletor()));   // comeca no piso da lente
+    } catch (Throwable t) { log("probar: partida " + t); return value; }
+    return lastVal[item];
+  }
+
+  public static boolean proOpenAuto(int item, int value, boolean auto) {
+    if (!manualCam()) return auto;
+    if ((item == 1 && manualIso > 0) || (item == 2 && manualNs > 0) || (item == 3 && manualEv != null)
+        || (item == 4 && manualFocus >= 0) || (item == 5 && manualKelvin > 0)) return false;
+    return auto;
+  }
+
+  // ---------- Barra nativa do Pro no modo Foto (debug.clone.probar=1) ----------
+  private static java.lang.ref.WeakReference<android.view.View> proView;
+  private static java.lang.ref.WeakReference<Object> proOwner = new java.lang.ref.WeakReference<Object>(null);
+
+  private static void proStep(String name, java.util.concurrent.Callable<?> c) {
+    try { c.call(); log("probar: " + name + " ok"); }
+    catch (java.lang.reflect.InvocationTargetException e) { Log.w("CloneFix", "probar: " + name + " falhou", e.getCause()); }
+    catch (Throwable e) { Log.w("CloneFix", "probar: " + name + " falhou", e); }
+  }
+
+  /** A barra so aparece no modo Foto com a camera traseira; o botao de dicas do Pro fica escondido. */
+  private static void proWatch(final android.app.Activity a, final android.view.View v) {
+    if (a.isDestroyed()) return;
+    if (!camBase().equals(barCam)) {          // trocou de camera: comeca no automatico
+      barCam = camBase();
+      focusMulti = 0;
+      appFocusType = 0;
+      manualIso = 0; manualNs = 0; manualEv = null; manualFocus = -1; manualKelvin = 0;
+      lenteEsquecer();
+    }
+    proAttach(v);
+    proPlace(a, v);
+    if (manualCam()) { proLabels(v); focusUi(v); }
+    topSlots(a.getWindow().getDecorView(), manualCam());
+    hideQuickEntry(a.getWindow().getDecorView(), manualCam());
+    zoomGuard(a.getWindow().getDecorView(), v);
+    if (manualCam()) isoFaixa(v);
+    int want = manualCam() ? android.view.View.VISIBLE : android.view.View.GONE;
+    if (v.getVisibility() != want) v.setVisibility(want);
+    android.view.View tips = v.findViewById(a.getResources().getIdentifier("tips_button", "id", a.getPackageName()));
+    if (tips != null && tips.getVisibility() == android.view.View.VISIBLE) tips.setVisibility(android.view.View.GONE);
+    a.getWindow().getDecorView().postDelayed(() -> proWatch(a, v), 250);
+  }
+
+  private static volatile Object proMgr;
+  private static android.graphics.Rect proRect;
+
+  /** Mesma camada em que o app poe a tela de cada modo; ele limpa a camada ao trocar de modo, entao repoe. */
+  private static void proAttach(android.view.View v) {
+    if (v.getParent() != null || Caps.appMode != 0 || proMgr == null) return;
+    try {
+      android.view.View photo = (android.view.View) dfield(dfield(proMgr, "g"), "a");
+      android.view.ViewGroup layer = (android.view.ViewGroup) photo.getParent();
+      if (layer == null) return;
+      layer.addView(v, new android.view.ViewGroup.LayoutParams(-1, -1));
+      proRect = null;
+    } catch (Throwable t) { Log.w("CloneFix", "probar: anexar", t); }
+  }
+
+  private static void proPlace(android.app.Activity a, android.view.View v) {
+    try {
+      if (proMgr == null) return;
+      java.lang.reflect.Field fo = Class.forName("wc.n").getDeclaredField("i");
+      fo.setAccessible(true);
+      Object photo = dfield(dfield(proMgr, "g"), "a");
+      int o = fo.getInt(photo);
+      if (o != fo.getInt(v)) { Class.forName("wc.n").getMethod("a", int.class).invoke(v, o); log("probar: orientacao " + o); }
+      Object pm = dfield(a, "f");
+      android.graphics.Rect r = (android.graphics.Rect) pm.getClass().getMethod("i").invoke(pm);
+      if (r != null && !r.equals(proRect)) {
+        proRect = new android.graphics.Rect(r);
+        v.getClass().getMethod("setPreviewRect", android.graphics.Rect.class).invoke(v, r);
+        log("probar: previa " + r);
+      }
+    } catch (Throwable t) { Log.w("CloneFix", "probar: posicao", t); proMgr = null; }
+  }
+
+  /** O antigo menu inferior ("Controles rapidos", quatro pontos) nao tem uso no Foto com a barra: tamanho zero,
+   *  que vale mesmo quando o app volta a mostra-lo, e nao recebe toque. */
+  private static void hideQuickEntry(android.view.View root, boolean hide) {
+    android.view.View b = byId(root, "quick_setting_entry_button");
+    float s = hide ? 0f : 1f;
+    if (b != null && b.getScaleX() != s) { b.setScaleX(s); b.setScaleY(s); }
+  }
+
+  private static boolean labelsLogged;
+
+  private static android.view.View findByName(android.view.View v, String end) {
+    if (v.getClass().getName().endsWith(end)) return v;
+    if (v instanceof android.view.ViewGroup) {
+      android.view.ViewGroup g = (android.view.ViewGroup) v;
+      for (int i = 0; i < g.getChildCount(); i++) {
+        android.view.View r = findByName(g.getChildAt(i), end);
+        if (r != null) return r;
+      }
+    }
+    return null;
+  }
+
+  /** A barra mostraria os valores salvos do modo Pro; escreve nela o que vale agora no Foto ("A" so no automatico). */
+  private static void proLabels(android.view.View root) {
+    try {
+      android.view.View panel = findByName(root, ".CollapsedPanelView");
+      if (panel == null) return;
+      Object ad = panel.getClass().getMethod("getViewAdapter").invoke(panel);
+      java.lang.reflect.Field list = Class.forName("ce.c").getDeclaredField("b");
+      list.setAccessible(true);
+      java.util.List<?> items = (java.util.List<?>) list.get(ad);
+      java.lang.reflect.Method changed = ad.getClass().getMethod("notifyItemChanged", int.class);
+      Class<?> m = Class.forName("l8.m");
+      java.lang.reflect.Field id = m.getDeclaredField("a"), auto = m.getDeclaredField("d"), text = m.getDeclaredField("f");
+      id.setAccessible(true); auto.setAccessible(true); text.setAccessible(true);
+      StringBuilder seen = new StringBuilder();
+      long[] autoE = manualIso <= 0 || manualNs <= 0 ? autoAgora() : null;
+      for (int i = 0; i < items.size(); i++) {
+        Object it = items.get(i);
+        int item = id.getInt(it);
+        seen.append(item).append('=').append(text.get(it)).append(auto.getBoolean(it) ? "(A) " : " ");
+        String s;
+        boolean a;
+        if (item == 1) { a = manualIso <= 0; s = a ? autoIsoTexto(autoE) : String.valueOf(Limites.isoEfetivo(manualIso, pisoIsoSeletor(), isoMax())); }
+        else if (item == 2) {
+          a = manualNs <= 0;
+          s = a ? autoTempoTexto(autoE) : shutterName != null ? comSegundos(shutterName) : manualNs >= 300000000L ? new java.text.DecimalFormat("0.#").format(manualNs / 1e9) + "s" : "1/" + Math.round(1e9 / manualNs) + "s";
+        } else if (item == 3) {
+          a = manualEv == null;
+          s = a || manualEv == 0 ? "\u00b10.0" : String.format(java.util.Locale.US, "%+.1f", manualEv / 10.0);
+        } else if (item == 4) { a = manualFocus < 0; s = a ? "AF" : "MF"; }
+        else if (item == 5) {                  // o que a camera aplica; "A" enquanto ninguem escolheu (nem o app guardou um manual)
+          int k = manualKelvin > 0 ? manualKelvin : resKelvin;
+          a = manualKelvin <= 0 && !resWbManual; s = k <= 0 ? "AUTO" : k + "K";
+        }
+        else continue;
+        if (a != auto.getBoolean(it) || !s.equals(text.get(it))) {
+          if (prop("debug.clone.reqlog", 0f) != 0f) log("probar: muda " + item + " " + text.get(it) + " -> " + s);
+          auto.setBoolean(it, a);
+          text.set(it, s);
+          changed.invoke(ad, i);
+        }
+      }
+      proHookReset(panel);
+      proHookFocusTap(panel, panel);
+      if (!labelsLogged) { labelsLogged = true; log("probar: itens " + seen); }
+    } catch (Throwable t) { if (!labelsLogged) { labelsLogged = true; Log.w("CloneFix", "probar: rotulos", t); } }
+  }
+
+  /** O botao de restaurar da barra: volta todos os controles do Foto para automatico (o toque segue para o app). */
+  private static void proHookReset(android.view.View panel) {
+    int rid = panel.getResources().getIdentifier("collapsed_reset_item", "id", panel.getContext().getPackageName());
+    android.view.View icon = rid == 0 ? null : panel.findViewById(rid);
+    if (icon == null || !(icon.getParent() instanceof android.view.View)) return;
+    ((android.view.View) icon.getParent()).setOnTouchListener((v, e) -> {
+      if (e.getAction() == android.view.MotionEvent.ACTION_UP) {
+        final android.view.View root = v.getRootView();
+        for (int item : new int[]{1, 2, 3, 4, 5}) autoItem(item, root);
+      }
+      return true;                       // o reset do app tambem trocava a lente para 0,6x
+    });
+  }
+  /** Botoes EV e WB da barra superior ficaram redundantes no Foto: invisiveis, a vaga fica reservada. */
+  private static void topSlots(android.view.View v, boolean hide) {
+    CharSequence d = v.getContentDescription();
+    if (d != null) {
+      String s = d.toString();
+      if (s.equals("Exposi\u00e7\u00e3o") || s.equals("Balan\u00e7o de branco") || s.equals("Exposure") || s.equals("White balance")) {
+        android.view.View p = v;                       // o botao da barra (nao o item da barra de baixo)
+        int id = p.getId();
+        if (id != android.view.View.NO_ID && "quick_setting_button_main".equals(p.getResources().getResourceEntryName(id))) {
+          int want = hide ? android.view.View.INVISIBLE : android.view.View.VISIBLE;
+          if (p.getVisibility() != want) p.setVisibility(want);
+          return;
+        }
+      }
+    }
+    if (v instanceof android.view.ViewGroup) {
+      android.view.ViewGroup g = (android.view.ViewGroup) v;
+      for (int i = 0; i < g.getChildCount(); i++) topSlots(g.getChildAt(i), hide);
+    }
+  }
+
+  private static android.view.View byId(android.view.View root, String name) {
+    int id = root.getResources().getIdentifier(name, "id", root.getContext().getPackageName());
+    return id == 0 ? null : root.findViewById(id);
+  }
+
+  private static int appFocusType = 0;      // ultimo tipo escolhido no menu do app (1 = Manual)
+  private static long focusTapAt = 0;
+
+  /** Mantem o botao do app (AF/MF nativo) de acordo: arrastar o seletor em AF passa o app para Manual. */
+  private static void focusUi(android.view.View root) {
+    if (manualFocus >= 0 && appFocusType != 1) { appFocusType = 1; focusMenu(root, 1); }
+    if (manualFocus < 0) focusTitle(root);
+  }
+
+  private static String appString(android.view.View v, String name) {
+    int id = v.getResources().getIdentifier(name, "string", v.getContext().getPackageName());
+    return id == 0 ? null : v.getResources().getString(id);
+  }
+
+  /** Em AF o seletor mostra o modo escolhido ("AF multiplo" ou "AF centro") no lugar de "Foco automatico". */
+  private static void focusTitle(android.view.View root) {
+    android.view.View slider = byId(root, "focus_slider");
+    if (slider == null || !slider.isShown()) return;
+    android.view.View level = byId(slider, "dialer_level");
+    if (!(level instanceof android.widget.TextView)) return;
+    String now = String.valueOf(((android.widget.TextView) level).getText());
+    String centro = java.util.Locale.getDefault().getLanguage().equals("pt") ? "AF centro" : appString(root, "focus_slider_title_center_af");
+    String multi = appString(root, "focus_slider_title_multi_af");
+    String want = focusMulti == 1 ? multi : centro;
+    if (want == null || want.equals(now)) return;
+    // so troca titulos de autofoco; numeros do foco manual ficam como estao
+    if (!(now.equals(appString(root, "focus_slider_title_af")) || now.equals(appString(root, "focus_slider_title_center_af"))
+        || now.equals(multi) || now.equals(centro))) return;
+    android.view.View box = findByName(root, ".ProSliderContainerView");
+    if (box == null) return;
+    try { box.getClass().getMethod("w", int.class, String.class).invoke(box, 4, want); log("probar: titulo do foco " + want); }
+    catch (Throwable t) { log("manual: titulo do foco " + t); }
+  }
+
+  /** Aciona a opcao do menu de foco do proprio app (1 Manual, 2 Multiplo, 3 Centro). */
+  private static boolean focusMenu(android.view.View root, int type) {
+    android.view.View menu = findByName(root, ".FocusControlPanelView");
+    if (menu == null) return false;
+    try { menu.getClass().getMethod("b", int.class).invoke(menu, type); return true; }
+    catch (Throwable t) { log("manual: menu de foco " + t); return false; }
+  }
+
+  /** Volta um controle ao automatico, tanto o nosso valor quanto o ajuste guardado pelo app. */
+  private static void autoItem(int item, android.view.View root) {
+    if (item == 4) {
+      int type = focusMulti == 1 ? 2 : 3;
+      if (manualFocus >= 0 && !focusMenu(root, type)) focusType(type);
+      if (root != null) root.postDelayed(() -> seletorNoAuto(4, root), 200);
+      return;
+    }
+    android.view.View bar = proView == null ? null : proView.get();
+    try {
+      if (bar != null && item != 3) bar.getClass().getMethod("v", int.class, boolean.class).invoke(bar, item, true);
+    } catch (Throwable t) { log("manual: auto do app " + item + " " + t); }
+    if (item == 3) lastVal[3] = 0;
+    if (item == 5) resKelvin = 0;
+    manualAuto(item);
+    seletorNoAuto(item, root);
+  }
+
+  /** Com o controle aberto, o seletor acompanha a volta ao automatico (botao AUTO e a roda). */
+  private static void seletorNoAuto(int item, android.view.View root) {
+    String[] nomes = {"iso_slider", "shutter_speed_slider", "exposure_slider", "focus_slider", "wb_slider"};
+    android.view.View box = root == null ? null : findByName(root, ".ProSliderContainerView");
+    if (box == null || item < 1 || item > nomes.length) return;
+    android.view.View s = byId(box, nomes[item - 1]);
+    if (s == null || !s.isShown()) return;
+    try {
+      java.lang.reflect.Field k = box.getClass().getDeclaredField("k");
+      k.setAccessible(true);
+      Object p = k.get(box);
+      p.getClass().getMethod("A", int.class, int.class, boolean.class).invoke(p, item, 0, true);   // valor vem de proOpenStep
+      log("probar: seletor " + item + " no auto");
+    } catch (Throwable t) { log("probar: seletor " + item + " " + t); }
+  }
+
+  /** Dois toques num item da barra voltam ao automatico, como no Pro. */
+  private static void proHookFocusTap(final android.view.View panel, android.view.View v) {
+    CharSequence d = v.getContentDescription();
+    String name = d == null ? "" : d.toString();
+    final int item = java.util.Arrays.asList("ISO", "SPEED", "EV", "FOCUS", "WB").indexOf(name) + 1;
+    if (item > 0) {
+      v.setOnTouchListener((x, e) -> {
+        if (e.getAction() == android.view.MotionEvent.ACTION_UP) {
+          long now = android.os.SystemClock.uptimeMillis();
+          boolean dois = item == focusTapItem && now - focusTapAt < 500;
+          focusTapItem = item;
+          focusTapAt = dois ? 0 : now;
+          if (dois) {
+            log("probar: toque duplo no item " + item);
+            final android.view.View root = x.getRootView();
+            x.postDelayed(() -> autoItem(item, root), 120);
+          }
+        }
+        return false;
+      });
+      return;
+    }
+    if (v instanceof android.view.ViewGroup) {
+      android.view.ViewGroup g = (android.view.ViewGroup) v;
+      for (int i = 0; i < g.getChildCount(); i++) proHookFocusTap(panel, g.getChildAt(i));
+    }
+  }
+
+  private static String isoFaixaFeita = "";
+  /** O app calcula a faixa do seletor de ISO (ge/h.t) e monta os rotulos (ge/r.t2) so ao criar a barra, mas o topo
+   *  muda com a camera e o RAW (IsoDial.teto). Quando mudam, refaz; um ISO escolhido acima do topo novo desce ao topo. */
+  private static void isoFaixa(android.view.View bar) {
+    try {
+      android.view.View box = findByName(bar, ".ProSliderContainerView");
+      if (box == null) return;
+      java.lang.reflect.Field k = box.getClass().getDeclaredField("k");
+      k.setAccessible(true);
+      Object p = k.get(box);
+      if (p == null) return;
+      String chave = System.identityHashCode(p) + " " + camBase() + " " + rawPhysLens + " " + isRawActive() + " " + sensorIso();
+      if (chave.equals(isoFaixaFeita)) return;
+      isoMostrado.esquecer(); tempoMostrado.esquecer();   // lente ou camera nova: o rotulo do automatico recomeca
+      p.getClass().getMethod("t").invoke(p);
+      int teto = isoMax();
+      if (manualIso > teto) {
+        android.content.Context cx = (android.content.Context) lastCam;
+        String[] nomes = cx.getResources().getStringArray(cx.getResources().getIdentifier("iso_value", "array", cx.getPackageName()));
+        manualIso = teto;
+        lastVal[1] = IsoDial.codigo(nomes, teto);
+        manualChanged();
+      }
+      Object dial = box.getClass().getMethod("c", int.class).invoke(box, 1);
+      if (dial == null) return;
+      Class<?> r = Class.forName("ge.r");
+      r.getMethod("t2", r, int.class).invoke(null, dial, 1);
+      android.view.View s = byId(box, "iso_slider");
+      if (s != null && s.isShown()) p.getClass().getMethod("A", int.class, int.class, boolean.class).invoke(p, 1, 0, true);
+      isoFaixaFeita = chave;
+      log("iso: faixa refeita (" + chave + ", teto " + teto + ")");
+    } catch (Throwable t) { log("iso: faixa " + t); }
+  }
+
+  /** Com um controle aberto os botoes de zoom ficam escondidos (ao voltar ao app eles reapareciam por baixo). */
+  private static boolean zoomHidden;
+  private static void zoomGuard(android.view.View decor, android.view.View bar) {
+    android.view.View zoom = byId(decor, "zoom_button_list_layout");
+    if (zoom == null) return;
+    boolean open = false;
+    android.view.View box = findByName(bar, ".ProSliderContainerView");
+    if (manualCam() && box instanceof android.view.ViewGroup && box.isShown()) {
+      for (String n : new String[]{"iso_slider", "shutter_speed_slider", "exposure_slider", "focus_slider", "wb_slider", "focus_control_panel"}) {
+        android.view.View s = byId(bar, n);
+        if (s != null && s.isShown() && s.getAlpha() > 0f) { open = true; break; }
+      }
+    }
+    if (open && zoom.getVisibility() == android.view.View.VISIBLE) { zoom.setVisibility(android.view.View.INVISIBLE); zoomHidden = true; }
+    else if (!open && zoomHidden) { if (zoom.getVisibility() == android.view.View.INVISIBLE) zoom.setVisibility(android.view.View.VISIBLE); zoomHidden = false; }
+  }
+
+  // ---- WB que a camera esta aplicando (o ajuste manual do app sobrevive a troca de camera) ----
+  private static android.hardware.camera2.CaptureResult.Key<Integer> chaveKelvin;
+  /** A chave que o app usa (a enumeracao de getKeys nao traz o valor); 0 se a camera nao informar. */
+  @SuppressWarnings("unchecked")
+  private static int kelvinDoResultado(android.hardware.camera2.TotalCaptureResult r) {
+    try {
+      if (chaveKelvin == null)
+        chaveKelvin = (android.hardware.camera2.CaptureResult.Key<Integer>) Class.forName("com.samsung.android.camera.core2.local.vendorkey.SemCaptureResult").getField("G").get(null);
+      Integer v = r.get(chaveKelvin);
+      return v == null ? 0 : v;
+    } catch (Throwable t) { log("barra: kelvin " + t); return 0; }
+  }
+
+  private static volatile int resKelvin = 0;
+  private static volatile boolean resWbManual;
+  private static long wbSeenAt;
+  private static void wbSeen(android.hardware.camera2.TotalCaptureResult r) {
+    long now = android.os.SystemClock.uptimeMillis();
+    if (Caps.appMode != 0 || now - wbSeenAt < 250) return;
+    wbSeenAt = now;
+    fisica = r.get(android.hardware.camera2.CaptureResult.LOGICAL_MULTI_CAMERA_ACTIVE_PHYSICAL_ID);
+    if (prop("debug.clone.reqlog", 0f) != 0f) log("probar: fisica " + fisica + " camera " + Caps.cam);
+    Integer awb = r.get(android.hardware.camera2.CaptureResult.CONTROL_AWB_MODE);
+    int k = kelvinDoResultado(r);
+    if (prop("debug.clone.reqlog", 0f) != 0f) log("probar: wb modo " + awb + " kelvin " + k
+        + " ganhos " + r.get(android.hardware.camera2.CaptureResult.COLOR_CORRECTION_GAINS)
+        + " matriz " + r.get(android.hardware.camera2.CaptureResult.COLOR_CORRECTION_TRANSFORM));
+    if (awb != null && awb == 1 && k > 0 && frontal(Caps.cam)) {       // referencia para o manual da frontal
+      android.hardware.camera2.params.RggbChannelVector g = r.get(android.hardware.camera2.CaptureResult.COLOR_CORRECTION_GAINS);
+      android.hardware.camera2.params.ColorSpaceTransform m = r.get(android.hardware.camera2.CaptureResult.COLOR_CORRECTION_TRANSFORM);
+      if (g != null && m != null && g.getGreenEven() > 0)
+        wbAutomatico.put(Caps.cam, new Object[] { g.getRed() / g.getGreenEven(), g.getBlue() / g.getGreenEven(), k, m });
+    }
+    resWbManual = awb != null && awb == 101;
+    if (resWbManual && k <= 0) k = lastVal[5] * 100;
+    resKelvin = IsoDial.kelvinEstavel(k, resKelvin);
+  }
+
+  // ---- Descarta os quadros lentos ja na fila quando a velocidade fica mais rapida ----
+  private static java.lang.ref.WeakReference<Object> session = new java.lang.ref.WeakReference<Object>(null);
+  private static volatile long sentNs = 0;
+  public static void sessionSeen(Object s) { if (session.get() != s) session = new java.lang.ref.WeakReference<Object>(s); }
+  private static void flushSlowFrames() { flushSlow(manualNs > 0 ? Math.min(manualNs, 1000000000L) : 0); }
+  private static void flushSlow(long next) {
+    if (sentNs < 200000000L || next >= sentNs / 2 || prop("debug.clone.flush", 1f) == 0f) return;
+    Object s = session.get();
+    if (!(s instanceof android.hardware.camera2.CameraCaptureSession)) return;
+    try { ((android.hardware.camera2.CameraCaptureSession) s).abortCaptures(); log("manual: fila de quadros lentos descartada"); }
+    catch (Throwable t) { log("manual: descarte " + t); }
+    sentNs = next;
+  }
+  /** O modo Foto ja tem o controlador de que a barra precisa? */
+  private static boolean proReady(android.app.Activity a) {
+    try {
+      for (Class<?> c = a.getClass(); c != null; c = c.getSuperclass())
+        for (java.lang.reflect.Field fl : c.getDeclaredFields()) {
+          if (java.lang.reflect.Modifier.isStatic(fl.getModifiers())) continue;
+          fl.setAccessible(true);
+          Object m = fl.get(a);
+          if (m == null || !m.getClass().getName().equals("com.sec.android.app.camera.shootingmode.d")) continue;
+          if (dfield(m, "m") == null || dfield(m, "f") == null) return false;
+          Object photo = dfield(dfield(m, "g"), "b");
+          Class<?> base = Class.forName("wc.m");
+          return photo != null && base.getField("k").get(photo) != null && base.getField("l").get(photo) != null
+              && dfield(dfield(m, "g"), "a") != null && ((android.view.View) dfield(dfield(m, "g"), "a")).getParent() != null;
+        }
+    } catch (Throwable ignored) { }
+    return false;
+  }
+
+  private static void proBarEnsure() {
+    if (prop("debug.clone.probar", 1f) == 0f) return;
+    final Object cam = lastCam;
+    if (!(cam instanceof android.app.Activity) || proOwner.get() == cam) return;
+    proOwner = new java.lang.ref.WeakReference<Object>(cam);
+    manualIso = 0; manualNs = 0; manualEv = null; manualFocus = -1; manualKelvin = 0; lenteEsquecer();     // tela nova comeca no automatico
+    final android.app.Activity a = (android.app.Activity) cam;
+    a.getWindow().getDecorView().postDelayed(new Runnable() { int tentativas = 0; public void run() {
+      try {
+        if (a.isDestroyed()) return;
+        if (tentativas++ < 60 && !proReady(a)) { a.getWindow().getDecorView().postDelayed(this, 100); return; }   // monta assim que o app estiver pronto
+        Class<?> vC = Class.forName("xd.p0"), pC = Class.forName("xd.t"), sC = Class.forName("l9.s"), gC = Class.forName("wc.g");
+        Object[] pair = (Object[]) Class.forName("br.clone.ProBar").getMethod("create", Class.forName("com.sec.android.app.camera.Camera"), int.class)
+            .invoke(null, a, (int) prop("debug.clone.probarid", 3f));
+        final android.view.View v = (android.view.View) pair[0];
+        final Object pr = pair[1];
+        proView = new java.lang.ref.WeakReference<android.view.View>(v);
+        proStep("setPresenter", () -> vC.getMethod("setPresenter", gC).invoke(v, pr));
+        proStep("inflate", () -> vC.getMethod("y").invoke(v));
+        proStep("initialize", () -> vC.getMethod("initialize").invoke(v));
+        
+        Object mgr = null;
+        for (Class<?> c = a.getClass(); c != null && mgr == null; c = c.getSuperclass())
+          for (java.lang.reflect.Field fl : c.getDeclaredFields()) {
+            if (java.lang.reflect.Modifier.isStatic(fl.getModifiers())) continue;
+            fl.setAccessible(true);
+            Object o = fl.get(a);
+            if (o != null && o.getClass().getName().equals("com.sec.android.app.camera.shootingmode.d")) { mgr = o; break; }
+          }
+        log("probar: gerenciador=" + mgr);
+        proMgr = mgr; proRect = null;
+        proPresenter = pr;
+        proAttach(v);
+        log("probar: tela adicionada em " + v.getParent());
+        final Object m = mgr;
+        Class<?> base = Class.forName("wc.m");
+        proStep("estado", () -> {
+          base.getField("i").set(pr, dfield(m, "m"));
+          Object photo = dfield(dfield(m, "g"), "b");   // controlador do modo Foto atual
+          base.getField("k").set(pr, base.getField("k").get(photo));
+          base.getField("l").set(pr, base.getField("l").get(photo));
+          return null; });
+        proStep("motor", () -> base.getMethod("V0", Class.forName("z8.v0")).invoke(pr, dfield(m, "f")));
+        proStep("start", () -> pC.getMethod("b1").invoke(pr));
+        
+        v.postDelayed(() -> proStep("mostrar", () -> {
+          int id = a.getResources().getIdentifier("collapsed_panel", "id", a.getPackageName());
+          android.view.View cp = v.findViewById(id);
+          cp.setVisibility(android.view.View.VISIBLE); cp.setAlpha(1f);
+          log("probar: painel " + cp.getWidth() + "x" + cp.getHeight() + " filhos=" + ((android.view.ViewGroup) cp).getChildCount());
+          proWatch(a, v);
+          return null; }), 60);
+      } catch (Throwable e) { Log.w("CloneFix", "probar: criar falhou", e); }
+    }}, 100);
+  }
+
+  private static final java.util.HashMap<Integer, String> reqSeen = new java.util.HashMap<Integer, String>();
+  private static final java.util.regex.Pattern REQ_RE = java.util.regex.Pattern.compile("(?i)exposure|sensitiv|iso|shutter|aeMode|aeLock|afMode|afTrigger|focus|awb|colorTemp|whiteBalance|kelvin|wbLevel|wbColor|tint|frameDuration|aeTargetFps|lens|transient|peak|shootingMode|zsl|meter");
+
+  /** Diagnostico (debug.clone.reqlog=1): o que vai em cada pedido de captura. */
+  @SuppressWarnings({"unchecked", "rawtypes"})
+  private static void reqLog(CaptureRequest.Builder b) {
+    if (b == null || prop("debug.clone.reqlog", 0f) == 0f) return;
+    try {
+      CaptureRequest r = b.build();
+      java.util.TreeMap<String, String> m = new java.util.TreeMap<String, String>();
+      boolean tudo = prop("debug.clone.reqlog", 0f) >= 2f;   // 2 = todas as chaves, para comparar pedidos
+      for (CaptureRequest.Key k : r.getKeys()) {
+        if (!tudo && !REQ_RE.matcher(k.getName()).find()) continue;
+        Object v = r.get(k);
+        String s = v instanceof int[] ? java.util.Arrays.toString((int[]) v) : v instanceof long[] ? java.util.Arrays.toString((long[]) v)
+            : v instanceof float[] ? java.util.Arrays.toString((float[]) v) : String.valueOf(v);
+        m.put(k.getName().replace("android.", "a.").replace("samsung.", "s."), s);
+      }
+      Integer intent = r.get(CaptureRequest.CONTROL_CAPTURE_INTENT);
+      String s = m.toString();
+      synchronized (reqSeen) {
+        if (s.equals(reqSeen.get(intent))) return;
+        reqSeen.put(intent, s);
+      }
+      for (int i = 0; i < s.length(); i += 900) log("req m=" + Caps.appMode + " i=" + intent + " " + s.substring(i, Math.min(s.length(), i + 900)));
+    } catch (Throwable t) { log("req: " + t); }
+  }
+
   public static void dualRearBuild(CaptureRequest.Builder b) {
     try {
       dualAddedTargets.remove();
       applyDual3a(b);
+      manualApply(b);
+      panoFrontAe(b);
+      proManual(b, false);
+      lanternaPrevia(b);
+      limitesAuto(b);          // depois do manual: la o AE ja saiu do automatico e nada e imposto
       if ((!isDualRear() && !dualRearSessionActive()) || !dualRearAttached || b == null) return;
       android.view.Surface sp = dualAttachedPrev;
       android.view.Surface addedP = null;
@@ -2980,6 +5102,8 @@ public final class Fx {
 
   public static void dualRearAfterBuild(CaptureRequest.Builder b) {
     try {
+      reqLog(b);
+      manualRestore(b);
       android.view.Surface[] arr = dualAddedTargets.get();
       if (arr == null) return;
       dualAddedTargets.remove();
@@ -2998,6 +5122,9 @@ public final class Fx {
       android.hardware.camera2.CameraDevice dev,
       android.hardware.camera2.params.SessionConfiguration sc) {
     try {
+      Histo.pedido(lastCam);   // toda sessao nova (das quatro cameras e a cada troca de modo): o app zera o motor nela
+      Monitor.pedido(lastCam); // zebra / false color desenhados pelo app: confere a escolha salva
+      rawPhysStreams(dev, sc);
       if (Caps.appMode != 42 || dev == null || !"0".equals(dev.getId()) || sc == null) return sc;
       if (isDualRear()) {
         String pA = getDualPhys(), pB = getDualPhysB();
@@ -4482,7 +6609,7 @@ for (int row = 0; row < 2; row++) {
       if (ifd0 == null || cr == null || prop("debug.clone.dngbaseev", 1f) == 0f) return;
       Integer boost = cr.get(android.hardware.camera2.CaptureResult.CONTROL_POST_RAW_SENSITIVITY_BOOST);
       int b = boost == null ? 100 : boost.intValue();
-      double ev = (Math.log(Math.max(100, b) / 100.0) / Math.log(2.0)) + prop("debug.clone.dngev", 0.25f);
+      double ev = (Math.log(Math.max(100, b) / 100.0) / Math.log(2.0)) + prop("debug.clone.dngev", 0f);
       long num = Math.round(ev * 100.0);
       java.lang.reflect.Method rm = ifd0.getClass().getDeclaredMethod("r", int.class, int.class, long[].class);
       rm.setAccessible(true);
@@ -4527,7 +6654,7 @@ for (int row = 0; row < 2; row++) {
   }
   public static void qsProButton(Object holder) {
     try {
-      if (Caps.appMode != 0 || prop("debug.clone.probtn", 1f) == 0f || holder == null) return;
+      if (Caps.appMode != 0 || prop("debug.clone.probtn", 0f) == 0f || holder == null) return;
       Object item = dfield(holder, "g");
       if (item == null || !"PICTURE_FORMAT_INDICATOR_MENU".equals(String.valueOf(dfield(item, "a")))) return;
       Object ivObj = dfield(holder, "b");
@@ -4548,7 +6675,7 @@ for (int row = 0; row < 2; row++) {
   public static boolean qsTapPro(Object cam, Object j0) {
     try {
       if (Caps.appMode == 0 && j0 != null && "PICTURE_FORMAT_INDICATOR_MENU".equals(String.valueOf(j0))
-          && prop("debug.clone.probtn", 1f) != 0f && cam != null) {
+          && prop("debug.clone.probtn", 0f) != 0f && cam != null) {
         log("probtn: abrindo modo Pro");
         cam.getClass().getMethod("x", int.class, boolean.class).invoke(cam, 3, false);
         return true;
@@ -4557,8 +6684,9 @@ for (int row = 0; row < 2; row++) {
     return false;
   }
   public static boolean rawPhysActive() {
-    rawPhysLens = 0;
-    return false;
+    if (Caps.appMode != 0 || rawphys() == 0f) return false;
+    int l = rawPhysLens;
+    return l == 1 || l == 2 || l == 3 || (l == 4 && (rawSolo() || rawFisica())) || prop("debug.clone.rawlens", 0f) != 0f;
   }
   private static boolean isRawActive() {
     try {
@@ -4568,7 +6696,9 @@ for (int row = 0; row < 2; row++) {
     return false;
   }
   private static boolean rawZoomMode() {
-    return false;
+    if (Caps.appMode != 0 || rawphys() == 0f) return false;
+    if ("1".equals(Caps.cam) || "3".equals(Caps.cam)) return false;
+    return isRawActive();
   }
   private static void refreshZoomChildren(android.view.View v) {
     if (v == null) return;
@@ -4650,8 +6780,8 @@ for (int row = 0; row < 2; row++) {
       android.app.Activity cam = (android.app.Activity) lastCam;
       if ("BACK_CAMERA_PRO_LENS_TYPE_WIDE".equals(cmd)) { rawPhysSelect(cam, 1, 1000); return true; }
       if ("BACK_CAMERA_PRO_LENS_TYPE_NORMAL".equals(cmd)) { rawPhysSelect(cam, 3, 1000); return true; }
-      if ("BACK_CAMERA_PRO_LENS_TYPE_TELE".equals(cmd)) { rawPhysSelect(cam, 2, 3000); return true; }
-      if ("BACK_CAMERA_PRO_LENS_TYPE_SECOND_TELE".equals(cmd)) { rawPhysSelect(cam, 4, 5000); return true; }
+      if ("BACK_CAMERA_PRO_LENS_TYPE_TELE".equals(cmd)) { rawPhysSelect(cam, 2, (int) prop("debug.clone.rawz2", 1000f)); return true; }
+      if ("BACK_CAMERA_PRO_LENS_TYPE_SECOND_TELE".equals(cmd)) { rawPhysSelect(cam, 4, (int) prop("debug.clone.rawz4", 1000f)); return true; }
     } catch (Throwable t) { log("rawphys: erro zoomTap " + t); }
     return false;
   }
@@ -4685,9 +6815,64 @@ for (int row = 0; row < 2; row++) {
     }
     return null;
   }
+  /** RAW por lente: sem zoom digital. O valor pedido vira o nativo da lente travada. */
+  public static int rawClampZoom(int v, Object f) {
+    if (f != null && "BACK_FLASH".equals(String.valueOf(f))) flashMudou(v);
+    return f != null && "ZOOM_VALUE".equals(String.valueOf(f)) ? rawClampZoom(v) : v;
+  }
+  private static int flashUltimo = -1;
+  /** O app nao remonta a previa quando so a lanterna muda (o pedido dele fica igual): manda remontar. */
+  private static void flashMudou(int v) {
+    try {
+      final Object cam = lastCam;
+      if (v == flashUltimo || !(cam instanceof android.app.Activity)) return;
+      flashUltimo = v;
+      ((android.app.Activity) cam).getWindow().getDecorView().postDelayed(() -> engineApply((android.app.Activity) cam), 250);
+    } catch (Throwable t) { log("flash: remontar " + t); }
+  }
+  public static int rawClampZoom(int v) {
+    if (v == rawPhysLastZoom || !rawZoomMode()) return v;
+    log("rawphys: zoom " + v + " recusado com RAW, lente nativa " + rawPhysLastZoom);
+    return rawPhysLastZoom;
+  }
+  /** A roda de zoom continuo nao abre com RAW ligado. */
+  public static boolean rawZoomBlocked() { return rawZoomMode(); }
+  private static float rzX, rzY;
+  private static boolean rzArrasto;
+  /** Barra de lentes com RAW: o arrasto cancela o toque em vez de abrir o zoom continuo. null = engolir. */
+  public static android.view.MotionEvent rawZoomTouch(android.view.View v, android.view.MotionEvent e) {
+    int a = e.getActionMasked();
+    if (a == android.view.MotionEvent.ACTION_DOWN) { rzX = e.getRawX(); rzY = e.getRawY(); rzArrasto = false; return e; }
+    if (rzArrasto) return null;
+    boolean gesto = a == android.view.MotionEvent.ACTION_POINTER_DOWN || a == android.view.MotionEvent.ACTION_MOVE
+        && Math.hypot(e.getRawX() - rzX, e.getRawY() - rzY) > android.view.ViewConfiguration.get(v.getContext()).getScaledTouchSlop();
+    if (!gesto || !rawZoomMode()) return e;
+    rzArrasto = true;
+    android.view.MotionEvent c = android.view.MotionEvent.obtain(e);
+    c.setAction(android.view.MotionEvent.ACTION_CANCEL);
+    return c;
+  }
+  /** EXIF: no RAW por lente o HAL informa o equivalente da principal (23 mm) tambem na 3x e na 5x, e 34 no 1,5x.
+   *  A distancia focal real (mm x 100) ja gravada diz qual lente fotografou. */
+  public static Integer equiv35(Object meta, Integer v) {
+    try {
+      java.lang.reflect.Field f = meta.getClass().getDeclaredField("focalLength");
+      f.setAccessible(true);
+      int mm100 = f.getInt(meta), n = v == null ? 0 : v;
+      int certo = Limites.equivalente35(mm100, n);
+      if (certo == n) return v;
+      log("exif: equivalente " + n + " -> " + certo + " (focal " + mm100 / 100f + " mm)");
+      return certo;
+    } catch (Throwable t) { log("exif: equivalente " + t); return v; }
+  }
+  /** Com RAW ligado a previa nao tem HDR e o controle de exposicao do toque reage demais: vale a metade. */
+  public static int evToque(int v) {
+    return Caps.appMode == 0 && isRawActive() ? v / 2 : v;
+  }
   private static void rawPhysSelect(final android.app.Activity cam, final int lens, final int zoomVal) {
     try {
       boolean needReopen = (lens != rawPhysLens);
+      lenteAjustes(lens);
       rawPhysLens = lens;
       rawPhysLastZoom = zoomVal;
       log("rawphys: selecionar lens=" + lens + " zoom=" + zoomVal + " reopen=" + needReopen);
@@ -4744,6 +6929,10 @@ for (int row = 0; row < 2; row++) {
         if (kn.contains("dynamicshot")) {
           if (val instanceof Long) { newMap.put(kObj, Long.valueOf(0L)); log("rawphys: zeradoL " + kn); }
           else if (val instanceof Integer) { newMap.put(kObj, Integer.valueOf(0)); log("rawphys: zerado " + kn); }
+        } else if (rawBound != null && kn.endsWith("capturehint")) {
+          // O pipeline de burst do sensor nao aceita saidas presas a um sensor fisico (RAW): a camera caia com erro 4.
+          newMap.remove(kObj);
+          log("burst: removido " + kn);
         } else if (rawPhysActive() && kn.endsWith("capturephysicalid")) {
           newMap.remove(kObj);
           log("rawphys: removido " + kn);
@@ -4757,9 +6946,9 @@ for (int row = 0; row < 2; row++) {
     try {
       if (rawPhysActive() && cap != null) {
         String cid = String.valueOf(cap.getClass().getMethod("a").invoke(cap));
-        boolean force4080 = "2".equals(cid) || (("5".equals(cid) || "0".equals(cid)) && (rawPhysLens == 2 || rawPhysLens == 3));
+        boolean force4080 = "2".equals(cid) || (("5".equals(cid) || "0".equals(cid)) && (rawPhysLens == 2 || rawPhysLens == 3 || (rawPhysLens == 4 && rawFisica())));
         if (force4080 || ((list == null || list.isEmpty()) && ("6".equals(cid) || "7".equals(cid)))) {
-          android.util.Size sz = force4080 ? new android.util.Size(4080, 3060) : new android.util.Size(4000, 3000);
+          android.util.Size sz = (force4080 && !(rawPhysLens == 2 && !"2".equals(cid) && rawFisica())) ? new android.util.Size(4080, 3060) : new android.util.Size(4000, 3000);
           Class<?> spmC = Class.forName("com.samsung.android.camera.core2.container.SensorPixelMode");
           Class<?> fmtC = Class.forName("com.samsung.android.camera.core2.util.SemImageFormat");
           Class<?> scC = Class.forName("com.samsung.android.camera.core2.container.SecStreamConfig");
@@ -4780,7 +6969,7 @@ for (int row = 0; row < 2; row++) {
       String orig = String.valueOf(origCamId);
       if (Caps.appMode == 0 && "SHOOTING_MODE_PHOTO".equals(String.valueOf(modeCmd))
           && ("BACK_SEAMLESS_ZOOM".equals(orig) || "BACK_NORMAL".equals(orig) || "BACK".equals(orig))
-          && prop("debug.clone.rawphys", 1f) != 0f) {
+          && rawphys() != 0f) {
         int lens = rawPhysLens;
         if (lens == 0 && isRawActive()) {
           lens = 3;
@@ -4792,7 +6981,7 @@ for (int row = 0; row < 2; row++) {
         if (p != 0) lens = p;
         if (lens >= 1 && lens <= 4) {
           Class xc = Class.forName("l9.x");
-          String xn = lens == 1 ? "BACK_WIDE" : lens == 4 ? "BACK_SEAMLESS_ZOOM" : "BACK_TELE";
+          String xn = lens == 1 ? "BACK_WIDE" : lens == 4 ? (rawSolo() ? "BACK_SECOND_TELE" : rawFisica() ? "BACK_TELE" : "BACK_SEAMLESS_ZOOM") : "BACK_TELE";
           Object res = Enum.valueOf(xc, xn);
           log("rawphys: " + origCamId + " -> " + res);
           return res;
@@ -4829,6 +7018,33 @@ for (int row = 0; row < 2; row++) {
   }
 
   private static volatile float origBright = -2f;
+  private static int origCor = -1;
+
+  /** Branco do flash de tela com mapa de ganho: em janela HDR ele passa do branco comum (brilho de pico). */
+  public static void flashHdr(android.view.View tela) {
+    try {
+      if (prop("debug.clone.flashhdr", 1f) == 0f || !(tela instanceof android.view.ViewGroup)) return;
+      android.view.View branco = ((android.view.ViewGroup) tela).getChildAt(0);
+      if (branco == null || branco.getBackground() instanceof android.graphics.drawable.BitmapDrawable) return;
+      int cor = branco.getBackground() instanceof android.graphics.drawable.ColorDrawable
+          ? ((android.graphics.drawable.ColorDrawable) branco.getBackground()).getColor() : 0xFFFFF0D2;
+      android.graphics.Bitmap base = android.graphics.Bitmap.createBitmap(8, 8, android.graphics.Bitmap.Config.ARGB_8888);
+      base.eraseColor(cor);
+      android.graphics.Bitmap ganho = android.graphics.Bitmap.createBitmap(8, 8, android.graphics.Bitmap.Config.ALPHA_8);
+      ganho.eraseColor(0xFF000000);
+      android.graphics.Gainmap g = new android.graphics.Gainmap(ganho);
+      g.setRatioMin(1f, 1f, 1f);
+      g.setRatioMax(8f, 8f, 8f);
+      g.setGamma(1f, 1f, 1f);
+      g.setEpsilonSdr(0f, 0f, 0f);
+      g.setEpsilonHdr(0f, 0f, 0f);
+      g.setMinDisplayRatioForHdrTransition(1f);
+      g.setDisplayRatioForFullHdr(8f);
+      base.setGainmap(g);
+      branco.setBackground(new android.graphics.drawable.BitmapDrawable(branco.getResources(), base));
+      log("flash: tela em HDR");
+    } catch (Throwable t) { log("flash: hdr " + t); }
+  }
   public static void flashBright(final boolean on) {
     try {
       if (prop("debug.clone.flashbright", 1f) == 0f) return;
@@ -4847,10 +7063,20 @@ for (int row = 0; row < 2; row++) {
               w.setAttributes(lp);
               log("flash: brilho tela=1.0 (orig=" + origBright + ")");
             }
+            if (prop("debug.clone.flashhdr", 1f) != 0f) {          // pico de brilho (HDR) enquanto o flash dura
+              if (origCor < 0) origCor = w.getColorMode();
+              w.setColorMode(android.content.pm.ActivityInfo.COLOR_MODE_HDR);
+              if (android.os.Build.VERSION.SDK_INT >= 35) w.setDesiredHdrHeadroom(8f);
+            }
           } else if (origBright >= -1.5f) {
             lp.screenBrightness = origBright;
             w.setAttributes(lp);
             origBright = -2f;
+            if (origCor >= 0) {
+              w.setColorMode(origCor);
+              if (android.os.Build.VERSION.SDK_INT >= 35) w.setDesiredHdrHeadroom(0f);
+              origCor = -1;
+            }
             log("flash: brilho tela restaurado=" + lp.screenBrightness);
           }
         } catch (Throwable t) { log("flash: erro brilho " + t); }
@@ -5118,5 +7344,18 @@ for (int row = 0; row < 2; row++) {
       log("photoratio: abrir " + cmd + " sizes=" + sizes.size() + " ratios=" + ratios.size());
       return true;
     } catch (Throwable t) { log("photoratio: erro " + t); return false; }
+  }
+
+  // Botão "Restaurar" da barra de controles: fica sempre desligado no Foto (voltar ao automático é pelo toque
+  // duplo ou pelo "A"), então sai da barra (largura zero, sem margem). Desligar: debug.clone.semreset=0
+  public static boolean semReset() { return prop("debug.clone.semreset", 1f) != 0f; }
+  public static int resetContador(int modificados) { return semReset() ? 0 : modificados; }
+  public static void barraItem(android.view.View v, int tipo) {
+    android.view.ViewGroup.LayoutParams lp = v.getLayoutParams();
+    if (lp == null) return;
+    if (tipo == 0 && semReset()) { lp.width = 0; v.setVisibility(android.view.View.GONE); }
+    else if (lp.width == 0) { lp.width = android.view.ViewGroup.LayoutParams.WRAP_CONTENT; v.setVisibility(android.view.View.VISIBLE); }
+    else return;
+    v.setLayoutParams(lp);
   }
 }

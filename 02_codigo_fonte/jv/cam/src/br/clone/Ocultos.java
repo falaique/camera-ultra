@@ -31,6 +31,7 @@ public class Ocultos extends Activity {
     { "vretrato", "Modo Vídeo retrato", "Modo Vídeo retrato na lista de modos." },
     { "beta", "Modo BETA", "Modo BETA (retrato de uma lente) na lista de modos." },
     { "comida", "Modo Comida", "Modo Comida na lista de modos." },
+    { "pro", "Modo Pro", "Modo Pro na lista de modos (tem as predefinições salvas). Oculto: os controles manuais ficam no Foto." },
   };
 
   static SharedPreferences prefs(Context c) { return c.getSharedPreferences(PREFS, 0); }

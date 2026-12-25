@@ -1,6 +1,6 @@
 {
-    "generatedAt":  "2026-12-23T10:07:49-03:00",
-    "latestVersion":  "v0.13-fix4-fezoom",
+    "generatedAt":  "2026-12-25T16:06:17-03:00",
+    "latestVersion":  "v0.13-fix13-probar",
     "repoOwner":  "falaique",
     "repoName":  "camera-ultra",
     "repoUrl":  "https://github.com/falaique/camera-ultra",
@@ -12,7 +12,7 @@
                           "size":  "70,72 MB",
                           "bytes":  74154113,
                           "url":  "https://github.com/falaique/camera-ultra/releases/latest/download/camera_ultra_atual.apk",
-                          "description":  "Build principal mais recente (v0.13-fix4-fezoom) — Gravação Dupla 2 traseiras, 4K30, SEF e flip corrigidos."
+                          "description":  "Build principal mais recente (v0.13-fix13-probar) — Gravação Dupla 2 traseiras, 4K30, SEF e flip corrigidos."
                       },
                       {
                           "name":  "assistente_ultra.apk",
@@ -39,9 +39,9 @@
                      "path":  "./CHANGELOG_AUDITAVEL.md",
                      "icon":  "📝",
                      "category":  "Raiz / Histórico",
-                     "tag":  "v0.13-fix4-fezoom",
+                     "tag":  "v0.13-fix13-probar",
                      "tagColor":  "amber",
-                     "size":  "89,1 KB",
+                     "size":  "194,6 KB",
                      "description":  "Histórico cronológico versionado com arquivos tocados, chaves debug.clone.* e evidências reais no S25 Ultra."
                  },
                  {
@@ -53,7 +53,7 @@
                      "category":  "Raiz / Guia",
                      "tag":  "regras",
                      "tagColor":  "moss",
-                     "size":  "4,6 KB",
+                     "size":  "4,5 KB",
                      "description":  "Guia principal, estrutura da pasta e regras inegociáveis do projeto."
                  },
                  {
@@ -130,12 +130,52 @@
                                           "description":  "Documentação — guias_tecnicos/Samsung_Portrait_Video_Glitch_ColorPoint_Guia.md (9,3 KB)"
                                       },
                                       {
+                                          "name":  "lista_prioridades_camera_app.antes_24-12.md",
+                                          "path":  "./01_documentacao/lista_prioridades_camera_app.antes_24-12.md",
+                                          "icon":  "📄",
+                                          "category":  "Documentação",
+                                          "size":  "16,1 KB",
+                                          "description":  "Documentação — lista_prioridades_camera_app.antes_24-12.md (16,1 KB)"
+                                      },
+                                      {
+                                          "name":  "lista_prioridades_camera_app.antes_consolidada.md",
+                                          "path":  "./01_documentacao/lista_prioridades_camera_app.antes_consolidada.md",
+                                          "icon":  "📄",
+                                          "category":  "Documentação",
+                                          "size":  "16,7 KB",
+                                          "description":  "Documentação — lista_prioridades_camera_app.antes_consolidada.md (16,7 KB)"
+                                      },
+                                      {
                                           "name":  "lista_prioridades_camera_app.md",
                                           "path":  "./01_documentacao/lista_prioridades_camera_app.md",
                                           "icon":  "📄",
                                           "category":  "Documentação",
-                                          "size":  "15,8 KB",
-                                          "description":  "Documentação — lista_prioridades_camera_app.md (15,8 KB)"
+                                          "size":  "48,9 KB",
+                                          "description":  "Documentação — lista_prioridades_camera_app.md (48,9 KB)"
+                                      },
+                                      {
+                                          "name":  "lista_unica_consolidada_camera_app.md",
+                                          "path":  "./01_documentacao/lista_unica_consolidada_camera_app.md",
+                                          "icon":  "📄",
+                                          "category":  "Documentação",
+                                          "size":  "37,6 KB",
+                                          "description":  "Documentação — lista_unica_consolidada_camera_app.md (37,6 KB)"
+                                      },
+                                      {
+                                          "name":  "Nokia_Pro_SmartCam_ActionShot_Viabilidade.md",
+                                          "path":  "./01_documentacao/Nokia_Pro_SmartCam_ActionShot_Viabilidade.md",
+                                          "icon":  "📄",
+                                          "category":  "Documentação",
+                                          "size":  "8,5 KB",
+                                          "description":  "Documentação — Nokia_Pro_SmartCam_ActionShot_Viabilidade.md (8,5 KB)"
+                                      },
+                                      {
+                                          "name":  "PASSAGEM_DE_BASTAO.md",
+                                          "path":  "./01_documentacao/PASSAGEM_DE_BASTAO.md",
+                                          "icon":  "📄",
+                                          "category":  "Documentação",
+                                          "size":  "4,6 KB",
+                                          "description":  "Documentação — PASSAGEM_DE_BASTAO.md (4,6 KB)"
                                       },
                                       {
                                           "name":  "S25U_Lentes_SuperBinning.md",
@@ -157,20 +197,164 @@
                      "open":  true,
                      "children":  [
                                       {
+                                          "name":  "Bkt.java.antes_escadas.java",
+                                          "path":  "./02_codigo_fonte/jv/Bkt.java.antes_escadas.java",
+                                          "icon":  "⚡",
+                                          "category":  "Código Java",
+                                          "size":  "31,4 KB",
+                                          "description":  "Código Java — Bkt.java.antes_escadas.java (31,4 KB)"
+                                      },
+                                      {
+                                          "name":  "BktCalc.java.antes_escadas.java",
+                                          "path":  "./02_codigo_fonte/jv/BktCalc.java.antes_escadas.java",
+                                          "icon":  "⚡",
+                                          "category":  "Código Java",
+                                          "size":  "3,1 KB",
+                                          "description":  "Código Java — BktCalc.java.antes_escadas.java (3,1 KB)"
+                                      },
+                                      {
+                                          "name":  "cam/src/br/clone/Bkt.java",
+                                          "path":  "./02_codigo_fonte/jv/cam/src/br/clone/Bkt.java",
+                                          "icon":  "⚡",
+                                          "category":  "Código Java",
+                                          "size":  "31,5 KB",
+                                          "description":  "Código Java — cam/src/br/clone/Bkt.java (31,5 KB)"
+                                      },
+                                      {
+                                          "name":  "cam/src/br/clone/BktCalc.java",
+                                          "path":  "./02_codigo_fonte/jv/cam/src/br/clone/BktCalc.java",
+                                          "icon":  "⚡",
+                                          "category":  "Código Java",
+                                          "size":  "5,5 KB",
+                                          "description":  "Código Java — cam/src/br/clone/BktCalc.java (5,5 KB)"
+                                      },
+                                      {
+                                          "name":  "cam/src/br/clone/BuildersVelhos.java",
+                                          "path":  "./02_codigo_fonte/jv/cam/src/br/clone/BuildersVelhos.java",
+                                          "icon":  "⚡",
+                                          "category":  "Código Java",
+                                          "size":  "801 B",
+                                          "description":  "Código Java — cam/src/br/clone/BuildersVelhos.java (801 B)"
+                                      },
+                                      {
+                                          "name":  "cam/src/br/clone/DimExtra.java",
+                                          "path":  "./02_codigo_fonte/jv/cam/src/br/clone/DimExtra.java",
+                                          "icon":  "⚡",
+                                          "category":  "Código Java",
+                                          "size":  "600 B",
+                                          "description":  "Código Java — cam/src/br/clone/DimExtra.java (600 B)"
+                                      },
+                                      {
                                           "name":  "cam/src/br/clone/Fx.java",
                                           "path":  "./02_codigo_fonte/jv/cam/src/br/clone/Fx.java",
                                           "icon":  "⚡",
                                           "category":  "Código Java",
-                                          "size":  "270,2 KB",
-                                          "description":  "Código Java — cam/src/br/clone/Fx.java (270,2 KB)"
+                                          "size":  "400,0 KB",
+                                          "description":  "Código Java — cam/src/br/clone/Fx.java (400,0 KB)"
+                                      },
+                                      {
+                                          "name":  "cam/src/br/clone/Gesto.java",
+                                          "path":  "./02_codigo_fonte/jv/cam/src/br/clone/Gesto.java",
+                                          "icon":  "⚡",
+                                          "category":  "Código Java",
+                                          "size":  "11,0 KB",
+                                          "description":  "Código Java — cam/src/br/clone/Gesto.java (11,0 KB)"
+                                      },
+                                      {
+                                          "name":  "cam/src/br/clone/Giro.java",
+                                          "path":  "./02_codigo_fonte/jv/cam/src/br/clone/Giro.java",
+                                          "icon":  "⚡",
+                                          "category":  "Código Java",
+                                          "size":  "1,9 KB",
+                                          "description":  "Código Java — cam/src/br/clone/Giro.java (1,9 KB)"
+                                      },
+                                      {
+                                          "name":  "cam/src/br/clone/Hfr.java",
+                                          "path":  "./02_codigo_fonte/jv/cam/src/br/clone/Hfr.java",
+                                          "icon":  "⚡",
+                                          "category":  "Código Java",
+                                          "size":  "901 B",
+                                          "description":  "Código Java — cam/src/br/clone/Hfr.java (901 B)"
+                                      },
+                                      {
+                                          "name":  "cam/src/br/clone/HfrCalc.java",
+                                          "path":  "./02_codigo_fonte/jv/cam/src/br/clone/HfrCalc.java",
+                                          "icon":  "⚡",
+                                          "category":  "Código Java",
+                                          "size":  "2,8 KB",
+                                          "description":  "Código Java — cam/src/br/clone/HfrCalc.java (2,8 KB)"
+                                      },
+                                      {
+                                          "name":  "cam/src/br/clone/Histo.java",
+                                          "path":  "./02_codigo_fonte/jv/cam/src/br/clone/Histo.java",
+                                          "icon":  "⚡",
+                                          "category":  "Código Java",
+                                          "size":  "10,3 KB",
+                                          "description":  "Código Java — cam/src/br/clone/Histo.java (10,3 KB)"
+                                      },
+                                      {
+                                          "name":  "cam/src/br/clone/HistoCalc.java",
+                                          "path":  "./02_codigo_fonte/jv/cam/src/br/clone/HistoCalc.java",
+                                          "icon":  "⚡",
+                                          "category":  "Código Java",
+                                          "size":  "1,4 KB",
+                                          "description":  "Código Java — cam/src/br/clone/HistoCalc.java (1,4 KB)"
+                                      },
+                                      {
+                                          "name":  "cam/src/br/clone/IsoDial.java",
+                                          "path":  "./02_codigo_fonte/jv/cam/src/br/clone/IsoDial.java",
+                                          "icon":  "⚡",
+                                          "category":  "Código Java",
+                                          "size":  "3,3 KB",
+                                          "description":  "Código Java — cam/src/br/clone/IsoDial.java (3,3 KB)"
+                                      },
+                                      {
+                                          "name":  "cam/src/br/clone/Limites.java",
+                                          "path":  "./02_codigo_fonte/jv/cam/src/br/clone/Limites.java",
+                                          "icon":  "⚡",
+                                          "category":  "Código Java",
+                                          "size":  "5,5 KB",
+                                          "description":  "Código Java — cam/src/br/clone/Limites.java (5,5 KB)"
+                                      },
+                                      {
+                                          "name":  "cam/src/br/clone/ModoInicial.java",
+                                          "path":  "./02_codigo_fonte/jv/cam/src/br/clone/ModoInicial.java",
+                                          "icon":  "⚡",
+                                          "category":  "Código Java",
+                                          "size":  "358 B",
+                                          "description":  "Código Java — cam/src/br/clone/ModoInicial.java (358 B)"
+                                      },
+                                      {
+                                          "name":  "cam/src/br/clone/ModoOculto.java",
+                                          "path":  "./02_codigo_fonte/jv/cam/src/br/clone/ModoOculto.java",
+                                          "icon":  "⚡",
+                                          "category":  "Código Java",
+                                          "size":  "775 B",
+                                          "description":  "Código Java — cam/src/br/clone/ModoOculto.java (775 B)"
+                                      },
+                                      {
+                                          "name":  "cam/src/br/clone/Monitor.java",
+                                          "path":  "./02_codigo_fonte/jv/cam/src/br/clone/Monitor.java",
+                                          "icon":  "⚡",
+                                          "category":  "Código Java",
+                                          "size":  "7,4 KB",
+                                          "description":  "Código Java — cam/src/br/clone/Monitor.java (7,4 KB)"
+                                      },
+                                      {
+                                          "name":  "cam/src/br/clone/MonitorCalc.java",
+                                          "path":  "./02_codigo_fonte/jv/cam/src/br/clone/MonitorCalc.java",
+                                          "icon":  "⚡",
+                                          "category":  "Código Java",
+                                          "size":  "2,1 KB",
+                                          "description":  "Código Java — cam/src/br/clone/MonitorCalc.java (2,1 KB)"
                                       },
                                       {
                                           "name":  "cam/src/br/clone/Ocultos.java",
                                           "path":  "./02_codigo_fonte/jv/cam/src/br/clone/Ocultos.java",
                                           "icon":  "⚡",
                                           "category":  "Código Java",
-                                          "size":  "5,1 KB",
-                                          "description":  "Código Java — cam/src/br/clone/Ocultos.java (5,1 KB)"
+                                          "size":  "5,2 KB",
+                                          "description":  "Código Java — cam/src/br/clone/Ocultos.java (5,2 KB)"
                                       },
                                       {
                                           "name":  "cam/src/br/clone/PassiveCamDevice.java",
@@ -179,6 +363,14 @@
                                           "category":  "Código Java",
                                           "size":  "6,7 KB",
                                           "description":  "Código Java — cam/src/br/clone/PassiveCamDevice.java (6,7 KB)"
+                                      },
+                                      {
+                                          "name":  "cam/src/br/clone/PreviaTeto.java",
+                                          "path":  "./02_codigo_fonte/jv/cam/src/br/clone/PreviaTeto.java",
+                                          "icon":  "⚡",
+                                          "category":  "Código Java",
+                                          "size":  "2,0 KB",
+                                          "description":  "Código Java — cam/src/br/clone/PreviaTeto.java (2,0 KB)"
                                       },
                                       {
                                           "name":  "cam/src/br/clone/Reapply.java",
@@ -197,12 +389,20 @@
                                           "description":  "Código Java — cam/src/br/clone/Voice.java (12,7 KB)"
                                       },
                                       {
+                                          "name":  "cam/src/br/clone/WbCalc.java",
+                                          "path":  "./02_codigo_fonte/jv/cam/src/br/clone/WbCalc.java",
+                                          "icon":  "⚡",
+                                          "category":  "Código Java",
+                                          "size":  "3,5 KB",
+                                          "description":  "Código Java — cam/src/br/clone/WbCalc.java (3,5 KB)"
+                                      },
+                                      {
                                           "name":  "cam/stubs/br/clone/Caps.java",
                                           "path":  "./02_codigo_fonte/jv/cam/stubs/br/clone/Caps.java",
                                           "icon":  "⚡",
                                           "category":  "Código Java",
-                                          "size":  "236 B",
-                                          "description":  "Código Java — cam/stubs/br/clone/Caps.java (236 B)"
+                                          "size":  "312 B",
+                                          "description":  "Código Java — cam/stubs/br/clone/Caps.java (312 B)"
                                       },
                                       {
                                           "name":  "cam/stubs/br/clone/Raw.java",
@@ -211,6 +411,62 @@
                                           "category":  "Código Java",
                                           "size":  "102 B",
                                           "description":  "Código Java — cam/stubs/br/clone/Raw.java (102 B)"
+                                      },
+                                      {
+                                          "name":  "cam/stubs/com/samsung/android/camera/core2/CamCapability.java",
+                                          "path":  "./02_codigo_fonte/jv/cam/stubs/com/samsung/android/camera/core2/CamCapability.java",
+                                          "icon":  "⚡",
+                                          "category":  "Código Java",
+                                          "size":  "73 B",
+                                          "description":  "Código Java — cam/stubs/com/samsung/android/camera/core2/CamCapability.java (73 B)"
+                                      },
+                                      {
+                                          "name":  "cam/stubs/com/samsung/android/camera/core2/CamDevice.java",
+                                          "path":  "./02_codigo_fonte/jv/cam/stubs/com/samsung/android/camera/core2/CamDevice.java",
+                                          "icon":  "⚡",
+                                          "category":  "Código Java",
+                                          "size":  "3,3 KB",
+                                          "description":  "Código Java — cam/stubs/com/samsung/android/camera/core2/CamDevice.java (3,3 KB)"
+                                      },
+                                      {
+                                          "name":  "cam/stubs/com/samsung/android/camera/core2/CamDeviceRepeatingRequestCnt.java",
+                                          "path":  "./02_codigo_fonte/jv/cam/stubs/com/samsung/android/camera/core2/CamDeviceRepeatingRequestCnt.java",
+                                          "icon":  "⚡",
+                                          "category":  "Código Java",
+                                          "size":  "88 B",
+                                          "description":  "Código Java — cam/stubs/com/samsung/android/camera/core2/CamDeviceRepeatingRequestCnt.java (88 B)"
+                                      },
+                                      {
+                                          "name":  "cam/stubs/com/samsung/android/camera/core2/CamDeviceRepeatingState.java",
+                                          "path":  "./02_codigo_fonte/jv/cam/stubs/com/samsung/android/camera/core2/CamDeviceRepeatingState.java",
+                                          "icon":  "⚡",
+                                          "category":  "Código Java",
+                                          "size":  "138 B",
+                                          "description":  "Código Java — cam/stubs/com/samsung/android/camera/core2/CamDeviceRepeatingState.java (138 B)"
+                                      },
+                                      {
+                                          "name":  "cam/stubs/com/samsung/android/camera/core2/CamDeviceRequestOptions.java",
+                                          "path":  "./02_codigo_fonte/jv/cam/stubs/com/samsung/android/camera/core2/CamDeviceRequestOptions.java",
+                                          "icon":  "⚡",
+                                          "category":  "Código Java",
+                                          "size":  "83 B",
+                                          "description":  "Código Java — cam/stubs/com/samsung/android/camera/core2/CamDeviceRequestOptions.java (83 B)"
+                                      },
+                                      {
+                                          "name":  "cam/stubs/com/samsung/android/camera/core2/container/SessionConfig.java",
+                                          "path":  "./02_codigo_fonte/jv/cam/stubs/com/samsung/android/camera/core2/container/SessionConfig.java",
+                                          "icon":  "⚡",
+                                          "category":  "Código Java",
+                                          "size":  "482 B",
+                                          "description":  "Código Java — cam/stubs/com/samsung/android/camera/core2/container/SessionConfig.java (482 B)"
+                                      },
+                                      {
+                                          "name":  "cam/stubs/com/samsung/android/camera/core2/processor/request/ProcessRequestImpl.java",
+                                          "path":  "./02_codigo_fonte/jv/cam/stubs/com/samsung/android/camera/core2/processor/request/ProcessRequestImpl.java",
+                                          "icon":  "⚡",
+                                          "category":  "Código Java",
+                                          "size":  "129 B",
+                                          "description":  "Código Java — cam/stubs/com/samsung/android/camera/core2/processor/request/ProcessRequestImpl.java (129 B)"
                                       },
                                       {
                                           "name":  "compile.ps1",
@@ -225,8 +481,288 @@
                                           "path":  "./02_codigo_fonte/jv/Fx.java",
                                           "icon":  "⚡",
                                           "category":  "Código Java",
-                                          "size":  "270,2 KB",
-                                          "description":  "Código Java — Fx.java (270,2 KB)"
+                                          "size":  "394,1 KB",
+                                          "description":  "Código Java — Fx.java (394,1 KB)"
+                                      },
+                                      {
+                                          "name":  "Fx.java.antes_barra_reset.java",
+                                          "path":  "./02_codigo_fonte/jv/Fx.java.antes_barra_reset.java",
+                                          "icon":  "⚡",
+                                          "category":  "Código Java",
+                                          "size":  "309,2 KB",
+                                          "description":  "Código Java — Fx.java.antes_barra_reset.java (309,2 KB)"
+                                      },
+                                      {
+                                          "name":  "Fx.java.antes_bracketing.java",
+                                          "path":  "./02_codigo_fonte/jv/Fx.java.antes_bracketing.java",
+                                          "icon":  "⚡",
+                                          "category":  "Código Java",
+                                          "size":  "361,3 KB",
+                                          "description":  "Código Java — Fx.java.antes_bracketing.java (361,3 KB)"
+                                      },
+                                      {
+                                          "name":  "Fx.java.antes_exposicao_longa.java",
+                                          "path":  "./02_codigo_fonte/jv/Fx.java.antes_exposicao_longa.java",
+                                          "icon":  "⚡",
+                                          "category":  "Código Java",
+                                          "size":  "320,0 KB",
+                                          "description":  "Código Java — Fx.java.antes_exposicao_longa.java (320,0 KB)"
+                                      },
+                                      {
+                                          "name":  "Fx.java.antes_fix58.java",
+                                          "path":  "./02_codigo_fonte/jv/Fx.java.antes_fix58.java",
+                                          "icon":  "⚡",
+                                          "category":  "Código Java",
+                                          "size":  "368,2 KB",
+                                          "description":  "Código Java — Fx.java.antes_fix58.java (368,2 KB)"
+                                      },
+                                      {
+                                          "name":  "Fx.java.antes_fix59.java",
+                                          "path":  "./02_codigo_fonte/jv/Fx.java.antes_fix59.java",
+                                          "icon":  "⚡",
+                                          "category":  "Código Java",
+                                          "size":  "370,0 KB",
+                                          "description":  "Código Java — Fx.java.antes_fix59.java (370,0 KB)"
+                                      },
+                                      {
+                                          "name":  "Fx.java.antes_fix60.java",
+                                          "path":  "./02_codigo_fonte/jv/Fx.java.antes_fix60.java",
+                                          "icon":  "⚡",
+                                          "category":  "Código Java",
+                                          "size":  "371,2 KB",
+                                          "description":  "Código Java — Fx.java.antes_fix60.java (371,2 KB)"
+                                      },
+                                      {
+                                          "name":  "Fx.java.antes_fix61.java",
+                                          "path":  "./02_codigo_fonte/jv/Fx.java.antes_fix61.java",
+                                          "icon":  "⚡",
+                                          "category":  "Código Java",
+                                          "size":  "372,5 KB",
+                                          "description":  "Código Java — Fx.java.antes_fix61.java (372,5 KB)"
+                                      },
+                                      {
+                                          "name":  "Fx.java.antes_fix62.java",
+                                          "path":  "./02_codigo_fonte/jv/Fx.java.antes_fix62.java",
+                                          "icon":  "⚡",
+                                          "category":  "Código Java",
+                                          "size":  "372,6 KB",
+                                          "description":  "Código Java — Fx.java.antes_fix62.java (372,6 KB)"
+                                      },
+                                      {
+                                          "name":  "Fx.java.antes_fix63.java",
+                                          "path":  "./02_codigo_fonte/jv/Fx.java.antes_fix63.java",
+                                          "icon":  "⚡",
+                                          "category":  "Código Java",
+                                          "size":  "373,7 KB",
+                                          "description":  "Código Java — Fx.java.antes_fix63.java (373,7 KB)"
+                                      },
+                                      {
+                                          "name":  "Fx.java.antes_fix64.java",
+                                          "path":  "./02_codigo_fonte/jv/Fx.java.antes_fix64.java",
+                                          "icon":  "⚡",
+                                          "category":  "Código Java",
+                                          "size":  "373,5 KB",
+                                          "description":  "Código Java — Fx.java.antes_fix64.java (373,5 KB)"
+                                      },
+                                      {
+                                          "name":  "Fx.java.antes_fix66.java",
+                                          "path":  "./02_codigo_fonte/jv/Fx.java.antes_fix66.java",
+                                          "icon":  "⚡",
+                                          "category":  "Código Java",
+                                          "size":  "375,3 KB",
+                                          "description":  "Código Java — Fx.java.antes_fix66.java (375,3 KB)"
+                                      },
+                                      {
+                                          "name":  "Fx.java.antes_fix67.java",
+                                          "path":  "./02_codigo_fonte/jv/Fx.java.antes_fix67.java",
+                                          "icon":  "⚡",
+                                          "category":  "Código Java",
+                                          "size":  "376,1 KB",
+                                          "description":  "Código Java — Fx.java.antes_fix67.java (376,1 KB)"
+                                      },
+                                      {
+                                          "name":  "Fx.java.antes_fix68.java",
+                                          "path":  "./02_codigo_fonte/jv/Fx.java.antes_fix68.java",
+                                          "icon":  "⚡",
+                                          "category":  "Código Java",
+                                          "size":  "376,5 KB",
+                                          "description":  "Código Java — Fx.java.antes_fix68.java (376,5 KB)"
+                                      },
+                                      {
+                                          "name":  "Fx.java.antes_fix69.java",
+                                          "path":  "./02_codigo_fonte/jv/Fx.java.antes_fix69.java",
+                                          "icon":  "⚡",
+                                          "category":  "Código Java",
+                                          "size":  "377,7 KB",
+                                          "description":  "Código Java — Fx.java.antes_fix69.java (377,7 KB)"
+                                      },
+                                      {
+                                          "name":  "Fx.java.antes_fix70.java",
+                                          "path":  "./02_codigo_fonte/jv/Fx.java.antes_fix70.java",
+                                          "icon":  "⚡",
+                                          "category":  "Código Java",
+                                          "size":  "377,8 KB",
+                                          "description":  "Código Java — Fx.java.antes_fix70.java (377,8 KB)"
+                                      },
+                                      {
+                                          "name":  "Fx.java.antes_fix71.java",
+                                          "path":  "./02_codigo_fonte/jv/Fx.java.antes_fix71.java",
+                                          "icon":  "⚡",
+                                          "category":  "Código Java",
+                                          "size":  "379,5 KB",
+                                          "description":  "Código Java — Fx.java.antes_fix71.java (379,5 KB)"
+                                      },
+                                      {
+                                          "name":  "Fx.java.antes_fix72.java",
+                                          "path":  "./02_codigo_fonte/jv/Fx.java.antes_fix72.java",
+                                          "icon":  "⚡",
+                                          "category":  "Código Java",
+                                          "size":  "379,3 KB",
+                                          "description":  "Código Java — Fx.java.antes_fix72.java (379,3 KB)"
+                                      },
+                                      {
+                                          "name":  "Fx.java.antes_fix73.java",
+                                          "path":  "./02_codigo_fonte/jv/Fx.java.antes_fix73.java",
+                                          "icon":  "⚡",
+                                          "category":  "Código Java",
+                                          "size":  "384,5 KB",
+                                          "description":  "Código Java — Fx.java.antes_fix73.java (384,5 KB)"
+                                      },
+                                      {
+                                          "name":  "Fx.java.antes_fix74.java",
+                                          "path":  "./02_codigo_fonte/jv/Fx.java.antes_fix74.java",
+                                          "icon":  "⚡",
+                                          "category":  "Código Java",
+                                          "size":  "384,7 KB",
+                                          "description":  "Código Java — Fx.java.antes_fix74.java (384,7 KB)"
+                                      },
+                                      {
+                                          "name":  "Fx.java.antes_hsparams.java",
+                                          "path":  "./02_codigo_fonte/jv/Fx.java.antes_hsparams.java",
+                                          "icon":  "⚡",
+                                          "category":  "Código Java",
+                                          "size":  "394,1 KB",
+                                          "description":  "Código Java — Fx.java.antes_hsparams.java (394,1 KB)"
+                                      },
+                                      {
+                                          "name":  "Fx.java.antes_raw_fisica.java",
+                                          "path":  "./02_codigo_fonte/jv/Fx.java.antes_raw_fisica.java",
+                                          "icon":  "⚡",
+                                          "category":  "Código Java",
+                                          "size":  "316,2 KB",
+                                          "description":  "Código Java — Fx.java.antes_raw_fisica.java (316,2 KB)"
+                                      },
+                                      {
+                                          "name":  "Fx.java.antes_raw_frontal.java",
+                                          "path":  "./02_codigo_fonte/jv/Fx.java.antes_raw_frontal.java",
+                                          "icon":  "⚡",
+                                          "category":  "Código Java",
+                                          "size":  "318,8 KB",
+                                          "description":  "Código Java — Fx.java.antes_raw_frontal.java (318,8 KB)"
+                                      },
+                                      {
+                                          "name":  "Fx.java.antes_raw_lentes.java",
+                                          "path":  "./02_codigo_fonte/jv/Fx.java.antes_raw_lentes.java",
+                                          "icon":  "⚡",
+                                          "category":  "Código Java",
+                                          "size":  "320,4 KB",
+                                          "description":  "Código Java — Fx.java.antes_raw_lentes.java (320,4 KB)"
+                                      },
+                                      {
+                                          "name":  "Fx.java.antes_raw_solo.java",
+                                          "path":  "./02_codigo_fonte/jv/Fx.java.antes_raw_solo.java",
+                                          "icon":  "⚡",
+                                          "category":  "Código Java",
+                                          "size":  "315,2 KB",
+                                          "description":  "Código Java — Fx.java.antes_raw_solo.java (315,2 KB)"
+                                      },
+                                      {
+                                          "name":  "Fx.java.antes_raw_umquadro.java",
+                                          "path":  "./02_codigo_fonte/jv/Fx.java.antes_raw_umquadro.java",
+                                          "icon":  "⚡",
+                                          "category":  "Código Java",
+                                          "size":  "319,6 KB",
+                                          "description":  "Código Java — Fx.java.antes_raw_umquadro.java (319,6 KB)"
+                                      },
+                                      {
+                                          "name":  "Fx.java.antes_reset.java",
+                                          "path":  "./02_codigo_fonte/jv/Fx.java.antes_reset.java",
+                                          "icon":  "⚡",
+                                          "category":  "Código Java",
+                                          "size":  "364,3 KB",
+                                          "description":  "Código Java — Fx.java.antes_reset.java (364,3 KB)"
+                                      },
+                                      {
+                                          "name":  "Fx.java.antes_slider_af.java",
+                                          "path":  "./02_codigo_fonte/jv/Fx.java.antes_slider_af.java",
+                                          "icon":  "⚡",
+                                          "category":  "Código Java",
+                                          "size":  "305,3 KB",
+                                          "description":  "Código Java — Fx.java.antes_slider_af.java (305,3 KB)"
+                                      },
+                                      {
+                                          "name":  "Fx.java.antes_wb_frontal.java",
+                                          "path":  "./02_codigo_fonte/jv/Fx.java.antes_wb_frontal.java",
+                                          "icon":  "⚡",
+                                          "category":  "Código Java",
+                                          "size":  "390,3 KB",
+                                          "description":  "Código Java — Fx.java.antes_wb_frontal.java (390,3 KB)"
+                                      },
+                                      {
+                                          "name":  "Fx_prototipo_probar.java",
+                                          "path":  "./02_codigo_fonte/jv/Fx_prototipo_probar.java",
+                                          "icon":  "⚡",
+                                          "category":  "Código Java",
+                                          "size":  "277,8 KB",
+                                          "description":  "Código Java — Fx_prototipo_probar.java (277,8 KB)"
+                                      },
+                                      {
+                                          "name":  "Giro.java.antes_fix59.java",
+                                          "path":  "./02_codigo_fonte/jv/Giro.java.antes_fix59.java",
+                                          "icon":  "⚡",
+                                          "category":  "Código Java",
+                                          "size":  "1,4 KB",
+                                          "description":  "Código Java — Giro.java.antes_fix59.java (1,4 KB)"
+                                      },
+                                      {
+                                          "name":  "IsoDial.java.antes_fix61.java",
+                                          "path":  "./02_codigo_fonte/jv/IsoDial.java.antes_fix61.java",
+                                          "icon":  "⚡",
+                                          "category":  "Código Java",
+                                          "size":  "834 B",
+                                          "description":  "Código Java — IsoDial.java.antes_fix61.java (834 B)"
+                                      },
+                                      {
+                                          "name":  "IsoDial.java.antes_fix64.java",
+                                          "path":  "./02_codigo_fonte/jv/IsoDial.java.antes_fix64.java",
+                                          "icon":  "⚡",
+                                          "category":  "Código Java",
+                                          "size":  "1,2 KB",
+                                          "description":  "Código Java — IsoDial.java.antes_fix64.java (1,2 KB)"
+                                      },
+                                      {
+                                          "name":  "IsoDial.java.antes_fix74.java",
+                                          "path":  "./02_codigo_fonte/jv/IsoDial.java.antes_fix74.java",
+                                          "icon":  "⚡",
+                                          "category":  "Código Java",
+                                          "size":  "1,6 KB",
+                                          "description":  "Código Java — IsoDial.java.antes_fix74.java (1,6 KB)"
+                                      },
+                                      {
+                                          "name":  "Limites.java.antes_fix73.java",
+                                          "path":  "./02_codigo_fonte/jv/Limites.java.antes_fix73.java",
+                                          "icon":  "⚡",
+                                          "category":  "Código Java",
+                                          "size":  "3,4 KB",
+                                          "description":  "Código Java — Limites.java.antes_fix73.java (3,4 KB)"
+                                      },
+                                      {
+                                          "name":  "Limites.java.antes_fix74.java",
+                                          "path":  "./02_codigo_fonte/jv/Limites.java.antes_fix74.java",
+                                          "icon":  "⚡",
+                                          "category":  "Código Java",
+                                          "size":  "4,3 KB",
+                                          "description":  "Código Java — Limites.java.antes_fix74.java (4,3 KB)"
                                       }
                                   ]
                  },

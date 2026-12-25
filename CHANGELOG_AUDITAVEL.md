@@ -1,4 +1,4 @@
-﻿# Changelog Auditável — Projeto Câmera Ultra (`br.camera.ultra`)
+# Changelog Auditável — Projeto Câmera Ultra (`br.camera.ultra`)
 
 **Dispositivo alvo:** Samsung Galaxy S25 Ultra (`SM-S938B`, Android 17 / API 37, sem root)  
 **Pacotes ativos:** `br.camera.ultra` + `br.camera.ultraassistant` (assinados com `clone.jks`)  
@@ -6,7 +6,1625 @@
 
 ---
 
-## v0.13-fix4-fezoom — 23/12/2026 10:07 *(INSTALADO; abre sem erro; correção do congelamento ainda NÃO testada)*
+## 2026-12-25 — Mockups de Interface Visual Canon para o Câmera Ultra (`01_documentacao/mockups/canon_ui/`)
+
+- **Objetivo:** Repaginar os 3 mockups existentes (`mockup_pro_camera.svg`, `mockup_smart_cam_editor.svg`, `mockup_camera_ultra_adaptado.svg`) na identidade visual Canon EOS R-Series (`#000000` OLED, Vermelho `#C4161C`, Ciano `#4AB8FF`, 5 guias coloridas) e propor 2 novas telas + 12 ícones específicos do Câmera Ultra (somente documentação/mockups; nenhum código/APK alterado).
+- **Arquivos criados em `01_documentacao\mockups\canon_ui\`:**
+  - `mockup_01_pro_arcos_canon.svg` (Arcos concêntricos Pro + Grade + BKT)
+  - `mockup_02_smart_burst_editor_canon.svg` (Editor Smart Burst 10 quadros com 5 guias coloridas Canon)
+  - `mockup_03_camera_ultra_canon.svg` (Tela principal Câmera Ultra com barra Pro, mãozinha IS, histograma, Zebra e lentes S25U)
+  - `mockup_04_gravacao_dupla_canon.svg` *(nova tela sugerida)* — Gravação Dupla / Simultânea (2 traseiras ou traseira + frontal, PiP / Dividida / 2 arquivos, 3A espelhado)
+  - `mockup_05_camera_ultra_assistant_canon.svg` *(nova tela sugerida)* — Câmera Ultra Assistant (`br.camera.ultraassistant`) em 5 guias coloridas Canon
+  - `icons/svg/*.svg` e `icons/android-vector/ic_canon_ultra_*.xml` — 12 novos ícones (Arcos, Smart Burst 10Q, Best Shot, Action Shot, Motion Focus, Remover Objetos, Melhor Rosto, PiP, Tela Dividida, 2 Traseiras, Reenquadrar, BKT 7)
+  - `index.html` — Visualizador local das 5 telas e 12 ícones.
+- **Verificação:** 29 arquivos XML/SVG validados com 0 erros.
+
+## 2026-12-25 — Lentes de verdade a 120 quadros/s; no 240 só os zooms que funcionam (fix84 e fix85)
+
+- **Defeitos:**
+  - 4K 120 e 1080p 120 mostravam só 1, 1,5 e a lente atual; o app **fechava** ao entrar neles com o zoom em 0,6x ("There is
+    no selected child button").
+  - Desde a fix78, o 1080p 120 da traseira usava a sessão de alta velocidade, em que **só a câmera principal trabalha**: 3x
+    e 5x eram recorte da 1x. No 240 é assim também, e o 0,6x mostrava a mesma imagem do 1x.
+- **Como se mediu** (`otico_ou_recorte.ps1`): lente física e distância focal que o driver devolve em cada quadro (`cmd
+  media.camera watch`). Na alta velocidade esse dado diz sempre 6,3 mm; ali valeu a imagem (0,6x igual ao 1x a 240).
+
+  | Vídeo traseiro | 0,6x | 1x | 3x | 5x |
+  |---|---|---|---|---|
+  | 4K 30 | 2,2 mm | 6,3 mm | 7,9 mm | 18,6 mm |
+  | 4K 120, 1440p 120, 720p 120 | 2,2 mm | não medido | 7,9 mm | 18,6 mm |
+  | 1080p 120 (fix85, também gravando) | 2,2 mm | não medido | 7,9 mm | 18,6 mm |
+  | 1080p 120 (fix78 a fix84) e 1080p 240 | principal | principal | recorte | recorte |
+
+- **fix84** (`HfrCalc.zoomTodasLentes`, `Fx.vmap`): `seamless-zoom-support=true` nos tamanhos de 120 e 240, para a fileira
+  trazer todas as lentes. Chave: `debug.clone.zoom120 0` volta ao anterior.
+- **fix85** (decisão do Ique: lente ótica no Full HD 120; sem botão onde a lente não funciona):
+  - `HfrCalc.hsMinimo` + `Fx.trim`: a traseira só usa a alta velocidade a partir de 240; a frontal continua desde 120.
+    **Custo:** o 1080p 120 traseiro volta a perder alguns quadros, como antes da fix78 (14 a 53 por clipe de 4 a 10 s,
+    medido na fix77). Chave: `debug.clone.hsmin 120` volta à alta velocidade (sem perdas, só a principal).
+  - `Fx.zoomFila` (chamado em `re\q.smali`, `r`) e `Fx.zoomMinimo` (em `p8\n1.smali`, `b`): no Vídeo traseiro a 240 saem 0,6x,
+    3x e 5x; ficam 1x, 1,5x e 2x; o zoom mínimo é 1x e, ao entrar vindo de 0,6x, 3x ou 5x, volta a 1x. Chave:
+    `debug.clone.zoom240 1` mostra tudo.
+  - Backups: `java_antes\*.antes_zoom120.java` e `*.antes_otico.java`; smali em `smali_patches\smali_otico\`.
+- **Verificado na fix85:** 1080p 240 vindo de 0,6x e 3x, e 720p 240 vindo de 5x: `1* 1.5 2`, sem fechar. Pinça para fechar a
+  240: fica em 1x (no 4K 30 a mesma pinça vai a 0,6x). Teste unitário: 40/40.
+- **Verificado na fix84:** 1080p 120, 4K 120 e 1080p 240 vindos de 0,6x sem fechar. No 4K 120 a mudança não custa quadros: a
+  frio, 20 perdidos em 468 com ela e 22 em 467 sem; quente (estado 2 a 3), 41 a 56 com e 14 a 56 sem. Câmera lenta: 0,6/1/2/3/5x
+  respondem, sem fechar.
+- **Teste de fumaça do Foto (fix85):** traseira 0,6/1/1,5/2/3/5x sem RAW, UW/W/T/ST com RAW, frontal 1x e 1,5x com e sem RAW: os
+  5 controles e os 5 menus abrem; 0 fechamentos. No 2x a leitura da tela é lenta (4 a 7 s) e o teste precisou repetir a leitura; o
+  app desenha no mesmo ritmo do 1x.
+- **Não conferido:** quadros perdidos do 1080p 120 na fix85 (o Ique dispensou medir), trocar de lente durante a gravação a 120
+  e clipes longos. (Na frontal, o 1080p 120 continua abrindo a sessão de alta velocidade: conferido no registro.)
+- **APK:** `04_apks_e_chave\camera_ultra_v013_fix85_lentes_reais.apk` (sha256 `6e3a6897406e25cb…`), instalado e conferido no
+  aparelho; igual a `camera_ultra_atual_instalado.apk` (o anterior, fix82, virou `…antes_fix85.apk`). A fix84 é
+  `camera_ultra_v013_fix84_zoom120.apk` (sha256 `0afa595e22934bf0…`).
+
+## 2026-12-25 — Estabilização digital apagada nos tamanhos em que ela não existe (fix83)
+
+- **Defeito:** no 720p 240 e no 1080p 240 o painel de estabilização mostrava "digital" acesa, mas o toque não fazia nada
+  (esses tamanhos não aceitam estabilização digital, fix79).
+- **Mudança** (`02_codigo_fonte\jv\cam\src\br\clone\Fx.java`; antes em `java_antes\Fx.java.antes_painel240.java`):
+  `digitalApagada` troca o item por uma cópia desabilitada ao montar o painel, e `stab` ignora o toque nela.
+- **Teste no aparelho** (brilho do ícone na captura): antes, 720p 240 com as três opções em 255. Depois, "digital" em 165
+  no 720p 240 e em 174 no 1080p 240, com as outras em 255; toque ignorado (`swVideoStabilization` = 0). No 4K 30 volta
+  acesa: Desligado → 0 e Digital → 1. 0 fechamentos.
+- **APK:** `04_apks_e_chave\camera_ultra_v013_fix83_painel240.apk` (sha256 `8e417cc9293b15ac…`).
+- Chave: `debug.clone.vdis240 1` volta ao comportamento anterior.
+
+## 2026-12-25 — A barra ISO/velocidade/EV/foco/WB não fica mais sumida (fix82)
+
+- **Defeito:** a barra do Foto sumiu uma vez (fix81), depois de minutos atrás de outro app. Cada volta ao app esvazia a
+  camada onde ela fica (`shootingmode.d.g()`), e algumas falhas em recolocá-la ficavam definitivas.
+- **Mudança** (`02_codigo_fonte\jv\cam\src\br\clone\Fx.java`; antes em `java_antes\Fx.java.antes_barrasome.java` e
+  `..._retentativa.java`):
+  - um erro ao posicionar não desliga mais a barra (antes `proMgr = null`), e o que falhou é refeito no passo seguinte;
+  - barra criada sem encaixe aparece (o passo "mostrar" roda pela janela);
+  - erro ao montar a barra: tenta de novo (até 3 vezes, 1 s de intervalo);
+  - um erro no vigia não o para mais;
+  - com o app lento, espera ficar pronto em vez de montar sem ligação.
+- **Teste no aparelho**, cada caso com falha forçada antes e depois (a falha, `debug.clone.probarfalha`, só existiu nas
+  versões de teste e saiu do código):
+  - erro ao posicionar, depois Vídeo → Foto: antes 0/5 controles, depois 5/5;
+  - barra que não encaixa ao ser criada: antes 0/5, depois 5/5;
+  - erro ao criar: antes 0/5, depois 5/5;
+  - erro no vigia, sair do app e voltar: antes 0/5, depois 5/5;
+  - posição que falha uma vez: antes não era reaplicada (registro), depois é;
+  - app lento: antes montava antes de ficar pronto, depois espera (o efeito visível não foi reproduzido).
+  - Versão final: abrir, sair e voltar, Vídeo → Foto, virar a câmera e abrir do zero na frontal: 5/5, sem fechamento.
+  - Teste de fumaça na versão final: traseiras 0,6/1/1,5/2/3/5 sem RAW e UW/W/T/ST com RAW, e frontal 1 e 1,5 com e sem
+    RAW: os 5 controles e os 5 menus de cima abrem; 0 fechamentos, 0 VerifyError.
+- **APK:** `04_apks_e_chave\camera_ultra_v013_fix82_barra_volta.apk` (sha256 `bb30133f9216c319…`), instalado.
+- Sem chave para desligar as correções; `debug.clone.probar=0` continua desligando a barra inteira.
+- **Backups (25/12, passagem de bastão):** o APK também em `04_apks_e_chave\camera_ultra_atual_instalado.apk` (o
+  anterior virou `…antes_fix82.apk`); árvore de build em `02_codigo_fonte\arvore_build_fix82_2026-12-25.zip` (91 MB,
+  sem `build\`); scripts de teste em `05_testes_e_evidencias\scripts_2026-12-25\`; como continuar em
+  `01_documentacao\PASSAGEM_DE_BASTAO.md`.
+
+## 2026-12-25 — Filtros sem o "+" (fix81)
+
+- **Pedido:** tirar o "+" (criar filtro a partir de foto), que neste app não consegue salvar.
+- **Esconder não bastava** (fix80, só o XML): arrastando a lista até o começo, ela parava na posição do "+" e a própria
+  rolagem abria "Selecione a foto para usar como filtro" (`na/p0.onScrollStateChanged`).
+- **Mudança:** `res/layout/filter_menu_sub_filter_list_start_item.xml` com o "+" e o ponto invisíveis;
+  `smali_classes4/na/p0.smali`: parando ali, a lista volta para "Original". Cópias e originais (`.antes_semmais`) em
+  `02_codigo_fonte\smali_patches\`.
+- **Teste no aparelho** (chave "Filtros" do Assistant ligada só para isso): escolher "Quente" e arrastar a lista até o
+  começo. Na fix80 falha (abre o seletor); na fix81 passa nas quatro traseiras (com RAW) e na frontal: volta para
+  "Original" sem abrir nada, sem fechar o app.
+- No fim da lista não há "+"; há um botão de baixar mais filtros, não testado.
+- **APK:** `04_apks_e_chave\camera_ultra_v013_fix81_filtros_sem_mais.apk` (sha256 `74f9e9a741630259…`), instalado.
+- **Teste de fumaça** (barra ISO/SPEED/EV/FOCUS/WB e menus de cima): sem RAW, traseiras 0,6/1/1,5/2/3/5 e frontal 1 e 1,5,
+  tudo abriu, sem fechamento. Um toque meu na barra de cima caiu num aviso de outro app que apareceu na hora; os
+  scripts de teste agora só tocam no alto da tela quando não há aviso visível.
+- **Barra sumida (observada uma vez, não reproduzida):** depois de ~6 min atrás de outro app, a barra ISO/SPEED/EV/
+  FOCUS/WB não apareceu (RAW ligado, 4 traseiras e frontal; menus funcionando). Voltou ao abrir a câmera do zero.
+  Ficou presente (5/5) em: abrir do zero, sair e voltar, trocar de câmera, repetir a sequência do teste, pouca memória,
+  4 min em segundo plano e menus abertos. Por isso os controles **com RAW** ficaram sem teste nessa passada.
+
+## 2026-12-25 — Bracketing de 7 quadros em cena clara (só conferência, fix79)
+
+Passo, obturador e ISO no automático. Todas salvaram 7/7, sem fechar.
+
+| Câmera | 1º quadro (−6 EV) | 4º (+1,5 EV) | 7º (+9 EV), estourado |
+|---|---|---|---|
+| 0,6x | 1/613, ISO 20 | 1/7, 40 | 1,67 s, 646 (97%) |
+| 1x | 1/439, ISO 13 | 1/5, 27 | 1,17 s, 852 (99,9%) |
+| 3x | 1/594, ISO 58 | 1/7, 115 | 1,72 s, 1845 (97%) |
+| 5x (−6,1) | 1/139, ISO 30 | 0,65 s, 61 | 2,06 s, 3462 (99%) |
+| Frontal | 1/963, ISO 25 | 1/11, 50 | 1,06 s, 795 (86%) |
+
+- Degraus medidos (tempo × ISO): 2,4 a 2,6 EV entre vizinhos; 15,0 EV do 1º ao 7º; nenhuma exposição repetida.
+
+## 2026-12-25 — WB manual comparado com a oficial (só medição, fix79)
+
+Sala clara, cena sem cores fortes; média da prévia (só números, captura apagada) e AsShotNeutral dos DNG da oficial.
+
+| | R/G e B/G na prévia: nosso | oficial |
+|---|---|---|
+| Frontal, automático | 1,00 e 1,03 | 1,01 e 1,03 |
+| Frontal, 2300K | 0,38 e 2,57 | 0,13 e 3,26 |
+| Frontal, 10000K | 1,13 e 0,86 | 1,30 e 0,88 |
+| Traseira 1x, automático | 1,22 e 0,81 | 1,18 e 0,83 |
+| Traseira 1x, 2300K | 0,60 e 1,46 | 0,64 e 1,45 |
+| Traseira 1x, 10000K | 1,62 e 0,50 | 1,46 e 0,60 |
+
+- Ganhos (R, B) da frontal: nosso 2300K 1,00 / 3,11 e 10000K 2,44 / 1,28; oficial 1,03 / 2,90 e 2,61 / 1,25.
+- Leitura: a frontal nos extremos muda menos que a oficial; como os ganhos batem e a traseira também, a diferença deve
+  ser a matriz de cor (mantemos a do automático). Não confirmado. Nada mudado no app.
+
+## 2026-12-25 — Troca de zoom e de lente em cena clara (só medição, fix79)
+
+Intervalo entre quadros da camada da prévia (SurfaceFlinger), prévia a 30 fps (mediana 33 ms).
+
+| Caso | Maior intervalo |
+|---|---|
+| Sem RAW, botões 0,6/1/1,5/2/3/5 | 50 a 83 ms, câmera não reabre |
+| Sem RAW, arrastando a régua 0,6x a 2,7x | 50 ms |
+| RAW, UW/W/T/ST | 67 a 566 ms |
+| Oficial no Pro, UW/W/T/ST | 383 a 433 ms (reabre a câmera em cada troca) |
+
+## 2026-12-25 — Zebra em cena clara (só conferência, fix79)
+
+- EV +4 na barra; captura da prévia sem e com "Padrão zebra". Listras nas áreas claras na 0,6x, 1x, 3x, 5x e
+  frontal. Crash 0.
+- O EV vale para todas as câmeras e continua depois de trocar de lente ou virar a câmera. Voltou a 0 no botão
+  "Manual Exposição" do seletor (conferido na traseira e na frontal).
+- Não conferido: celular deitado.
+
+## 2026-12-25 — Modos de medição em cena clara (só conferência, fix79)
+
+Sem RAW, sem toque na prévia (pedido conferido antes de cada foto). Sala iluminada por dentro.
+
+| Câmera | Matriz | Centro | Ponto |
+|---|---|---|---|
+| 0,6x | 200, 1/120 | 200, 1/120 | 250, 1/120 (+0,3 EV) |
+| 1x | 250, 1/180 | 160, 1/120 | 250, 1/120 (+0,6 EV) |
+| 3x | 320, 1/60 | 320, 1/60 | 320, 1/60 (igual) |
+| 5x | 640, 1/60 | 640, 1/60 | 500, 1/60 (−0,4 EV) |
+| Frontal | 200, 1/120 | 200, 1/120 | 200, 1/30 (+2 EV) |
+
+- Pedido da câmera: matriz 2, centro 0, ponto 1. EXIF: 1, 2 e 3. Crash 0.
+- Toque na prévia e troca de modo: o pedido fica "com toque" (+4) até o brilho da cena mudar ou o tempo acabar.
+  A oficial faz a mesma sequência (conferido no logcat dos dois apps). Nada mudado.
+- Numa primeira rodada, sem conferir o pedido, três fotos de matriz saíram com EXIF de ponto; não repetiu.
+
+## 2026-12-25 — Piso de ISO em cena clara (só medição, fix79)
+
+Sala iluminada por dentro. Cada câmera no automático e no ISO mínimo, com a velocidade no automático (EXIF).
+
+| Câmera | Nosso automático | Nosso piso | Diferença | Oficial Pro: automático → piso |
+|---|---|---|---|---|
+| 0,6x | 200, 1/120 | 20, 1/30 | −1,3 EV | (não mediu o automático) → 50, 1/30 |
+| 1x | 200, 1/120 | 12, 1/10 | −0,5 EV | 160, 1/60 → 50, 1/20 (−0,1 EV) |
+| 3x | 320, 1/60 | 50, 1/30 | −1,7 EV | 250, 1/30 → 50, 1/30 (−2,3 EV) |
+| 5x | 500, 1/60 | 32, 1/30 | −3,0 EV | 500, 1/30 → 50, 1/30 (−3,3 EV) |
+| Frontal | 200, 1/30 | 25, 1/15 | −2,0 EV | 250, 1/120 → 50, 1/30 (−0,3 EV) |
+
+- Com RAW: o mesmo quadro (ISO gravado 21, 13, 58, 35 e 25).
+- Conclusão: o escurecimento no piso vem do teto de velocidade, o mesmo da oficial. Nada mudado no app.
+- A oficial estava gravando só DNG no Pro (ajuste que já estava nela).
+
+## 2026-12-25 — fix79: 720p 240 deixa de perder quadros em cena clara (sem estabilização digital)
+
+APK: `04_apks_e_chave\camera_ultra_v013_fix79_720p240.apk` (instalado; sha256 `24ac6d386c92ad99…`, conferido no
+aparelho).
+
+**Causa:** só o 720p 240 pedia estabilização digital à câmera (`swVideoStabilization` = 1, margem 20); 1080p 240 e
+1080p 120 pedem 0. A entrada do 720p 240 usa a mesma tabela do 720p 30
+(`BACK_CAMCORDER_RESOLUTION_FEATURE_MAP_1280X720`), que libera a estabilização.
+
+**Como foi achado** (cena clara, 1x, 3 clipes em cada situação, quadros por segundo)
+- Como estava: 169–171. HDR desligado: 158–174. Estabilização desligada: 229–233, sem perdas depois do 1º segundo.
+
+**Correção**
+- `jv\cam\src\br\clone\HfrCalc.java`: `semEstabDigital(nome)` (nome termina em `_240FPS`). Teste:
+  `testes\HfrCalcTest.java` (22 casos; os dois de 240 falharam antes da regra).
+- `jv\cam\src\br\clone\Fx.java`: `semEstabDigital(Enum)`.
+- `smali te\c0.smali`, `x(ILl9/a2;)Z` ("vdis" do tamanho): chama o gancho no começo. Cópia anterior em
+  `smali_patches\te_c0.smali.antes_estab240.smali`; a nova em `smali_patches\te_c0.smali`.
+- Volta ao comportamento antigo: `debug.clone.vdis240 1` (conferida: o pedido volta a 1).
+
+**Verificado no aparelho**
+- 720p 240 na 1x: 234, 238 e 230 quadros/s (3 clipes de 4 s).
+- 720p 240 em 0,6/1/1,5/2/3/5x (clipes de 2 s): nenhum quadro perdido depois do 1º segundo; o 1º sai a 196–221.
+- Pedido: 4K 30 com estabilização digital, 720p 240 e 1080p 240 sem, e de volta ao 4K 30 com.
+- Tocar em "digital" no painel no 720p 240 ou 1080p 240 não liga, e o ícone segue desligado.
+- A frontal não oferece 240 (vai até 120).
+- Sessão `hs: sessao de alta velocidade 1280x720`; arquivos continuam em HLG.
+- Teste de fumaça do Foto (vale também para a fix78): 14 combinações de lente, frontal e traseira, sem e com RAW; os
+  5 controles e os 5 menus abriram em todas; nenhuma queda.
+
+**Não conferido:** clipes longos (aquecimento), cena escura e Log no 720p 240.
+
+## 2026-12-25 — fix78: 1080p 120 deixa de perder quadros (sessão de alta velocidade)
+
+APK: `04_apks_e_chave\camera_ultra_v013_fix78_1080p120.apk` (instalado; sha256 `87ebc0d7cc5401d6…`, conferido no
+aparelho).
+
+**Causa:** o 1080p 120 usava a sessão normal da câmera, que perde quadros. A sessão de alta velocidade, que o app já
+usava no 240, só valia a partir de 240 quadros/s.
+
+**Correção**
+- `jv\cam\src\br\clone\HfrCalc.java`: `HSMIN_PADRAO = 120` e `altaVelocidade(...)`, a decisão que estava dentro de
+  `Fx.trim`. Teste: `testes\HfrCalcTest.java` (16 casos; o 1080p 120 falhou antes da mudança).
+- `jv\cam\src\br\clone\Fx.java`: `trim` usa `HfrCalc.altaVelocidade`.
+- Volta ao comportamento antigo: `debug.clone.hsmin 240` (ou `debug.clone.hs 0`, que desliga também no 240).
+
+**Antes de mudar (fix77, ligando a sessão pela chave), quadros perdidos depois do 1º segundo, clipes de 4 a 10 s**
+- 1080p 120 na sessão normal: 14, 21 e 30. Na alta velocidade: 0, 0 e 2.
+- Alta velocidade: 0 gravando em 5x, trocando 5x → 1x → 2x, com pausa e retomada, com HDR desligado e em Log;
+  4 ao ligar e desligar a lanterna.
+- Imagem igual à da sessão normal em HDR (HLG 10 bits), SDR e Log (quadro e brilho comparados).
+
+**Verificado na fix78, sem chave de depuração**
+- Log `hs: sessao de alta velocidade 1920x1080` na traseira 1x e 5x e na frontal; 0 quadros perdidos depois do 1º
+  segundo nas três (clipes de 6 s). Sobra uma falha de cerca de 0,1 s no primeiro quadro.
+- 720p 120, 1440p 120 e 4K 120 continuam na sessão normal, como antes.
+- 1080p 240: 231–235 quadros/s (3 clipes).
+
+**Não conferido:** compensação de exposição durante a gravação, clipes longos (aquecimento) e cena escura. O teste de
+fumaça do Foto foi feito na fix79, que inclui estas mudanças.
+
+## 2026-12-25 — Testes de vídeo na fix77: lentes, tamanhos, quadros por segundo e proporções
+
+Só medição, sem mudança no app. Clipes de 2 s por combinação e de 6 s nos altos quadros por segundo; quadros perdidos
+contados pelos intervalos entre quadros (ffprobe). Estado térmico 1–3.
+
+**Traseira (0,6x, 1x, 3x, 5x)**
+- 4K 24/30/60, 1440p 30/60, 1080p 24/30/60 e 720p 24/30/60: sem perdas (1 quadro no 4K 60 da 5x).
+- 8K 24 (0,6x, 1x, 5x): perdas só no começo; nenhuma depois do 1º segundo.
+- 120 quadros, clipes de 6 s, perdidos depois do 1º segundo: 4K 1x 18 de 590; 1440p 0,6x 6 de 598 e 1x 21 de 586;
+  1080p 1x 53 de 557 (aparelho quente, estado 3); 720p 0,6x 4 de 600 e 1x 6 de 597.
+- 1080p 240: 228–233 quadros/s. 720p 240: ver fix77.
+
+**Frontal (1x e 1,5x):** 4K 24/30/60, 1080p 24/30/60/120 e 720p 24/30/60/120 sem perdas depois do 1º segundo
+(em 120: 0 a 1; até 3 no começo).
+
+**Proporções (30 quadros/s)**
+- 4:3 em 4K (3840×2880): perde 2 a 3 quadros no primeiro instante, em todas as lentes; nenhum depois do 1º segundo.
+- 4:3 em 1080p (1920×1440), 1:1 e Full (2336×1080): sem perdas, traseira e frontal.
+
+**Formato:** com HDR ligado os vídeos saem em HLG; o HDR10+ não é oferecido nem pelo nosso app nem pelo oficial
+("Formato de vídeo": HEVC, H.264, alta taxa de bits, HDR e Log).
+
+**Observado, não investigado:** em 4K 120 e 1080p 120 a fileira de zoom mostra só 1, 1,5 e a lente atual (2 ou 5);
+0,6x e 3x não aparecem (igual na fix76). O modo Vídeo da câmera oficial só oferece 30 e 60 quadros em FHD e UHD, então
+não há comparação com ela em 120.
+
+## 2026-12-25 — fix77: vídeo 720p 240 passa a gravar em alta velocidade
+
+APK: `04_apks_e_chave\camera_ultra_v013_fix77_720p240.apk` (instalado; sha256 `19af7bec1e850f88…`, conferido no
+aparelho).
+
+**Causa:** em 720p 240 a prévia saía em 1920×1080 e a gravação em 1280×720. A sessão de alta velocidade exige o mesmo
+tamanho (`Fx.trim`), então a câmera caía na sessão normal (134–142 quadros/s em todas as lentes traseiras).
+
+**Correção**
+- `jv\cam\src\br\clone\HfrCalc.java` (novo, sem Android): só a gravação 1280×720 a 240 fps com prévia 1920×1080
+  passa a prévia para 1280×720. Teste: `testes\HfrCalcTest.java` (8 casos; falhou antes da regra).
+- `jv\cam\src\br\clone\Hfr.java` (novo): lê a resolução de gravação e aplica a regra.
+- `smali_patches\vb_c.smali`: `vb.c.k` (tamanho da prévia) chama o original (`kOrig`) e depois `Hfr.previa`. Backup:
+  `vb_c.smali.antes_hfr720.smali`.
+
+**Verificado no aparelho** (traseira, cena escura, estado térmico 1–3)
+- Log: `hs: sessao de alta velocidade 1280x720`.
+- 1x, clipes de 3–4 s depois do primeiro: 227–239 quadros/s (antes 134–142).
+- 1º clipe depois de escolher o modo: 165–196 quadros/s.
+- Clipes de 2 s por lente: 1x 231,8; 3x 225,6; 5x 223,3; 0,6x 164,9 (era o primeiro clipe).
+- 1080p 240 inalterado: 240 quadros/s depois do 1º segundo.
+- Fumaça do Foto (ISO, SPEED, EV, FOCUS, WB e os 5 menus), sem e com RAW, em todas as lentes traseiras e frontais:
+  tudo abriu, 0 fechamentos, nenhuma prévia alterada no Foto.
+
+**Em aberto:** o 1º clipe. Nele a própria câmera entrega ~176 quadros/s (contados nos buffers do serviço de câmera), e
+não o codificador. HDR, estabilização e parâmetros de sessão foram descartados como causa (o teste com parâmetros de
+sessão foi desfeito). Nos clipes seguintes a estabilização desligada perdeu menos (1 e 9 quadros depois do 1º segundo,
+contra 15 e 42 ligada; poucas amostras).
+
+**Não conferido:** 720p 240 numa cena clara.
+
+## 2026-12-25 — fix76: balanço de branco manual da frontal sem verde/magenta
+
+APK: `04_apks_e_chave\camera_ultra_v013_fix76_wb_frontal.apk` (instalado; sha256 `23f40235bc41c2a4…`).
+
+**Causa:** a frontal ignora o Kelvin da Samsung, então o manual liga o modo de matriz do Android
+(`COLOR_CORRECTION_MODE=0`) e mandava só os ganhos. Sem a matriz, o aparelho aplicava a identidade (cor crua do
+sensor). Medido: automático `[114 30 -16; -4 166 -34; 15 -13 126]/128`, manual `[128 0 0; 0 128 0; 0 0 128]/128`.
+As traseiras usam o Kelvin da Samsung, com matriz calibrada, e não tinham o defeito.
+
+**Correção** (`02_codigo_fonte\jv\cam\src\br\clone\`; cópia anterior em `jv\Fx.java.antes_wb_frontal.java`)
+- `WbCalc.java` (novo, sem Android): Kelvin → cromaticidade do corpo negro → ganhos pelas matrizes de calibração do
+  sensor. Teste: `testes\WbCalcTest.java` (21 casos).
+- `Fx.java`: o manual da frontal leva os ganhos do último automático ao Kelvin pedido e manda junto a matriz de cor
+  desse automático. Se nenhum quadro automático tiver sido visto, usa as matrizes do próprio sensor. Vale para as
+  câmeras frontais 1 e 3.
+
+**Verificado no aparelho** (cena escura):
+- No Kelvin do automático (5300K): manual R 1,899 / B 1,701; automático R 1,899 / B 1,698.
+- JPG sem RAW: 2800K sai azulado (B/G 2,04), automático 1,10, 8000K sai quente (R/G 1,06, B/G 0,99).
+- JPG + DNG com RAW: 3000K → B/G 1,47 e neutro do DNG 0,828 / 1 / 0,374; automático → 1,07 e 0,515 / 1 / 0,558.
+- Frontal 1x e 1,5x (as duas usam a câmera 1). Traseiras UW/W/T/ST: manual com matriz calibrada e volta ao automático.
+- Fumaça (ISO, SPEED, EV, FOCUS, WB e os 5 menus): RAW ligado (UW/W/T/ST, frontal 1/1,5) e desligado
+  (0,6/1/1,5/2/3/5, frontal 1/1,5): tudo abriu, 0 fechamentos.
+
+**Não conferido:** cor numa cena clara e colorida, comparada a olho com a câmera oficial.
+
+## 2026-12-25 — fix75: escadas de bracketing DNG sem quadro repetido; 1,5x grava 35 mm
+
+APK: `04_apks_e_chave\camera_ultra_v013_fix75_bracketing_35mm.apk` (instalado; sha256 `d9c2975a5882a6cd…`,
+conferido no aparelho).
+
+**Antes:** o bracketing mantinha o ISO da medição em todos os quadros e, no limite do sensor, dois quadros saíam com a
+mesma exposição (medido em 24/12: BKT1 e BKT2 a 0,07 EV). O 1,5x gravava "equivalente 34 mm".
+
+**Bracketing** (conforme a seção 4 da lista de prioridades)
+- Passo **Auto** (novo padrão): 3 e 5 quadros de 3 em 3 EV, 7 quadros de 2,5 em 2,5 EV, começando 6 EV abaixo da
+  medição para guardar as altas luzes. Passos manuais (0,5 a 3) continuam centrados. A preferência antiga (2 EV) não é
+  reaproveitada.
+- Os quadros nunca saem do alcance do sensor: se faltar num lado, a escada desliza; se não couber, o alcance é
+  dividido entre eles.
+- Com ISO e obturador em Auto: ISO mínimo do sensor até 1/15 s, depois o dobro, e só então sobe o bastante para não
+  passar de 2 s. Com um valor manual, vale o que foi escolhido.
+- A linha de informação mostra `tempo@ISO` por quadro, em até duas linhas.
+
+**35 mm:** na lente principal, 34 vira 35 no EXIF do JPG (1,5x = 34,5).
+
+**Também:** o log de diagnóstico (`debug.clone.reqlog=1`) passa a registrar os ganhos de cor e a matriz aplicados,
+para investigar o balanço de branco.
+
+**Arquivos:** `BktCalc.java`, `Bkt.java`, `Limites.java`, `Fx.java` (antes: `jv\Bkt.java.antes_escadas.java`,
+`jv\BktCalc.java.antes_escadas.java`, `jv\cam\src\br\clone\*` da fix74). Testes: `BktCalcTest` 56 ok (23 casos novos
+falharam antes), `LimitesTest` 115 ok (3 novos falharam antes); os demais testes de PC passam.
+
+| Testado no aparelho (25/12, sala escura) | Resultado |
+|---|---|
+| Plano de 7 quadros na 1x | 1/60 ISO 12 → 2 s ISO 3200, 2,5 EV entre vizinhos, nenhum repetido |
+| Plano de 5 quadros em 0,6x, 3x, 5x e frontal | começa no ISO mínimo de cada sensor (19, 50, 28, 25), sem repetir |
+| Disparo de 5 quadros na 1x | 5 de 5 DNG salvos; no sensor, 3,0 EV exatos entre os quadros |
+| 1/60 e ISO 100 manuais, 3 quadros | 1/480 · 1/60 · 1/7, centrado no escolhido |
+| EXIF no 1,5x e no 1x | 35 mm e 23 mm |
+
+**Não testado:** disparo de 7 quadros; cena clara (onde a escada Auto encosta no tempo mínimo). **Fora:** a regra de
+gravar todas as exposições num DNG fundido (não há fusão no app).
+
+## 2026-12-25 — fix74: a barra mostra o que o automático escolheu; cada lente tem seu piso de ISO
+
+APK: `04_apks_e_chave\camera_ultra_v013_fix74_barra_auto_piso_iso.apk` (instalado; sha256 `68f1e260288a2c4a…`,
+conferido no aparelho).
+
+**Antes:** em automático a barra dizia só "AUTO" em ISO, velocidade e WB. Sem RAW, o seletor de ISO deixava escolher
+12 na 0,6x, 3x e 5x, mas a foto saía com o piso do sensor; e a conta do tempo automático usava o 12, não o piso.
+
+**A oficial** (modo Pro, mesma cena escura, 25/12): `ISO 3200 A · 1/10s A · WB 4100K A`.
+
+**Correção**
+- ISO e velocidade mostram o passo mais perto do que a prévia está usando (com um deles manual, o que a foto vai
+  levar; com RAW e limites do Auto ligados, já dentro do limite). O WB mostra o Kelvin: a câmera só o entrega pela
+  chave que o app usa (`SemCaptureResult.G`).
+- O texto não pisca: o passo só é reescolhido quando a medida se afasta mais de 5% da que o escolheu (WB: 75 K).
+- O piso do ISO é o do sensor que faz a foto (a câmera informa qual em cada quadro), no primeiro passo que ele
+  aceita: 0,6x 20, 1x e 2x 12, 3x 50, 5x 32, frontal 25. Um ISO 12 escolhido na 1x vale 50 na 3x e volta a 12 na 1x.
+
+**Arquivos:** `Fx.java`, `IsoDial.java`, `Limites.java` (antes: `jv\*.java.antes_fix74.java`); gancho em
+`ge/h.smali` (piso do seletor; antes: `smali_patches\ge_h.smali.antes_iso_piso.smali`). Testes: `IsoDialTest` 48 ok
+(os casos novos falharam antes) e `LimitesTest` 105 ok (9 novos falharam antes).
+
+| Testado no aparelho (25/12, sala escura) | Resultado |
+|---|---|
+| Barra × EXIF no automático: W com RAW, 1x, 3x e frontal | iguais (o passo mais perto) |
+| Velocidade manual 8 s (ISO automático) | barra `ISO 40 · 8s`, foto ISO 40 e 8 s |
+| Valores em todas as lentes, com e sem RAW e na frontal, cena parada | nenhum troca-troca (20 s na W) |
+| ISO no mínimo sem RAW: 0,6x, 1x, 2x, 3x, 5x e frontal | 20, 12, 12, 50, 32 e 25, iguais no EXIF |
+| ISO no mínimo com RAW: UW, W, T, ST | seletor 20, 12, 50, 32; o arquivo sai 21, 13, 58 e 35 |
+| ISO 12 escolhido na 1x, depois 3x e volta | barra e foto 50 na 3x; 12 de novo na 1x |
+| Teste de fumaça (ISO, SPEED, EV, FOCUS, WB), com e sem RAW, traseiras e frontal | tudo ok, 0 fechamentos |
+
+**Observações:** na mesma cena a oficial no Pro escolheu 1/10 com ISO 3200 e o nosso Foto 1/20 com ISO 6400: é o
+automático do modo Foto, não alterado. **Não testado:** cena clara (onde o piso muda a exposição da velocidade
+automática) e flash.
+
+## 2026-12-25 — fix73: com ISO manual, o obturador automático passa de 1/30, igual à câmera oficial
+
+APK: `04_apks_e_chave\camera_ultra_v013_fix73_iso_auto.apk` (instalado; sha256 `b481eef9b5b06238…`, conferido no
+aparelho).
+
+**Causa:** no manual do Foto, com só o ISO escolhido, o tempo automático parava em 1/30 (`Fx.manualExp`).
+
+**O que a oficial faz** (modo Pro, medido no aparelho em 25/12, sala com meia-luz): com ISO travado baixo o
+automático vai até **1/10 na 1x** (ISO 50, 100 e 200 → 1/10; 400 → 1/20; 800 → 1/45), **1/15 na frontal** e **1/30
+em UW, T e ST**.
+
+**Correção:** `Limites.tetoAuto` (teto por lente) e `Limites.tempoAuto`, usados na prévia e na foto. O prazo do
+disparo passa a somar a folga dos quadros lentos também no ISO manual.
+
+**Arquivos:** `Limites.java`, `Fx.java` (antes: `jv\Fx.java.antes_fix73.java`, `jv\Limites.java.antes_fix73.java`);
+teste `testes\LimitesTest.java`, 96 ok (os 7 casos novos da principal e da frontal falharam antes da correção).
+
+| Testado no aparelho (25/12, meia-luz, ISO no mínimo do seletor) | Resultado (EXIF da foto) |
+|---|---|
+| Sem RAW: 1x, 1,5x, 2x | 1/10 |
+| Sem RAW: 0,6x, 3x, 5x | 1/30 (ISO real 20, 50 e 32: o piso de cada lente) |
+| Com RAW: W | 1/10 no JPG e no DNG; a prévia fica em 1/15 com ISO 1,5x maior |
+| Com RAW: UW, T, ST | 1/30 |
+| Frontal 1x e 1,5x (sem RAW); frontal com RAW | 1/15 |
+| 1x sem RAW, ISO 6400 | 1/12: abaixo do teto a compensação segue normal |
+| Teste de fumaça (ISO, SPEED, EV, FOCUS, WB), com e sem RAW, traseiras e frontal | tudo abre, nenhum fechamento |
+
+**Não testado:** cena clara (o automático fica acima do teto, como antes). O modo Pro escondido não foi alterado
+(continua em 1/30).
+
+## 2026-12-24 — fix72: limites do Auto (velocidade mínima e ISO máximo) com mais opções, também com RAW
+
+APK: `04_apks_e_chave\camera_ultra_v013_fix72_limites.apk` (instalado; sha256 `fb9cefd07a5c…`, conferido no
+aparelho). Camera Assistant: `04_apks_e_chave\assistente_ultra_limites.apk` (instalado, conferido por sha256; mesmo
+certificado do anterior).
+
+**O que muda**
+- Assistant > "Controles avançad. do modo Foto": velocidade mínima de 1/1000 a 1/4 e ISO máximo de 50 a 6400.
+- Vale em todos os modos e câmeras, menos no Noturno (os dois) e no Hyperlapse (o tempo).
+- Com RAW o aparelho ignora as chaves de limite: a foto (um quadro) passa a aplicar o limite sozinha, partindo da
+  exposição da prévia. Só na traseira e com o flash desligado ou em lanterna.
+- Frontal: o aparelho ignora as duas chaves; a velocidade mínima vai pela faixa de fps (1/15, 1/30, 1/60).
+
+**Arquivos:** `jv\cam\src\br\clone\Limites.java` (novo; teste `testes\LimitesTest.java`, 80 ok), `Fx.java` (antes:
+`jv\Fx.java.antes_fix72.java`), `sd\i.smali` e `ac\a.smali` (antes: `smali_patches\*.antes_limites.smali`),
+Assistant `res\values\arrays.xml` (antes: `smali_patches\uast_arrays.xml.antes_limites.xml`).
+**Chaves de teste:** `debug.clone.limites=0` desliga; `debug.clone.isolimite` e `debug.clone.tempolimite` (ms) forçam
+valores.
+
+| Testado no aparelho (24/12, noite, pouca luz, fotos de 12 MP) | Resultado |
+|---|---|
+| Sem RAW, ISO 400 + 1/120, as 6 traseiras (0,6 a 5x) | foto: ISO 400 e 1/120 |
+| Com RAW, ISO 400 + 1/120, UW / W / T / ST | foto em 1/120; JPG e DNG gravam ISO 425 a 461; a prévia não mostra o limite |
+| Com RAW, só ISO 400 (1x) | ISO 444; o tempo sobe para 1/15 |
+| Com RAW, só 1/30 (1x) | 1/30 e ISO 3548: o manual com RAW para em 3200, a foto sai mais escura que a prévia |
+| Frontal, pedindo 1/30 e 1/120 | 1/30 e 1/60 (o mais rápido que ela aceita); ISO 8000 e 16000 |
+| Valores escolhidos pelo Assistant (400 + 1/120) | obedecidos (com RAW na 1x; sem RAW na 1x e 3x); em "Nenhum" para de limitar |
+| Vídeo, 6 traseiras e frontal | **ignora os limites** (vídeos gravados com e sem limite: brilho 28,5 e 28,6) |
+| Noturno | limites desligados |
+| Teste de fumaça (ISO, SPEED, EV, FOCUS, WB), todas as lentes, com e sem RAW | tudo abre, nenhum fechamento |
+
+**Não dá, pelo que foi medido:** ISO mínimo e velocidade máxima (não há chave; só no manual, perdendo o HDR); ISO
+máximo na frontal (a foto dela sai com a exposição da prévia, diga o pedido o que disser); limites no vídeo.
+
+**Não testado:** flash automático/ligado junto com limite; resolução de 24 MP (o próprio Assistant avisa que os limites
+valem só em 12 MP). O bracketing DNG não usa os limites.
+
+---
+
+## 2026-12-24 — fix71: a barra ISO/velocidade/EV/foco/WB voltava a fechar o app (defeito do fix70)
+
+APK: `04_apks_e_chave\camera_ultra_v013_fix71_barra_pro.apk` (instalado; sha256 `ee93e297250f…`, conferido no
+aparelho).
+
+**Defeito:** no fix70, tocar em qualquer controle da barra do Foto fechava o app (`NullPointerException` em
+`xd.p0.x2`). Os dois "voltou para a tela inicial" anotados durante os testes do fix70 eram esse fechamento.
+**Causa:** ao esconder o Pro, o app perdeu o registro do modo 3; a barra pede o comando desse modo ao montar
+(`probar: motor falhou — There is no command id corresponding to the shooting mode id : 3`) e ficava pela metade.
+**Correção:** novo `ModoOculto.java` (teste `testes\ModoOcultoTest.java`, 12 ok; antes da correção, 2 falhas): o Pro
+escondido continua registrado, só desligado e fora do "Mais". `Fx.modeAttr` usa essa classe (antes:
+`jv\Fx.java.antes_fix71.java`).
+
+| Testado no aparelho (24/12, ~22h) | Resultado |
+|---|---|
+| ISO, velocidade, EV, foco e WB abrem: RAW em UW / W / T / ST; sem RAW em 0,6 / 1 / 1,5 / 2 / 3 / 5x; frontal | todos |
+| ISO manual e volta ao automático: UW, W, T, ST, frontal e 1x sem RAW | ok |
+| Menus Flash, Temporizador, Proporção, Medição e Monitor | abrem |
+| Pro escondido: "Mais" e pedido de abrir no Pro | não aparece; abre o Foto |
+| Foto na 1x com RAW | salvou `20261224_HORA` .jpg e .dng |
+| Fechamentos do app no registro | nenhum |
+
+Visto no teste, sem relação com o defeito (está assim desde antes): com ISO manual e velocidade automática, o obturador
+automático para em 1/30, então em pouca luz a prévia escurece muito (ISO 40). Anotado na lista.
+
+Teste de fumaça novo, para rodar depois de cada build: `02_codigo_fonte\testes\fumaca_barra.ps1` (ainda não rodado
+desta forma; os passos dele foram os usados acima).
+
+---
+
+## 2026-12-24 — fix70: zebra e false color no Foto, modo Pro escondido, ícone do histograma
+
+**Atenção: este build fecha o app ao tocar na barra ISO/velocidade/EV/foco/WB (corrigido no fix71).**
+
+APK: `04_apks_e_chave\camera_ultra_v013_fix70_monitor_sem_pro.apk` (sha256 `23399e80cd38…`,
+conferido contra o APK puxado do aparelho).
+
+**Por que o efeito não aparecia:** a câmera da Samsung só desenha zebra e false color na câmera separada que o app
+oficial abre no Pro. O nosso app abre a câmera traseira geral: o pedido leva `exposureMonitorMode=2` (visto no
+`dumpsys media.camera`) e nada é desenhado. Agora o **app desenha por cima da prévia**, sem tocar na captura.
+
+Java: novos `Monitor.java`, `MonitorCalc.java` (testes `testes\MonitorCalcTest.java`, 47 ok) e `ModoInicial.java`
+(`testes\ModoInicialTest.java`, 8 ok). `Fx.java`: ícone do monitor na Foto, escolha e nível lidos do menu do Pro,
+Pro na lista de modos ocultos, `boot` usa o `ModoInicial`, botão BKT DNG desceu (cobria a engrenagem).
+`Ocultos.java`: chave "Modo Pro". `Histo.java`: ícone fechado. Antes: `jv\Fx.java.antes_fix70.java`.
+Smali: `vc/r0.smali` e `vc/k0.smali` (o Foto conta como Pro ao salvar e ler o monitor; antes
+`smali_patches\vc_r0.smali.antes_monitor.smali` e `vc_k0.smali.antes_monitor.smali`); `p8/p.smali`, `H(II)` avisa o
+desenho quando o menu muda (antes `smali_patches\p8_p.smali.antes_monitor.smali`; cópia `smali_patches\p8_p.smali`).
+Desligar o desenho e o ícone: `debug.clone.monitor=0`. Voltar o Pro: "Ícones e modos" → "Modo Pro".
+
+- **False color:** faixas da legenda da Samsung; cores iguais às que a oficial mostra na tela (medidas na captura
+  dela). Verde e amarelo saem um pouco diferentes. **Zebra:** listras brancas e pretas, nível de 70 a 100 do menu.
+- **Histograma (defeito do fix69):** o ícone ficava invisível ao abrir o app até o primeiro toque. Corrigido.
+
+| Testado no aparelho | Resultado |
+|---|---|
+| False color, traseira sem RAW: 0,6 / 1 / 1,5 / 2 / 3 / 5x | aparece em todos |
+| False color, RAW: UW / W / T / ST | aparece em todas |
+| Frontal | aparece, alinhado com a prévia (não espelhado) |
+| Zebra na 1x | igual à oficial (comparado na tela) |
+| "Desativado" no menu | prévia normal |
+| Toque na prévia com efeito | anel de foco e ajuste de exposição aparecem por cima |
+| Vídeo / volta ao Foto | sem efeito no vídeo; volta no Foto |
+| Galeria e volta / abrir o app com a escolha salva | efeito aparece |
+| Foto tirada com false color | sem as cores (20261224_HORA .jpg/.dng) |
+| Pro com a chave ligada | funciona, com a legenda do próprio app (uma só) |
+| Modo Pro escondido | não está em "Mais"; pedir o Pro na abertura abre o Foto, sem crash |
+| Chave "Modo Pro" ligada e desligada | o Pro aparece e some após reiniciar |
+| Ícone do histograma | visível ao abrir; abre e fecha |
+
+**Não testado:** zebra nas outras lentes e na frontal (cena escura); celular deitado; consumo e aquecimento com o
+efeito ligado; reabertura com "modo salvo = Pro" (só no teste de unidade: o app já não abre um modo escondido).
+**Ficou de fora:** as "predefinições salvas" do Pro não existem no Foto.
+
+---
+
+## 2026-12-24 — fix69: histograma no modo Foto
+
+APK: `04_apks_e_chave\camera_ultra_v013_fix69_histograma.apk` (é o que foi instalado; sha256 `6d58340b3d2f…`, conferido
+contra o APK puxado do aparelho).
+Java: novo `Histo.java`; `HistoCalc.giroDaTela` (testes em `testes\HistoCalcTest.java`, 46 ok); `Fx.dualPhysSession` chama
+`Histo.pedido` e `findEngine`/`prop` passaram a ser do pacote (antes: `jv\Fx.java.antes_fix69.java`).
+Smali: `v8/w.smali`, `isEnabled()` (antes: `smali_patches\v8_w.smali.antes_histograma.smali`; cópia: `smali_patches\v8_w.smali`).
+Desligar: `debug.clone.histo=0`.
+
+- **O que faz:** o histograma do Pro aparece no Foto, no canto de cima à direita, no mesmo lugar do Pro. Um toque abre e
+  fecha. Começa fechado, lembra a escolha e não abre sozinho por 3 s como no Pro.
+- **Defeito achado no teste:** ao trocar traseira/frontal o quadro congelava. O app desfaz o envio dos quadros na sessão
+  nova e o motor continuava marcado como ligado. Agora os dois são conferidos a cada sessão.
+
+| Testado no aparelho | Resultado |
+|---|---|
+| Traseiras com RAW: UW, W, T, ST | atualiza depois de cada troca |
+| Sem RAW: 0,6x, 1x, 3x, 5x | atualiza |
+| Frontal e volta, duas vezes | atualiza |
+| Vídeo e volta | some no Vídeo (motor desligado) e volta |
+| Tocar para fechar e abrir | fecha (motor desligado) e reabre com desenho |
+| Fechar o app e abrir de novo | volta como estava (aberto e fechado) |
+| Foto com o quadro aberto e RAW ligado | salvou JPG e DNG, sem crash, segue atualizando |
+| Modo Pro | o histograma dele continua funcionando |
+
+Não conferido: o giro com o celular deitado (precisa virar o aparelho).
+
+---
+
+## 2026-12-24 — fix68: modos de medição (pontual, matricial, centro ponderada) no modo Foto
+
+APK: `04_apks_e_chave\camera_ultra_v013_fix68_medicao.apk` (o instalado naquele momento, copiado do aparelho; sha256
+`4d1c574e7f6d540b…`). Inclui as anteriores. Leva também duas classes sem nenhuma chamada: `Medicao` (sobra da
+primeira tentativa) e `HistoCalc` (começo do histograma).
+Java: `Fx.fotoFerramentas` (ícone na barra da Foto) e `Fx.modoMedicao` (antes: `jv\Fx.java.antes_fix68.java`).
+`Medicao.java` e `testes\MedicaoTest.java` ficaram sem uso e foram renomeados para `.sem_uso`.
+Smali: `vc/r0.smali` e `vc/k0.smali`, uma chamada em cada (cópias em `smali_patches\vc_r0.smali` e `vc_k0.smali`;
+antes: `vc_r0.smali.antes_medicao.smali` e `vc_k0.smali.antes_medicao.smali`).
+Desligar o ícone: `debug.clone.medicao=0`.
+
+- **Pedido:** modos de medição no Foto (seção 2 da lista de prioridades).
+- **Causa de não funcionar só com o ícone:** o app salvava e lia a escolha (`EXPOSURE_METERING`) apenas no modo Pro.
+- **Correção:** nesses dois pontos o Foto conta como Pro. O próprio app passa a pôr
+  `samsung.android.control.meteringMode` na prévia e na foto.
+
+| Testado no aparelho | Resultado |
+|---|---|
+| Pedido da prévia, sem toque, 0,6x, 1x, 3x, 5x e frontal | pontual 1, matricial 2, centro 0 |
+| Depois de tocar na tela, nas mesmas | 5, 6 e 4 |
+| EXIF da foto sem toque, nas mesmas | pontual 3, matricial 1 (a Samsung grava "média"), centro 2 |
+| EXIF da foto com toque (matricial) | 3 (mede no ponto tocado) |
+| Com RAW ligado, só na 1x, JPG | centro 2, pontual 3, matricial 1 |
+| Escolher pontual, forçar o fechamento do app e abrir de novo (1x) | a prévia volta em pontual |
+
+Não conferido: diferença visível de exposição entre os modos (a cena estava escura e as três fotos com RAW saíram
+iguais) e o campo de medição dentro do DNG.
+
+Um alarme falso no meio do teste: o roteiro tocava na tela antes de fotografar, e por isso todas as fotos saíam como
+pontual.
+
+---
+
+## 2026-12-24 — fix67: ícone da Foto em movimento ficava ligado depois que o RAW a desligava
+
+APK: `04_apks_e_chave\camera_ultra_v013_fix67_icone_movimento.apk` (instalado; o do aparelho é idêntico, sha256
+`a7e74c54c860afc5…`). Inclui as anteriores.
+Java: `Fx.movimentoDesligado` (antes: `jv\Fx.java.antes_fix67.java`). Smali: `br/clone/Caps.smali`, uma chamada
+(cópia em `smali_patches\Caps.smali`, antes: `Caps.smali.antes_icone_movimento.smali`).
+
+- **Defeito:** ligar o RAW com a Foto em movimento ligada desligava a função (a foto saía sem vídeo), mas o ícone
+  continuava amarelo.
+- **Causa:** o app grava o "desligado" direto na preferência, sem avisar a barra.
+- **Correção:** ao desligar, o ícone também é atualizado.
+
+| Testado no aparelho | Resultado |
+|---|---|
+| Ligar Foto em movimento, ligar o RAW (traseira) | antes: ícone continua amarelo; depois: ícone desligado |
+| O mesmo saindo dos zooms 0,6x, 1x, 3x e 5x | ícone desligado, RAW volta, sem erro na tela |
+| O mesmo na frontal | ícone desligado |
+| Sentido contrário (ligar Foto em movimento com o RAW ligado) | o RAW desliga e o ícone dele acompanha |
+
+Visto uma única vez, sem causa conhecida: "Erro na câmera" na primeira abertura depois de instalar o fix67, durante
+essa troca. Não voltou em 3 reinstalações e mais de 10 repetições.
+
+---
+
+## 2026-12-24 — fix66: enquadramento automático derrubava a câmera com o vídeo HDR ligado
+
+APK: `04_apks_e_chave\camera_ultra_v013_fix66_enquadra.apk` (instalado; o do aparelho é idêntico, sha256
+`9665853c1b153dd2…`). Inclui as fix64 e fix65.
+Java: novo `DimExtra.java`; `Fx.dimExtra` (antes: `jv\Fx.java.antes_fix66.java`). Smali: `vc/r.smali` (`DimController`,
+método `h`; cópia em `smali_patches\vc_r.smali`, antes: `vc_r.smali.antes_dim_enquadra.smali`), uma chamada.
+Teste: `testes\DimExtraTest.java` (4 ok).
+
+- **Defeito:** no vídeo, tocar em "Enquadramento automático" mostrava "Erro na câmera" e o app fechava. O botão só
+  aparece com a chave ligada em "Ícones e modos" do Assistente (estava ligada).
+- **Causa:** com o vídeo HDR (HLG, 10 bits) ligado, o aparelho recusa a configuração da câmera (registro do
+  sistema: `Feature Port <=> XML Port Not matching`, `configureStreams ... -19`). O app já desliga sozinho várias
+  opções quando o enquadramento liga (HDR10+, super estável, gravação dupla e outras), mas não o HDR (HLG).
+- **Correção:** o enquadramento também desliga e esmaece o HDR, pelo mecanismo do próprio app; ao desligar o
+  enquadramento o HDR volta como estava.
+- A câmera oficial deste aparelho não oferece enquadramento automático no vídeo (barra, painel rápido e
+  configurações conferidos), então não há comportamento oficial para copiar.
+
+| Testado no aparelho | Resultado |
+|---|---|
+| Traseira, HDR ligado, ligar o enquadramento | antes: erro e o app fecha; depois: liga, HDR desliga, volta ao desligar |
+| Frontal, o mesmo | liga sem erro, HDR volta ao desligar |
+| Gravar com o enquadramento ligado | frontal e traseira gravaram o arquivo (FHD 30), sem falha |
+| Reabrir o app depois | abre no vídeo sem erro; enquadramento desligado e HDR ligado |
+| Tocar no HDR esmaecido | nada muda, sem erro |
+
+Não testado: se o enquadramento acompanha bem uma pessoa (a gravação foi só da cena parada).
+
+---
+
+## 2026-12-24 — fix65: pinça de zoom no vídeo da frontal
+
+APK: `04_apks_e_chave\camera_ultra_v013_fix65_pinca.apk` (instalado; o do aparelho é idêntico, sha256
+`71db3d9aa93b1143…`). Inclui a fix64.
+Smali: `re/q.smali` (`VideoZoomController.isZoomAvailable`; cópia em `smali_patches\re_q.smali`, antes:
+`re_q.smali.antes_pinca_frontal.smali`), três instruções com `Caps.frontSkip`, a mesma chave que já libera os botões.
+
+- **Defeito:** no vídeo com a frontal a pinça mostrava o aviso de zoom restrito e não fazia nada, embora 1x/1,5x
+  funcionassem. O app recusa de propósito a pinça na frontal fora da gravação simultânea.
+- **Correção:** com o zoom livre da frontal ligado, a recusa é pulada.
+
+A pinça foi simulada no aparelho com dois dedos (`sendevent` é negado neste Android; o programa de teste fica fora do
+app e foi apagado do celular).
+
+| Testado no aparelho | Resultado |
+|---|---|
+| Vídeo frontal, parado | antes: aviso e nada; depois: até 3,4x (o pedido da câmera levou `zoomRatio` 3,41) e volta a 1x |
+| Vídeo frontal, gravando | 1x → 2,1x, gravou o arquivo, sem aviso nem falha |
+| Vídeo traseiro | 1,1x → 5,1x e volta, como antes |
+| Foto frontal | 1x → 2,1x e volta, como antes |
+
+---
+
+## 2026-12-24 — fix64: o topo do seletor de ISO acompanha a câmera e o RAW
+
+APK: `04_apks_e_chave\camera_ultra_v013_fix64_iso.apk` (instalado; o do aparelho é idêntico, sha256
+`19f17784844085859…`). Inclui a fix63.
+Arquivos: `Fx.java` (antes: `jv\Fx.java.antes_fix64.java`), `IsoDial.java` (antes: `jv\IsoDial.java.antes_fix64.java`),
+teste `testes\IsoDialTest.java`. Sem mudança em smali.
+
+- **Defeito:** o app calcula o topo do seletor uma vez, ao montar a barra. Ligar ou desligar o RAW, ou trocar para a
+  frontal, não mudava o topo (abria com RAW desligado → 6400 também com RAW; abria com RAW → 3200 depois de desligar).
+- **Correção:** quando mudam câmera, lente do RAW ou RAW, o cálculo e os rótulos do seletor são refeitos. Um ISO já
+  escolhido acima do topo novo desce para o topo.
+
+| Testado no aparelho (topo lido no seletor) | Resultado |
+|---|---|
+| Sem RAW: 0,6x, 1x, 3x, 5x | 6400 em todas |
+| Com RAW: 0,6x, 1x, 3x, 5x | 3200 em todas |
+| Frontal, sem e com RAW | 3200 |
+| Abrir o app do zero com RAW ligado / desligado | 3200 / 6400, e acompanha ao alternar |
+| 6400 escolhido sem RAW e depois ligar o RAW | o valor e o topo passam a 3200 |
+| Com RAW: 3200 na 1x, ir para a 5x e voltar | 5x em AUTO; a 1x volta com 3200 |
+| `IsoDialTest` | 25 ok |
+
+Observação (não mudada): com RAW, a 1x grava no arquivo cerca de 11% a mais de ISO que o escolhido (800 → 887,
+3200 → 3548). O pedido da foto leva o valor exato; sem RAW, 800 grava 800.
+
+---
+
+## 2026-12-24 — fix63: tocar na tela e trocar de lente com RAW ligado não derruba mais a câmera
+
+APK: `04_apks_e_chave\camera_ultra_v013_fix63_troca.apk` (instalado; o do aparelho é idêntico, sha256
+`74ef8c29d9b611fb…`). Inclui a fix62.
+Arquivos: `Fx.java` (antes: `jv\Fx.java.antes_fix63.java`), novo `BuildersVelhos.java`, teste
+`testes\BuildersVelhosTest.java`. Smali: `core2/maker/MakerBase.smali` (cópia em `smali_patches\maker_MakerBase.smali`,
+antes: `maker_MakerBase.smali.antes_builders.smali`), um gancho no começo de `createRequestBuilder`.
+
+- **Defeito** (também na fix61, 5 de 5): com RAW ligado, tocar na prévia para focar e depois trocar de lente dava
+  `buildCaptureRequest fail - builder(usage 0) is null`, o motor entrava em `SHUTDOWN` e nada mais disparava até reabrir
+  o app. Sem o toque não acontecia (com ou sem foto antes).
+- **Causa:** a troca de lente apagava na hora os pedidos guardados pelos makers ("builders"), antes de a fila do motor
+  aplicar o ajuste pendente do toque.
+- **Correção:** a troca só marca; cada maker apaga os seus quando é religado e cria o primeiro builder novo.
+
+| Testado no aparelho, sempre tocando na tela antes | Resultado |
+|---|---|
+| Foto: 1x→0,6x→5x→3x→1x→frontal→1x, RAW desliga e liga | foto em todas (com DNG quando RAW), 0 falhas |
+| Vídeo: estabilização digital liga, desliga e liga | 0 falhas, gravou nas três |
+| Gravação simultânea: janela 5x, frontal, 3x; principal 0,6x, 1x | 0 falhas, 2 vídeos em cada |
+| Timelapse: 5x nativa e volta à 1x | 0 falhas, gravou nas duas |
+| `BuildersVelhosTest` | 7 ok |
+
+---
+
+## 2026-12-24 — fix62: velocidade/ISO manual no Foto sem RAW saem certos até 1 s
+
+APK: `04_apks_e_chave\camera_ultra_v013_fix62_tempo.apk` (sha256 `78e3b0f0cea4b06a…`; a fix63 já o inclui).
+Arquivos: `Fx.java` (antes: `jv\Fx.java.antes_fix62.java`), novo `PreviaTeto.java`, teste `testes\PreviaTetoTest.java`.
+Smali: `x8/y.smali` (cópia em `smali_patches\x8_y.smali`, antes: `x8_y.antes_esperazsl.smali`), um gancho em
+`beforeExecute`.
+
+- **Causa** (medida com `dumpsys media.camera` e log do driver): sem RAW, o app da Samsung faz a foto com quadros já
+  guardados da prévia (ZSL, sensor em HDR). O tempo escrito no pedido da foto é ignorado; vale o da prévia. **O EXIF
+  podia mostrar o valor pedido enquanto a imagem tinha a exposição da prévia** — os testes antigos sem RAW feitos só por
+  EXIF não valem.
+- **Correção:**
+  - A prévia passa a expor o tempo pedido: até 1 s sem RAW (e na frontal, mesmo com RAW). Na traseira com RAW continua
+    em 66 ms.
+  - Ao apertar o disparo logo depois de mudar tempo ou ISO, o app espera a prévia ter 8 quadros novos (a espera roda na
+    fila do motor, não trava a tela).
+  - Os pedidos que o motor espera ganham mais tempo quando cada quadro é longo (antes aparecia
+    `Blocking request timeout`).
+  - Na frontal com RAW o DNG saía com 66 ms quando o pedido era 500 ms; agora sai com o tempo pedido.
+
+| Medido (ISO 100) | Resultado |
+|---|---|
+| Sem RAW, 0,5 s: 0,6x, 1x, 3x, 5x, frontal | prévia em 0,5 s, EXIF 0,4998 s, claridade igual entre fotos, 3–4 s por foto |
+| Sem RAW, 1 s: 1x | prévia 1 s, EXIF 0,9996 s, 5,6–10,5 s por foto |
+| Sem RAW, 1 s apertando logo após mudar: 0,6x, 1x, 3x, 5x, frontal | certo, com espera de 5,8–7,7 s (8–13 s no total) |
+| Seletor de velocidade do próprio app (1x, sem RAW): 0,5 s e 1 s | EXIF 0,5 s e 0,9996 s |
+| Com RAW, 0,5 s: 0,6x, 1x, 3x, 5x | prévia 66 ms, EXIF 0,5 s, ~2 s, JPG + DNG |
+| Com RAW, 1 s: frontal | DNG com 0,9996 s |
+| Foto automática com RAW ligado e desligado | 1/30, sem espera, como antes |
+| `PreviaTetoTest` | 20 ok |
+
+- **Ainda não resolvido: acima de 1 s sem RAW.** Pedindo 2 s, a foto sai com 1 s e ISO 200 (mesma claridade, mas não é
+  2 s).
+- **Visto uma vez, sem repetir:** na 0,6x, 1 foto em ~13 apertando logo após mudar saiu no automático (o log dessa foto
+  não foi salvo).
+- `smali_patches\q8_m0.antes_esperazsl.smali` é o original de uma tentativa descartada (espera na linha da tela);
+  `q8/m0.smali` está sem mudança.
+- Fotos e vídeos de teste ficaram no aparelho (`DCIM/Camera`, 24/12, inclusive da frontal); nada foi apagado.
+
+---
+
+## 2026-12-24 — fix61: teto do ISO por câmera; velocidade lenta sem RAW investigada e **não resolvida**
+
+APK: `04_apks_e_chave\camera_ultra_v013_fix61_teto.apk` (instalado; o do aparelho é idêntico, sha256 `668642020d6290ac…`).
+Arquivos: `Fx.java` e `IsoDial.java` (antes: `jv\Fx.java.antes_fix61.java` e `jv\IsoDial.java.antes_fix61.java`); teste
+`testes\IsoDialTest.java`. Nenhum smali escrito à mão mudou.
+
+- **Teto do seletor de ISO** (`IsoDial.teto`): 6400 nas traseiras no Foto sem RAW; 3200 na frontal, com RAW e nos outros
+  modos. Antes: 12800.
+
+| Medido em meia-luz, mesma exposição (24/12) | 0,6x | 1x | 3x | 5x | Frontal |
+|---|---|---|---|---|---|
+| Foto sem RAW aceita até (EXIF) | 6400 | 6400 | 6400 | 6400 | 3200 |
+| Sensor amplifica até (brilho do DNG) | ~1250 | ~1300 | ~320 | ~800 | não medido |
+
+  O DNG sai com `BaselineExposure` = 0 (como no ProShot): acima do ganho do sensor ele abre escuro.
+
+- **Velocidade lenta manual sem RAW: continua quebrada.** Pedindo 250 ms e ISO 100, as quatro traseiras gravam 1/15 s e
+  ISO 400 (quadro da prévia). Na 1x, 1,1 s também sai 1/15; a 0,6x faz 1,1 s. Com RAW ligado o tempo sai certo.
+  - O pedido de foto chega certo (AE desligado, ZSL desligado, 250 ms, ISO 100), mas o HAL escolhe `ZSLSINGLE`.
+  - Tentado na 1x, sem efeito: marca de "disparo dinâmico" zerada + foto de um quadro; o mesmo sem o sensor físico no
+    pedido; com modo de disparo 0; com os dois. Nas três últimas variações não conferi no log se a mudança chegou ao
+    pedido. Um primeiro teste, só com a marca zerada, ficou sem resultado (foto não apareceu em 30 s).
+  - Todas as mudanças desse teste foram **retiradas** desta versão.
+  - Próximo passo sugerido: comparar o pedido de foto com o do modo Pro (mesmos ajustes), em vez de só com o do RAW.
+
+| Verificado | Resultado |
+|---|---|
+| `IsoDialTest` | 21 ok |
+| Foto de conferência depois de instalar (RAW ligado) | saiu JPG + DNG |
+| Versão no aparelho | idêntica ao APK salvo |
+
+- **Não verificado / a conferir:** o topo no próprio seletor, lente por lente. **Com RAW ligado o log ainda mostrou teto
+  6400**, não 3200 (talvez seja calculado antes de o app ler que o RAW está ligado; não confirmei). Lanterna do Noturno na
+  frontal e "BKT DNG" deitado seguem sem conferir.
+- Fotos de teste ficaram no aparelho (`DCIM/Camera`, 24/12, inclusive da frontal); nada foi apagado.
+
+---
+
+## 2026-12-24 — fix60: fim do "flash" ao girar na Gravação Simultânea; "BKT DNG" e lanterna do Noturno
+
+APK: `04_apks_e_chave\camera_ultra_v013_fix60_giro.apk` (instalado; o do aparelho é idêntico, sha256 `9611af8e3fcbd961…`).
+Arquivo: `Fx.java` (antes: `jv\Fx.java.antes_fix60.java`).
+
+- **Flash ao girar** (relato do Ique): a cada giro o app desenhava um quadro com a prévia em tela cheia e esticada, e só
+  depois o ajuste a encolhia (no log: quadro 1649 em 1440×2560, quadro 1650 em 1440×1280). Agora o ajuste é feito antes
+  de desenhar (`OnPreDrawListener`, segura no máximo 2 quadros).
+- **"BKT DNG" em cima do botão RAW** com o celular deitado: o chip passa para o lado da coluna de atalhos.
+- **Lanterna do Noturno piscando na frontal:** o botão era criado na frontal e removido em seguida, sem parar. Agora só
+  é criado na traseira.
+
+| Verificado | Resultado |
+|---|---|
+| Girar na Gravação Simultânea | **confirmado pelo Ique: o glitch parou** |
+| Versão no aparelho | idêntica ao APK salvo |
+
+- **Não verificado ainda:** posição do "BKT DNG" deitado.
+- **Conferido depois (24/12):** o botão "Lanterna" do Noturno aparece na traseira em 0,6x, 1x, 1,5x, 2x, 3x e 5x e
+  nunca na frontal (0 de 10 leituras), antes e depois de trocar de câmera.
+
+---
+
+## 2026-12-24 — fix59: Gravação Simultânea (prévia em LOG, giro sem animação, sem o botão "Selec. lentes")
+
+APK: `04_apks_e_chave\camera_ultra_v013_fix59_simul.apk` (instalado; o do aparelho é idêntico, sha256 `df0dd21c6ff97eca…`).
+Arquivos: `Fx.java` e `Giro.java` (antes: `jv\Fx.java.antes_fix59.java` e `jv\Giro.java.antes_fix59.java`),
+`smali_patches\Lut.smali` (antes: `Lut.antes_simul.smali`) e `smali_patches\fd_p.smali` (antes: `fd_p.antes_simul.smali`).
+
+- **Prévia em LOG quebrada:** a LUT própria era ligada numa das entradas do compositor das duas lentes, que saía
+  esticada e girada. Na Simultânea (modo 42) a LUT não liga mais; as duas lentes aparecem em LOG cru, sem LUT.
+- **Giro:** o desfoque de transição está desligado (`debug.clone.simulblur=1` religa). Como a tela do app gira sozinha,
+  o layout da prévia agora segue a tela e é refeito na hora, em vez de o sensor trocar primeiro e a tela depois
+  (`debug.clone.simultela=0` volta ao anterior).
+- **Botão "Selec. lentes"** (quatro quadradinhos acima do disparo): escondido, a pedido; só trocava os vídeos de lado.
+  As lentes continuam no botão de girar a câmera.
+
+| Verificado | Resultado |
+|---|---|
+| Teste de orientação no PC (`testes\GiroTest.java`) | 17/17; os 3 casos novos falharam antes da mudança |
+| Simultânea com LOG ligado (retrato, por captura) | as duas lentes em LOG, em pé, lado a lado |
+| Modo Vídeo com LOG | a LUT continua ligando (`LUT propria ligada 1920x1080`, primeiro quadro ok) |
+| Botão na tela da Simultânea | não aparece; o botão de girar abre as lentes e a escolha funciona |
+
+- **Não testado:** girar o aparelho com a versão nova (só com ele na mão); gravar em LOG na Simultânea depois da
+  mudança; prévia em LOG com o aparelho deitado (só o log foi visto); outros pares de lentes em LOG.
+
+---
+
+## 2026-12-24 — fix58: desfoque da Gravação Simultânea ao inclinar o aparelho; manual do Foto
+
+APK: `04_apks_e_chave\camera_ultra_v013_fix58_giro.apk` (instalado; o do aparelho é idêntico, sha256 `91049746526bc610…`).
+Java novo: `Giro.java` (decide quando trocar retrato/paisagem; teste `02_codigo_fonte\testes\GiroTest.java`, 12/12 no PC).
+`Fx.java` (cópias em `jv\cam\src\br\clone\` e `jv\`; estado anterior em `jv\Fx.java.antes_fix58.java`).
+Desligar o sensor na Simultânea: `debug.clone.simulaccel=0` (volta a seguir só a rotação da tela).
+
+- **Causa do desfoque:** a Simultânea comparava x com y do acelerômetro cru a cada leitura, sem filtro e sem folga.
+  Perto da diagonal ou com o aparelho quase deitado, qualquer tremor trocava retrato ↔ paisagem, e cada troca acendia o
+  desfoque (até 1,6 s). No teste com a regra antiga: 20 trocas num tremor em volta dos 45°, 10 filmando para baixo e 2
+  numa sacudida de 100 ms.
+- **Correção:** usa o sensor de gravidade (sem os trancos da mão); quase deitado (a menos de ~30° da mesa) mantém a
+  posição; só troca depois de passar de 60° (e volta abaixo de 30°) e ficar assim por 0,3 s.
+- **Manual do Foto:** os valores postos no pedido da foto são desfeitos antes do pedido seguinte. Chave de teste nova
+  `debug.clone.msforce` (tempo em ms); `debug.clone.reqlog=2` registra todas as chaves do pedido.
+
+| Verificado no aparelho | Resultado |
+|---|---|
+| Entrar na Gravação Simultânea | abriu com as 2 lentes, sensor de gravidade registrado, um só ajuste de layout, sem erro |
+| Foto manual sem RAW na 1x | 100/250 ms, 10/33 ms, 400/2 ms e 100/2 s saíram como pedidos; 12800 sai como 6400 |
+| Automático depois do manual | voltou ao automático (ISO 160 e 1/120 s; referência ISO 200 e 1/180 s) |
+
+- **Não testado:** girar o aparelho na Simultânea (só dá com ele na mão).
+
+---
+
+## 2026-12-24 — fix57: fechamento no seletor de ISO
+
+APK: `04_apks_e_chave\camera_ultra_v013_fix57_iso.apk` (sha256 `e1622305a952ad0b…`).
+Java novo: `IsoDial.java` (teste `testes\IsoDialTest.java`, 15/15 no PC; a tabela é conferida por `testes\iso_tabela.ps1`).
+Smali: `ge/r` (chama `IsoDial.faixa`; original `ge_r.antes_isodial.smali`), `te/u0` e `arrays.xml` (10 a 12800).
+
+- **Causa (erro da fix56):** o seletor criava uma posição para cada item da tabela inteira e somava o mínimo da lente;
+  no topo pedia uma posição que não existe (fechava) e, nas lentes com mínimo acima de 12, mostrava um ISO e aplicava
+  outro.
+- **Correção:** o seletor recebe só a faixa da lente, até 12800.
+- **Verificado no aparelho:** nas 4 lentes traseiras e na frontal não fecha em nenhum dos dois extremos.
+- **12800 não é ganho real** (medido depois): no JPG o brilho sobe até 6400 e no DNG para antes. O teto do seletor por
+  lente ainda vai ser ajustado (lista de prioridades, §0).
+
+---
+
+## 2026-12-24 — fix56: ISO manual acima de 3200 no Foto *(com defeito; substituída pela fix57)*
+
+APK: `04_apks_e_chave\camera_ultra_v013_fix56_iso.apk` (sha256 `12a366fe2fac66f1…`).
+Java: `Fx.java` (`isoPassos`, `isoTeto`; estado anterior em `smali_patches\Fx.antes_iso.java`). Smali: `je/a`, `je/e`,
+`ge/h`, `te/u0` e `arrays.xml` (originais `*.antes_iso.*`).
+
+- Tabela do seletor estendida para 12 a 6400; no Foto, o teto declarado de 3200 passa a 6400.
+- **Defeito:** fechava no topo do seletor e mostrava um ISO diferente do aplicado (corrigido na fix57).
+
+---
+
+## 2026-12-24 — fix55: reset fora da barra, roda acompanha o toque duplo, RAW na frontal, exposição da panorâmica frontal
+
+APK: `04_apks_e_chave\camera_ultra_v013_fix55_ajustes.apk` (instalado; o do aparelho é idêntico, sha256 `fb3e51247f2cbd5e…`).
+Java: `Fx.java` (cópias em `02_codigo_fonte\jv\cam\src\br\clone\` e `02_codigo_fonte\jv\`; estado anterior em
+`jv\Fx.java.antes_reset.java`). Smali: `de\d` e `de\k` (barra), script `smali_patches\aplicar_reset.ps1`, originais
+`de_d.antes_reset.smali` e `de_k.antes_reset.smali`, versões finais `de_d.smali` e `de_k.smali`.
+Desligar: `debug.clone.semreset=0`, `debug.clone.rawfrente=0`, `debug.clone.panointent=0`.
+
+- **Botão de reset saiu da barra** (o toque duplo e o AUTO de cada item já fazem o mesmo). A barra fica centralizada.
+- **A roda do item** volta a AUTO junto com o valor no toque duplo (antes continuava em MANUAL). O código usava um id de
+  EV que não existe (`exposure_value_slider`; o certo é `exposure_slider`), também na trava de zoom.
+- **RAW na frontal:** o botão voltou, no mesmo lugar da traseira, sem deixar espaço vazio.
+- **Panorâmica frontal, exposição:** a prévia saía como `STILL_CAPTURE` e com isso a frontal parava de medir a luz
+  (exposição congelada em 33,2 ms / ISO 32 e EV sem efeito). Só na panorâmica frontal a prévia agora sai como
+  `PREVIEW`. Testado um ajuste por vez (medição, modo de disparo, dica, faixa de fps, intenção, modo de AE): só a
+  intenção muda o resultado. A traseira não mudou. A Câmera Samsung não tem panorâmica frontal (vai para a traseira).
+
+| Verificado no aparelho | Resultado |
+|---|---|
+| Barra sem reset | 5 itens centralizados; ISO 400 manual + toque duplo volta a AUTO |
+| Roda depois do toque duplo (ISO, velocidade, EV, foco, WB) | mostra AUTO / 0.0 / AF centro |
+| RAW na frontal | botão liga e desliga; foto de teste saiu JPG + DNG |
+| Botão RAW some depois de vídeo ou burst | não reproduzido (burst, vídeo rápido e modo Vídeo) |
+| Foto frontal, EV +3,4 e 0 | brilho da prévia 248,8 e 203,1 (já funcionava) |
+| Panorâmica frontal, EV +2,0 e −1,5 | 33,2 ms ISO 64 e 6,9 ms ISO 25 (antes sempre 33,2 ms ISO 32) |
+| Panorâmica frontal, EV reposto em 0 | 16,6 ms ISO 32 |
+| Panorâmica frontal, disparo com o aparelho parado | começa e cancela igual a antes da correção, sem erro |
+
+- Não testado: varredura panorâmica com o aparelho em movimento (nenhum arquivo sai sem mover) e celular deitado.
+
+---
+
+## 2026-12-24 — fix54: bracketing em DNG em todas as lentes (tela própria)
+
+APK: `04_apks_e_chave\camera_ultra_v013_fix54_bracketing.apk` (instalado).
+Java novo: `Bkt.java` (a tela) e `BktCalc.java` (as contas; teste `02_codigo_fonte\testes\BktCalcTest.java`, 36/36 no PC).
+`Fx.java`: botão "BKT DNG". Manifesto: atividade `br.clone.Bkt` (não exportada), cópia em
+`02_codigo_fonte\smali_patches\AndroidManifest.xml`. Backups `jv\Fx.java.antes_bracketing.java` e
+`smali_patches\AndroidManifest.antes_bracketing.xml`. Desligar: `debug.clone.bkt=0`.
+
+- Abre pelo botão **BKT DNG** (canto superior esquerdo do Foto, com o RAW ligado), já na lente em uso.
+- Lentes 0,6x, 1x, 3x, 5x (câmera 0 presa ao sensor físico 2/5/6/7, como o ProShot faz) e frontal (câmera 1).
+- 3, 5 ou 7 quadros; passo 0,5 a 3 EV; obturador Auto ou de 1/12000 a 50s; ISO Auto, Mín ou 50 a 3200; timer 0/2/5s;
+  teclas de volume disparam. As escolhas ficam salvas.
+- Automático mede pela prévia. Mantém o ISO e varia o tempo; só mexe no ISO quando o tempo sai da faixa. Mesmo foco e
+  balanço de branco em todos os quadros. Prévia nunca passa de 1 s por quadro.
+
+| Verificado no aparelho | Resultado |
+|---|---|
+| 0,6x / 1x / 3x / 5x / frontal, 3 quadros, passo 2 | 3 DNG cada; focal 2,2 / 6,3 / 7,9 / 18,6 / 3,3 mm; RAW sobe ~4x por degrau (frontal 3,0 a 3,6x, com área estourada) |
+| 1x, 5 quadros passo 1 | ~2,0x por degrau |
+| 1x, 7 quadros passo 0,5 | ~1,41x por degrau |
+| 1x manual 1s ISO 100 | 0,5 / 1 / 2 s |
+| 1x longas | 4 / 8 / 16 s e 15 / 30 / 50 s (o quadro de 50 s completou) |
+| Timer 2s com tecla de volume | disparo 2,2 s depois da tecla |
+| Sair no meio da sequência | sem erro; o quadro pronto fica salvo; ao voltar, "Sequência interrompida" |
+| Fechar no X | a câmera volta; foto comum saiu JPG + DNG 3x (4000x3000, 7,9 mm) |
+
+- O sensor registra ISO 6 a 15% acima do pedido (pede 100, grava 111). O DNG guarda o valor real e os degraus entre
+  quadros não mudam (é o mesmo ISO em todos).
+- Não testado: celular deitado (orientação coberta só pelo teste no PC) e os DNG abertos num revelador externo.
+
+---
+
+## 2026-12-24 — fix53: gestos no botão de disparo (lados), com opções nos Ajustes
+
+APK: `04_apks_e_chave\camera_ultra_v013_fix53_gestos.apk` (compilado e instalado às 04:52).
+Java novo: `02_codigo_fonte\jv\cam\src\br\clone\Gesto.java`. Smali: `p9_g`, `p9_e`, `p9_c`, `CenterButtonView`
+(método novo `cloneTravar`), `sc_n2`; recursos `shooting_method.xml`, `arrays.xml`, `strings.xml` (+pt-BR) e
+`public.xml`. Backups `*.antes_gestos.*` em `02_codigo_fonte\smali_patches\`, onde também fica
+`aplicar_gestos.ps1` (o que foi alterado, trecho a trecho).
+
+- Deslizar o botão para a **esquerda**: rajada (para ao soltar). Para a **direita**: vídeo rápido já travado
+  (mãos livres; para no botão de parar). Os lados são os do aparelho, então valem também deitado.
+- Deslizar para baixo não faz mais rajada. **Segurar** o botão não faz nada (nem foto ao soltar).
+- Ajustes → Métodos de disparo → **Botão de disparo**: "Deslizar para os lados" (inverte os lados) e
+  "Segurar o botão" (Nada / Gravar vídeo enquanto segura / Rajada enquanto segura). Ficam salvos
+  (`clone_gesto_deslizar`, `clone_gesto_segurar`).
+- Ajuste achado no teste: o toque já prepara uma foto, e o vídeo era recusado ("Capturing"). Agora o app cancela
+  essa foto, espera a câmera liberar (cerca de 0,3 s) e grava.
+
+| Verificado no aparelho | Resultado |
+|---|---|
+| Esquerda | rajada de 27 fotos, parou ao soltar |
+| Direita | vídeo travado, parado pelo botão, MP4 salvo |
+| Segurar (padrão) | nenhuma foto nem vídeo |
+| Toque | JPG + DNG |
+| Deslize pela metade e para baixo | só uma foto comum |
+| Lados invertidos | direita fez rajada (17), esquerda gravou vídeo |
+| Segurar = vídeo | gravou e parou ao soltar |
+| Segurar = rajada | 22 fotos, sem foto extra |
+| Fechar e reabrir o app | escolhas continuam salvas; depois voltei aos padrões |
+| Frontal | rajada de 22 fotos em 3 s (começa em ~0,9 s); vídeo por deslize travou |
+
+- Não testado: celular deitado (a conta de rotação passou no teste no PC, 19/19, e segue a mesma regra que a
+  Samsung usava no "para baixo").
+
+---
+
+## 2026-12-24 — fix52: Noturno (foto preta, Máximo salvo, lanterna, nitidez)
+
+APK: `04_apks_e_chave\camera_ultra_v013_fix52_noite.apk` (compilado às 04:30).
+Java: `Fx.java`. Smali: `qd_f`, `qd_p`, `ExtraCaptureInfo$Builder`, `Caps`, `SecImageCodecNodeBase`.
+Backups: `Fx.java.antes_noitemax.java`, `Fx.java.antes_noitemeta.java`, `qd_f.smali.antes_noitemax.smali`,
+`qd_p.smali.antes_noitemax.smali`, `ExtraCaptureInfo$Builder.smali.antes_noitemeta.smali`,
+`Caps.smali.antes_noiteremap.smali`, `SecImageCodecNodeBase.smali.antes_noitenitidez.smali`.
+
+- Foto preta: o sensor às vezes entrega o 1º quadro com balanço de branco, nível de preto e mapa de sombra em
+  zero; ele é a referência da fusão, então a foto inteira saía preta. Os valores zerados agora são trocados pelos
+  últimos válidos da prévia (`debug.clone.noitesanear=0` desliga).
+- A escolha Máximo/Automático do Noturno fica salva; não volta ao normal depois do disparo.
+- Botão **Lanterna** próprio no Noturno (desligado por padrão, só na traseira): acesa na prévia e no disparo. Na
+  cena escura de teste: 12 s ISO 64 com lanterna, 36 s ISO 1000 sem. Corrigida a lanterna que continuava acesa
+  depois de desligada (inclusive no Foto).
+- Nitidez 1,2 **só nas fotos do Noturno**, no brilho (Y) já fundido (34 a 103 ms). O Foto não muda.
+  `debug.clone.noitenitidez=0` desliga.
+- Noturno longo (só teste, desligado: `debug.clone.noiteexp`): um quadro de 30 s ou mais **não completa** na sessão
+  Noturno: o serviço de câmera estoura o tempo em ~21 s, a foto se perde e o app volta para a tela inicial. Sem
+  forçar o modo, o sensor corta o tempo (1,11 s na 0,6x; 0,25 s na 3x e 5x; 2,5 s na 1x, 1,5x e 2x). Em vários
+  quadros ele manteve o plano dele (1×2,5 s + 4×5,5 s).
+
+Noturno Máximo por lente, sem forçar, cena escura: 0,6x 7 s; 1,5x 33 s (5 quadros de 5,49 s); 2x 34 s
+(11 quadros); 3x 8 s; 5x 7 s; 1x 25 s (forçando 7 quadros). A frontal não foi retestada no Máximo.
+
+---
+
+## 2026-12-24 — fix51: rajada com RAW ligado e sem limite de 100 fotos
+
+APK: `04_apks_e_chave\camera_ultra_v013_fix51_burst.apk` (compilado às 02:44).
+Smali: `q8_d`, `x8_b`, `CamDeviceRepeatingStatePreview`, `Dng`, `Dng$1`, `Raw`; Java: `Fx.java`.
+Backups `*.antes_burst.*`.
+
+- Rajada com RAW ligado: o DNG da foto cancelada é apagado e a rajada sai só em JPG; o pedido de sensor físico
+  (que derrubava a câmera com erro 4) e o `capturehint` são removidos durante a rajada.
+- Limite de 100 fotos removido (passou para 100 000). Medido em 24/12: rajada de 154 fotos sem travar.
+
+---
+
+## 2026-12-24 — fix50: flash (lanterna, disparo com ISO/velocidade manual) e brilho da frontal só no disparo
+
+APK: `04_apks_e_chave\camera_ultra_v013_fix50_flash.apk` (compilado às 02:07 e instalado; inclui fix46 a fix49).
+Backups em `02_codigo_fonte\smali_patches\`: `bc_l.smali.antes_flash.smali`, `d8_r.smali.antes_flash.smali`,
+`overlay_ShootingModeOverlayLayerView.smali.antes_flash.smali`, `ad_d.smali.antes_flash.smali`,
+`NightScreenFlashView.smali.antes_flash.smali`, `Fx.java.antes_flash.java`.
+Chaves de teste: `debug.clone.flashhdr=0` (sem pico em HDR), `debug.clone.flashbright=0` (não força brilho).
+
+- Menu do flash traseiro: **Desligado / Lanterna / Ligado** (sai o Automático). Frontal: Desligado / Ligado.
+- Lanterna: acesa na prévia e na foto do modo Foto; o vídeo continua com o ajuste próprio dele.
+- Flash com ISO ou velocidade manual passa a disparar: o pedido usa o modo de exposição 103 da Samsung (manual com
+  flash sempre), o mesmo que o Pro oficial registrou no log. A tentativa com "exposição desligada" +
+  `FLASH_MODE SINGLE` derrubou o serviço de câmera do aparelho (SIGSEGV em `CamX::JPEGEXIFParams::GetEXIFData`) e
+  foi descartada.
+- Brilho: a frontal ficava em brilho máximo o tempo todo, porque o módulo de flash de tela noturno e o aviso de voz
+  chamavam o brilho máximo. Agora só durante o flash de tela (foto e noturno); nesse instante a tela entra em HDR.
+
+| Verificado no aparelho | Resultado |
+|---|---|
+| Flash ligado, automático | disparou (ISO 4000, 1/12) |
+| Flash + velocidade manual 1/30 | disparou (1/30, ISO 3200) |
+| Flash + ISO manual 64 | disparou (1/30) |
+| Flash + ISO 64 e 1/500 | disparou (1/500) |
+| RAW + flash automático e com 1/30 | JPG + DNG bruto, disparou |
+| RAW + lanterna | JPG + DNG bruto |
+| Lanterna | prévia acesa; Desligado apaga; no Vídeo fica apagada |
+| Frontal só na prévia | brilho do aparelho (sem forçar) |
+| Selfie com flash de tela | brilho máximo e tela em HDR durante o disparo; volta ao normal |
+| Noturno frontal | brilho máximo só durante o flash; foto salva (11 quadros) |
+
+- Potência do flash: o aparelho expõe um único nível dentro da câmera (`flash.singleStrengthMaxLevel=1`, lanterna
+  também 1). Não há controle de potência a ligar.
+- Flash ligado faz 1 quadro, sem HDR multiframe: a câmera oficial faz igual (medido: SINGLE, 1 quadro).
+- Com a lanterna, o número de quadros variou conforme a cena (1 ou 4); quem decide é o processamento da câmera.
+- Correção da anotação de "balanço de branco, ISO, velocidade": velocidade manual nem sempre vira 1 quadro. Em 1/30,
+  numa cena mais clara, um disparo saiu em 4 quadros e o seguinte em 1.
+- Não testado: de dia; nits do pico de brilho (só o modo HDR da tela foi conferido); lanterna durante a gravação
+  de vídeo.
+
+## 2026-12-24 — verificação (sem mudança de código): balanço de branco, ISO, velocidade e EV × HDR da Samsung
+
+fix49, RAW desligado, cena noturna. Contado pelo plano de disparo do app e pelos quadros que o HAL registrou.
+
+| Ajuste | 0,6x | 1x | 3x | 5x | Frontal |
+|---|---|---|---|---|---|
+| Automático | 1 quadro (MFNR) | HDR 4 quadros | HDR 4 | HDR 4 | 1 quadro |
+| Balanço de branco manual | 1 quadro (igual) | HDR 4 | HDR 4 | HDR 4 | 1 quadro (igual) |
+| EV +0,4 | não testado | HDR 4 | não testado | não testado | não testado |
+| ISO manual (160) | não testado | **1 quadro** | não testado | não testado | não testado |
+| Velocidade manual (1/45) | não testado | **1 quadro** | não testado | não testado | não testado |
+
+- ISO e velocidade manuais desligam o HDR multiframe (a exposição fica fixa e o app faz um quadro).
+- Balanço de branco manual **não** desligou o HDR em nenhuma câmera neste teste; na 1x a prévia ficou com o mesmo
+  brilho (6300 K contra automático) e a foto ficou um pouco mais escura e quente. O defeito relatado não foi
+  reproduzido. Não testado de dia.
+- Visto de passagem: com a roda aberta, o toque duplo volta o item para AUTO mas a roda continua mostrando o valor
+  manual antigo. Fica para o bloco da barra.
+## 2026-12-24 — fix49: equivalente 35 mm certo na 3x e 5x; exposição do toque mais suave com RAW
+
+APK: `04_apks_e_chave\camera_ultra_v013_fix49_exif.apk` (compilado às 01:08 e instalado; inclui fix46 a fix48).
+Backups em `02_codigo_fonte\smali_patches\`: `util_JpegUtils.smali.antes_equiv35.smali`,
+`p8_g.smali.antes_ev_raw.smali`, `Fx.java.antes_equiv35.java`.
+
+- EXIF: com RAW por lente, o JPG da 3x e da 5x gravava "equivalente 23 mm" (a câmera informa o da principal).
+  Agora a distância focal real, já gravada, escolhe 69 ou 115. Medido: com RAW, UW 13, W 23, T 69, ST 115; sem RAW,
+  0,6x 13, 1x 23, 3x 69, 5x 115. O DNG só leva a focal real, sem a etiqueta de 35 mm.
+- Exposição ao tocar para focar, com RAW: o controle aplica a metade. No mesmo arraste (80 px para baixo, 160 px
+  para cima): −0,5 / +1,0 EV (antes −1,0 / +2,0). Sem RAW e o EV da barra não mudaram. Não avaliado de dia: a cena
+  de teste era noturna.
+## 2026-12-24 — fix48: RAW por lente — marcador certo, zoom só no nativo e ajustes por lente
+
+APK: `04_apks_e_chave\camera_ultra_v013_fix48_raw.apk` (compilado às 00:54 e instalado; inclui fix46 e fix47).
+Backups em `02_codigo_fonte\smali_patches\`: `Fx.java.antes_seletor_raw.java`, `.antes_zoom_raw.java`,
+`.antes_ajuste_lente.java` e os `.antes_*` de `ZoomLensTextButton`, `ZoomLensListView`, `ZoomView`, `vc/j` e `m9/l`.
+
+Causas e mudanças:
+- Marcador sempre em W: `ZoomLensTextButton.a()` remarcava o botão pelo zoom (1x) depois do nosso gancho, que
+  ficava na classe base sem efeito. O gancho foi para o botão.
+- Zoom digital com RAW: arrastar a barra e a pinça ampliavam a lente, e ligar o RAW com zoom ampliado mantinha o
+  corte. Agora o arrasto na barra é cancelado, a pinça é ignorada, o valor de zoom é forçado ao nativo da lente e
+  ligar o RAW volta para 1x.
+- Ultrawide: ela abre a câmera física "2"; a barra de controles sumia e zerava tudo ao passar por ela.
+- Ajustes por lente: ISO, velocidade, EV, foco e WB ficam guardados por lente enquanto o app está aberto. Trocar de
+  modo ou de câmera volta ao automático, como antes.
+
+Medido no aparelho:
+
+| Teste | Resultado |
+|---|---|
+| 12 trocas de lente | marcador certo nas 12 (antes, 9 erradas) |
+| RAW ligado: arrastar a barra e pinça | zoom segue 1,0 |
+| RAW desligado: arrastar e pinça | 3,05x e 5,8x (contínuo segue funcionando) |
+| Ligar o RAW com 3,05x | volta para 1,0 |
+| Foto RAW na UW, W, T e ST | DNG + JPG nas quatro |
+| ISO T 250, W 64, UW 640 | cada lente volta com o seu; EXIF 288 na T e 680 na UW |
+
+Limites: com o RAW desligado valem os ajustes da lente principal. Não testado por lente: velocidade, foco manual e
+WB (usam o mesmo mecanismo do ISO) e zoom pelos botões de volume. O travamento ao dar zoom não foi reproduzido
+(cheguei a 3,3x); o zoom ficou bloqueado.
+## 2026-12-24 — fix47: velocidade e ISO manuais valem na foto do Foto; prévia fluida nos tempos lentos
+
+APK: `04_apks_e_chave\camera_ultra_v013_fix47_velocidade.apk` (compilado às 00:16 e instalado; inclui a fix46).
+Backup: `02_codigo_fonte\smali_patches\Fx.java.antes_velocidade.java`.
+
+Causa: até 1 s o código supunha que a foto copiava a prévia. Com RAW ligado não copiava: 0,3 e 0,5 s saíam em
+1/30 (o ISO manual também não ia). Com RAW desligado a foto era um quadro da prévia (ZSL).
+
+O que mudou (`Fx.java`):
+- `stillApply`: com velocidade ou ISO manual, o pedido da foto leva os dois em qualquer tempo, sem ZSL.
+- `manualApply`: a prévia fica em no máximo 1/15 s por quadro e compensa o brilho no ISO, até o teto do sensor
+  (3200). `debug.clone.previamax` muda o teto de tempo, em ms.
+
+Medido no aparelho (1x, cena noturna):
+
+| Pedido | RAW ligado (JPG e DNG) | RAW desligado | Prévia |
+|---|---|---|---|
+| 1/500 | 0,002 s, ISO 3184 | não testado | 1/500, ISO 3200 |
+| 0,3 s | 0,300 s, ISO 834 | 0,300 s, ISO 800 | 1/15, ISO 3200 |
+| 0,5 s | 0,500 s, ISO 500 | não testado | 1/15, ISO 3200 |
+| 2 s | 2,000 s, ISO 124 | 2,000 s, ISO 125 | 1/15, ISO 3184 |
+| ISO 250 (roda da barra) | 1/30, ISO 277 | não testado | 1/30, ISO 248 |
+
+Automático na mesma cena: brilho 31 (de 0 a 255); com 0,3 / 0,5 / 2 s: 34 / 34 / 33.
+
+Limites: acima do ISO 3200 a prévia fica mais escura que a foto. Com só o ISO manual, a velocidade automática para
+em 1/30, então ISO baixo no escuro escurece a foto. Não medido: o engasgo ao tocar no disparo; tempos acima de 2 s
+nesta versão.
+## 2026-12-24 — fix46: o Noturno dedicado volta a salvar, com um quadro só em 0,6x, 3x e 5x
+
+APK: `04_apks_e_chave\camera_ultra_v013_fix46_noite.apk` (compilado às 00:01 e instalado). Backups em
+`02_codigo_fonte\smali_patches\`: `Fx.java.antes_noite.java`, `camera_CamCapability.smali.antes_noite_obturador.smali`,
+`maker_ProcessingPhotoMakerBase.smali.antes_noite_mao.smali`, `maker_MakerBase.smali.antes_noite_sensor.smali`.
+
+Causas (câmera 0; o app oficial usa a câmera 20, que o clone não abre):
+- Tripé (modo 0x51): 1x e 1,5x saíam pretas. 2x, recorte no sensor (0x140; no máximo 0x141): o driver falhava
+  (`External metadata sink not found`) e nada era salvo.
+- 0,6x, 3x e 5x: o empilhamento noturno falha no driver. O quadro único que se tentava antes era recusado pelo app
+  (`wrong shot mode`) e a tela ficava esperando.
+
+O que mudou:
+- `Fx.noturnoNaMao` (chamado em `ProcessingPhotoMakerBase.takePostProcessingPicture` e em `nightSingle`): tripé e
+  recortes passam a pedir o modo na mão (0x50; no máximo 0x54). `debug.clone.noitemao=0` desliga.
+- `Fx.noiteSimples`: fora do sensor 1x, foto de um quadro só. `debug.clone.noitesimples=0` desliga.
+  `MakerBase.setRunningPhysicalId` informa o sensor (`Fx.noteSensor`).
+- `CamCapability.v()`: nessa foto o obturador é avisado no início da captura; o aviso do fabricante não vinha e o
+  app desistia após 30 s (erro `-10`).
+- `Fx.nightPatch` não vale mais no Noturno (`debug.clone.noiteunico=1` volta).
+
+Medido no aparelho, celular parado (brilho de 0 a 255; quadros empilhados):
+
+| Lente | Automático | Máximo |
+|---|---|---|
+| 0,6x | 3 s, 30, 1 quadro | 3 s, 30, 1 quadro |
+| 1x | 6 s, 45, 12 | 19 s, 39, 12 |
+| 1,5x | 6 s, 42, 12 | 13 s, 34, 12 |
+| 2x | 6 s, 35, 11 | 10 s, 33, 12 |
+| 3x | 3 s, 40, 1 quadro | 3 s, 40, 1 quadro |
+| 5x | 3 s, 33, 1 quadro | não testado |
+| frontal | 13 s, 46, 11 | não testado (o botão não apareceu com a luz da sala) |
+
+Com RAW desligado: Noturno salva em 1x e 3x; Foto faz HDR de 4 quadros. Com RAW ligado: Foto salva JPG + DNG.
+Imagens abertas e conferidas: 0,6x, 3x e 5x (quadro único) e 1x, 1,5x e 2x (automático).
+
+Limites: em 0,6x, 3x e 5x não há empilhamento (mais ruído no escuro). Não vistos no aparelho: modos 0x53/0x56
+(cena extremamente escura) e 0x57/0x58. Ruído não comparado com o app oficial.
+## 2026-12-23 — fix45: o app volta a abrir com RAW; Foto fixo em 12 MP; botão de proporção no lugar do de resolução
+
+APK: `04_apks_e_chave\camera_ultra_v013_fix45_abre.apk` (compilado às 22:29 e instalado). Backups
+`*.antes_protecao_abrir.*` em `02_codigo_fonte\smali_patches\`.
+
+Causa: 50 MP com RAW ligado. A sessão por lente foi recusada pelo HAL (`Unable to configure streams ... (-38)`), o
+serviço de câmera seguiu recusando até abrir uma sessão simples, e o app não abria. A queda das 21:55 foi outra:
+`samsung.android.control.meteringMode` nulo em `p8/g.d`.
+
+O que mudou:
+- No Foto a resolução traseira é sempre 12 MP, na proporção escolhida (`Fx.resRaw`, leitura em `vc/j.d`); valor de
+  24/50 MP guardado volta para 12.
+- Botão de resolução fora das duas listas (`qsFilter`/`qsItems`); o botão de proporção original ocupa o lugar dele.
+  O menu próprio de tamanho + proporção deixa de ser chamado.
+- Guarda: se a sessão por lente abrir e nenhuma prévia chegar, a abertura seguinte usa zoom contínuo e avisa.
+- `p8/g.d`: medição de luz nula vale 0.
+
+Conferido no aparelho:
+- Toque em 50 MP com RAW (antes de tirar o botão) repetiu a recusa do HAL; ao reabrir, a guarda usou zoom contínuo sem erro.
+- APK final: botões Config, Flash, Temporizador, Proporção, Bar, RAW; frontal sem resolução; lentes UW W T ST.
+- RAW ligado: 9:16 salvou JPG 4000x2252 + DNG 4080x3060; 3:4 salvou JPG 4000x3000 + DNG 4080x3060.
+
+Não testado: 1:1 e Full com RAW; a proteção da medição nula (a queda não foi reproduzida).
+## 2026-12-23 — fix44: noturno automático (a lua) desligado no Foto; conferência das cinco câmeras
+
+APK: `04_apks_e_chave\camera_ultra_v013_fix44_sem_lua.apk` (instalado às 21:13). Sai do fonte do fix40 sem a troca do
+RAW no Pro. Backups em `02_codigo_fonte\smali_patches\`: `yc_q.smali.antes_semlua.smali`, `Fx.java.antes_semlua.java` e
+`*.antes_sync_fix44.*` (cópias oficiais anteriores; nesta data os fontes oficiais foram igualados ao que é compilado).
+
+O que mudou:
+- `yc/q.smali`: `s()` (lua disponível) e `t()` (noturno suportado) devolvem falso no Foto; `d(Z)` ignora a cena escura.
+  `Fx.semLua()` / `Fx.noite()`; `debug.clone.lua=1` volta ao comportamento anterior. Noite só no modo Noturno.
+
+Medido no aparelho (quarto escuro à noite; nenhum fechamento):
+- Lua: com `debug.clone.lua=1` o botão apareceu sobre o "WB AUTO"; com 0, não. Modo Noturno salvou `SUPER_NIGHT_TRIPOD`.
+- RAW desligado: JPG em 0,6x (2,2 mm), 1x (6,3), 3x (7,9), 5x (18,6) e frontal (3,3). `dsMode`: 3x
+  `HYBRID_NNHDR_MERGE_QZ`, demais `SINGLE`. A roda de zoom chega a 100x.
+- RAW ligado: DNG em mosaico + JPG em UW, W, T, ST e frontal, focal certa no DNG (4080x3060; T e frontal 4000x3000).
+- Ruído do JPG (p10), RAW ligado x desligado: 1x 4,01 x 0,45; UW 1,67 x 0,75; T 5,42 x 1,31; ST 1,74 x 0,52;
+  frontal 0,63 x 0,63.
+- Exposição longa: 10 s com RAW = JPG 10,000 s ISO 12 + DNG. Sem RAW, 4 s pedidos = JPG de 1 s.
+
+Em aberto:
+- Com RAW, o JPG das traseiras sai de um quadro só (sem HDR/multiframe).
+- Sem RAW, tempo acima de 1 s não vale: o pedido leva os 4 s, mas a câmera entrega um quadro ZSL da prévia.
+- Com RAW, o JPG da T e da ST grava equivalente 23 mm (o certo é 69 e 115).
+
+Não medido: cor/exposição dos DNG, cena de alto contraste, exposição longa na frontal, tempo escolhido pela barra
+(usei `debug.clone.expsec`), fotos a 100x.
+
+---
+
+## 2026-12-23 — fix41 a fix43 (experimentos, não ficaram): JPG com HDR junto do RAW
+
+APKs `camera_ultra_v013_fix41_hdr_raw`, `fix42_hdr_so_raw`, `fix43_hdr_logico`. **Não instalar fix41 nem fix42.**
+
+- fix41 (modo normal da HAL com os fluxos presos ao sensor físico): recusado (`Function not implemented (-38)`), o app
+  fecha ao abrir ("Erro na câmera.(-5)") e o serviço passa a recusar também a sessão por lente do fix40. Aparecia a
+  câmera da Samsung, que estava por baixo. Recuperou sem reiniciar ao abrir uma sessão que funciona
+  (`debug.clone.rawphys=0`).
+- fix42 (só o fluxo RAW preso ao sensor): recusado (`Broken pipe (-32)`), o processo da câmera reiniciou.
+- fix43 (modo normal, RAW pela câmera lógica): JPG volta a ser multiframe (ruído p10 0,49–0,64 x 3,31 no fix40, mesma
+  cena) e a W salva JPG + DNG, mas T e ST não trocam de lente e a UW não salva DNG.
+
+---
+
+## 2026-12-23 — fix40: Pro com RAW respeita ISO e velocidade manuais
+
+APK: `04_apks_e_chave\camera_ultra_v013_fix40_pro_manual.apk`. Backups `*.antes_pro_manual.*`.
+- No Pro com RAW o app usa o modo normal da HAL, que ignora o manual da Samsung; ISO e tempo passam a ir pelas chaves
+  do Android, como no ProShot (`proCru`/`proManual`), com a prévia em no máximo 1 s por quadro.
+- Medido: Pro + RAW em 1/8 s ISO 525, com DNG.
+- O APK guardado também leva uma tentativa de RAW em mosaico no Pro (`proRawTake`), revertida no fonte depois: nele uma
+  foto Pro + RAW pode salvar só o DNG. O fix44 não a tem.
+
+---
+
+## 2026-12-23 — fix39: fechar o controle manual mantém o valor
+
+APK: `04_apks_e_chave\camera_ultra_v013_fix39_fechar.apk`. Backup `Fx.java.antes_fechar_controle.java`.
+- O X que fecha o controle não volta mais ao automático; o valor fica, como no Pro. Automático: botão AUTO/AF ou toque duplo.
+- Medido: depois do X, SPEED continua em 50.
+
+---
+
+## 2026-12-23 — fix38: tempos de exposição acima de 30 s (40 s e 50 s) no Foto
+
+APK: `04_apks_e_chave\camera_ultra_v013_fix38_longa.apk` (instalado). Backups `*.antes_exposicao_longa.*` em
+`02_codigo_fonte\smali_patches\` e `jv\Fx.java.antes_exposicao_longa.java`.
+
+O que mudou:
+- O tempo manual acima de 1 s passa a valer também na foto, não só na prévia: `Fx.stillApply`, antes de `Color.build`
+  em `CamDeviceRepeatingStatePreview`.
+- O app desistia da foto aos 30–35 s (erro -10): `Fx.blockMs` em `x8/y.smali` soma o dobro da exposição à espera.
+- Prévia no Foto limitada a 1 s por quadro.
+- Obturador com 40 s e 50 s: `l9/q2`, `te/i1`, `res/values` (strings e public) e o teto fixo de 30 s da barra em `ge/h.u()`.
+
+Medido no aparelho:
+- 10 s, 30 s e 50 s no Foto com RAW, tempo forçado por `debug.clone.expsec` (hoje 0): DNG com esses tempos, ISO 12, sem
+  erro. O JPG salvou; o tempo dele não foi lido.
+- A barra do obturador no Foto chega a 50 s (mostra 50; o motor recebe 50000000000 ns).
+- Com 50 s escolhido na barra, o pedido da prévia é de 1,000 s (`dumpsys media.camera`).
+
+Não medido: foto de 40/50 s disparada com o valor escolhido na barra; modo Pro com 40/50 s (prévia e foto); frontal;
+só JPG; fotos manuais de até 1 s depois da mudança.
+
+---
+## 2026-12-23 — fix34 a fix37: RAW verdadeiro por sensor nas quatro traseiras e na frontal
+
+APK instalado: `04_apks_e_chave\camera_ultra_v013_fix37_raw_troca.apk`.
+
+O que mudou:
+- Como o ProShot: com RAW ligado, cada saída da câmera 0 é presa ao sensor físico (W 5, T 6, ST 7; a UW já abre a
+  câmera 2). `Fx.rawPhysStreams`, chamado em `dualPhysSession`; chave `debug.clone.rawfisica` (1 = ligado). T e ST
+  deixam de usar a 1x ampliada e o `SECOND_RAW`.
+- DNG com os dados do sensor que gerou a imagem: `Fx.rawResult` em `Raw.smali` (backup `.antes_raw_fisica`).
+- Frontal: `Quad.lens` só procurava as traseiras, e o DNG saía GBRG num sensor GRBG (vermelho e azul trocados) e sem
+  matriz de cor. Agora usa `Fx.rawLens` (backup `Quad.smali.antes_raw_frontal`).
+- `BaselineExposure` deixa de somar +1 fixo (`Fx.dngExtraEv`, `debug.clone.dngev` = 0), como o ProShot. **Os DNGs
+  abrem 1 ponto mais escuros que os anteriores** (backup `Dng.smali.antes_raw_frontal`).
+- Ir à frontal zerava a lente traseira, e o RAW voltava pelo caminho antigo (4000x3000 na W, +2,2 EV). Agora só a
+  traseira zera a lente. `Fx.java` antes destas três últimas mudanças: `jv\Fx.java.antes_raw_frontal.java`.
+
+Medido no aparelho:
+- W 6,3 mm 4080x3060, T 7,9 mm 4000x3000, ST 18,6 mm 4080x3060, UW 2,2 mm 4080x3060: DNG em mosaico + JPG na mesma
+  lente, corte 1,00x, sem FATAL (fix35).
+- Matrizes de cor, calibração, preto, branco, área ativa e mosaico iguais aos DNGs do ProShot nas quatro traseiras
+  (fix35) e na frontal, 3,3 mm 4000x3000, câmera 1 (fix36).
+- T escolhida, ida à frontal e volta: continua no sensor 6 e o DNG sai 7,9 mm (fix37).
+
+Não medido: zoom dentro da lente, RAW no Pro, exposição comparada com o ProShot na mesma cena, bracketing.
+
+---
+## 2026-12-23 — fix33: sensor 3x não abre direto; RAW volta ao estado do fix30
+
+APK instalado: `04_apks_e_chave\camera_ultra_v013_fix33_raw.apk`. Verificado só: RAW no Foto salva DNG + JPG na lente de entrada, sem FATAL.
+
+- App oficial, Pro, T com RAW ligado: lente 52 (7,9 mm), `PROCESSING_POST`, só DNG, linear já processado (3648x2736, 3 canais).
+- Câmeras 52/54/56/58 existem com RAW, mas o app traduz 52/54/56 para a 0 (`l9.x.publicId`). Sem a tradução, o Android
+  responde `Unknown camera ID` (reservadas ao sistema). O fix32 fechava ao abrir; o caminho ficou desligado
+  (`debug.clone.rawsolo` = 0; `Fx.rawOpenId/rawKeepId`, `u8_a.smali`, `l9_x.smali`, backups `.antes_raw_solo`).
+- Em aberto para RAW na 3x: (a) fluxo RAW pela lente física pública (id 6) dentro da câmera 0, não testado;
+  (b) DNG linear de 10 MP como o oficial, que hoje trava no clone (-10).
+
+---
+## 2026-12-23 — fix31 (teste): causa da lente errada com RAW
+
+APK instalado: `04_apks_e_chave\camera_ultra_v013_fix31_raw_teste.apk`. Chave `debug.clone.rawplain` (1 = comportamento de sempre;
+está em 1). `Fx.java` (`rawPlain`, `rawSimple` também no Pro quando a chave é 0), `Caps.smali` (backup `.antes_raw_plain`).
+
+- RAW no Pro, chave em 1, ligado antes de entrar no Pro: as quatro salvam DNG, mas T e ST saem pela principal (6,3 mm).
+  A causa é o "modo simples" (`shootingMode 0`) que `Caps.halPro` força com RAW: o sensor ignora a lente escolhida.
+- Ligar o RAW **dentro** do Pro não reconfigurou a câmera; foi a situação em que ela caiu (T -10, W -7).
+- Chave em 0 sem quadro único: erro -10 na T (o processamento de vários quadros trava com RAW).
+- Chave em 0 com quadro único: T 7,9 mm, ST 18,6 mm, UW 2,2 mm, sem travar, **mas só JPG, sem DNG** (W não conferida).
+- Próximo: pedir o alvo RAW na captura simples do Pro (`Raw.plan` sai cedo fora do modo automático) e comparar com o app
+  oficial. A observação do oficial não foi concluída (a cortina de notificações veio para a frente).
+
+---
+## 2026-12-23 — fix30 (em andamento): RAW no Foto abre uma lente por vez
+
+APK: `04_apks_e_chave\camera_ultra_v013_fix30_raw_lentes.apk` (instalado). `Fx.java` (`rawPhysActive`, `rawZoomMode`, `wantRawBar`
+religados; anterior: `jv\Fx.java.antes_raw_lentes.java`).
+
+Pedido do Ique: com RAW ligado, o Foto deve se comportar como o Pro (lente travada, zoom só dentro dela, transição do Pro,
+ajustes por lente); só JPG continua com zoom contínuo.
+
+Observado:
+- Com RAW, a barra vira UW/W/T/ST; as quatro salvam DNG + JPG. Desligar o RAW devolve 0.6/1/1.5/2/3/5.
+- **T não usa a lente 3x**: a foto sai com 6,3 mm (principal ampliada) e o DNG no campo da 1x. A T do Pro (RAW desligado)
+  sai com 7,9 mm. UW 2,2 mm e ST 18,6 mm certos. No a20q o mapeamento era o mesmo, então lá a 3x provavelmente também não era.
+- ST ainda abre a câmera de zoom contínuo (`BACK_SEAMLESS_ZOOM`): a lente não fica travada.
+- Câmeras que o Pro abre: W=`BACK`, T=`BACK_TELE`, ST=`BACK_SECOND_TELE`, UW=`BACK_WIDE`.
+- **RAW no modo Pro do clone falhou** na T (erro -10) e na W (erro -7): a câmera caiu, sem arquivo. Não sei desde quando.
+
+Falta: descobrir a falha do RAW no Pro; T na lente 3x; travar a lente; transição e ajustes por lente.
+Atenção: o botão RAW ficou **ligado** (o teste parou quando a câmera da Samsung veio para a frente).
+
+---
+## 2026-12-23 — fix29: RAW no Foto volta a salvar (1x, 5x, frontal)
+
+APK: `04_apks_e_chave\camera_ultra_v013_fix29_raw.apk` (instalado). Fontes: `Fx.java` (`rawSimple`, `rawSingle`, `rawLente`),
+`q8_o.smali`, `CamDeviceImpl.smali`, `Raw.smali` (backups `.antes_raw_*`).
+
+- Causa: com o RAW ligado o app pedia o processamento de vários quadros (`PROCESSING_POST`); a câmera não devolvia os quadros
+  (`PictureCallback timeout`, erro -10, app fechava). Agora, com RAW ligado no Foto, a captura é a simples (`SINGLE`), um quadro, sem HDR.
+- Verificado (RAW ligado): 1x, 5x e frontal salvam DNG (23 MB, 4000x3000) + JPG, sem fechar.
+- 0.6x e 3x: só JPG. Testado o RAW na 0.6x pela câmera lógica com quadro único (`debug.clone.rawlente=1`): a câmera cai
+  (erro 4). A trava continua ligada. Caminho possível: abrir a lente física, como no a20q (desligado no a20r).
+- Não verificado: conteúdo/exposição dos DNG (só arquivo e registro), 1.5x e 2x com RAW, manual com RAW.
+- A frontal não mostra o botão RAW: segue o que foi ligado na traseira.
+
+---
+## 2026-12-23 — fix28: travas de AF e AE separadas no Foto (só na traseira)
+
+APK: `04_apks_e_chave\camera_ultra_v013_fix28_separar_aeaf.apk` (instalado). Fontes: `Fx.java` (`splitLock`), `l9_n2.smali` (backup `l9_n2.smali.antes_separar_aeaf.smali`).
+
+- Traseira no Foto: segurar trava AF/AE; arrastar separa (AF fica, AE segue o dedo), como no Pro.
+- Frontal no Foto: **só a trava junta**, a pedido do Ique. Separada, o AE mudava de lugar mas o brilho quase não respondia
+  (139-151, contra 109-147 no Pro frontal), com a região chegando à câmera igual. Sem efeito: `aeMode` 104 -> ON; `liveHdrMode` 2 -> 0.
+- Vídeo e outros modos: sem mudança. Pro: sem mudança.
+
+Verificado: traseira separa; frontal mostra um círculo só ao segurar e arrastar; trocar de câmera com a trava aberta limpa os círculos;
+toque no meio da imagem solta; foto com as travas separadas salva (62 -> 63 jpg); sem FATAL.
+---
+## 2026-12-23 — fix27: pontos do AF múltiplo no Foto, barra fiel, reset, prévia e abertura
+
+APK: `04_apks_e_chave\camera_ultra_v013_fix27_barra.apk` (instalado). Fonte: `Fx.java` (anterior: `jv\Fx.java.antes_barra_reset.java`).
+Smali: `jb_g.smali`, `CamDevicePrevCaptureCallback.smali` (backups `.antes_*`).
+
+- Pontos de foco no Foto: a câmera manda a grade em cada quadro, zona em foco = estado 5; o desenho é o do próprio app.
+  Como no app, só as zonas centrais aparecem (foco na borda não desenha ponto).
+- Barra mostra o WB que a câmera aplica (o app guarda o WB manual dele ao trocar de câmera).
+- Dois toques em qualquer item da barra voltam ao automático.
+- Reset próprio: não troca mais a lente/zoom.
+- Ao sair de velocidade lenta, descarta os quadros na fila (`debug.clone.flush=0` desliga).
+- Menu de foco voltou ao padrão (slider com título), a pedido; substitui o fix25.
+- Botões de zoom escondidos enquanto um controle está aberto.
+- Barra aparece cerca de 0,6 s após abrir.
+
+Medido: prévia volta em 0,35 s (sem descarte 4,4 s); WB 4400 K mantido após trocar de câmera; 2 toques -> wb=1;
+reset com zoom 2x manteve 2x; barra em 0,57 a 0,60 s (3 aberturas); grade desenhada com `debug.clone.dofall=1`; sem FATAL.
+Não verificado: pontos reais com o assunto no centro; sobreposição do print (não reproduzida: o app fechou o controle ao voltar).
+
+---
+## 2026-12-23 — fix26 (em andamento): pontos do AF múltiplo no Foto — AINDA NÃO APARECEM
+
+APK: `04_apks_e_chave\camera_ultra_v013_fix26_pontos.apk` (instalado). Fonte: `Fx.java` (`dofFeed`, `overlayPresenter`). Smali: `jb_g.smali` (backup `jb_g.smali.antes_pontosaf.smali`); `v8\e.smali` e `v8\d0.smali` restaurados.
+
+Medido: a câmera manda `dofMultiInfo`/`dofMultiData` no Foto e no Pro; o app só os repassa à tela no Pro.
+Feito: os dados do Foto são entregues à rotina do Pro (`v8.q`) no controlador `jb.g`.
+Uma tentativa anterior, pela lista de destinatários errada, fechou o app (ClassCastException); corrigida.
+Verificado: sem FATAL. Não verificado: os pontos não apareceram na única captura, feita com a mão na frente da lente.
+
+---
+## 2026-12-23 — fix25: slider de foco só no Manual
+
+APK: `04_apks_e_chave\camera_ultra_v013_fix25_slider_af.apk` (instalado). Fonte: `Fx.java`; anterior em `02_codigo_fonte\jv\Fx.java.antes_slider_af.java`.
+
+Em AF (Centro ou Múltiplo) o menu Manual/Múltiplo/Centro aparece no lugar do slider. O título "AF múltiplo/AF centro" do fix24 deixou de existir junto.
+
+Verificado pela árvore de telas: abrir, Múltiplo, Centro = só menu; Manual = slider; botão MF e Centro = só menu; ISO e volta ao foco = menu. Sem FATAL.
+
+Aprovado pelo Ique no fix24: palma de 1 s e toque duplo na barra (câmera traseira).
+
+Aberto: os pontos do AF múltiplo não são desenhados no Foto.
+
+---
+## 2026-12-23 — fix24: controles manuais no Foto (foco em tempo real, menu de foco, palma, barra)
+
+APK: `04_apks_e_chave\camera_ultra_v013_fix24_botoes.apk` (instalado). Fonte: `Fx.java`. Smali: `v8_u.smali`, `FocusControlPanelView.smali`, `a8_b.smali`.
+
+Feito:
+- ISO auto/manual e AF/MF alternam na barra; frontal responde aos controles; botoes EV/WB do topo retirados.
+- Foco manual atualiza durante o arraste (chave focusLensPos + distancia -1 + transientAction 2, como no Pro).
+- Previa limitada a 1 s por quadro, mesmo com 2/10/30 s selecionados.
+- Menu de foco Manual / Multiplo / Centro no Foto; em AF o seletor mostra "AF multiplo" ou "AF centro"; grade de pontos no Multiplo.
+- Toque duplo no item de foco da barra volta para AF.
+- Botao de quatro pontos (controles rapidos) escondido.
+- Selfie: palma precisa ficar 1 s antes de iniciar o temporizador.
+
+Verificado no aparelho: titulos "AF centro" / "AF multiplo" e numero no Manual; multiAfMode 1/0; grade ligada no Multiplo
+(log enableMultiAfView true/false); exposicao da previa 999600 us com 30 s; sem falhas FATAL nesses testes.
+
+Nao verificado: palma com mao real; aparencia do botao MF e valor amarelo na barra; toque duplo na traseira.
+
+Pendente: previa mais responsiva ao trocar velocidade; travar foco e exposicao separados (toque longo);
+peaking (linha verde) adiado a pedido.
+
+---
+## 2026-12-23 — fix23: barra Pro no Foto com ISO/velocidade chegando à foto
+
+APK: `04_apks_e_chave\camera_ultra_v013_fix23_manual.apk` (instalado). Fonte: `Fx.java`. Sem smali novo (tentativas revertidas).
+
+Feito:
+- Manual = AE desligado na prévia; a foto segue a prévia. O valor que ficou em automático compensa o outro.
+- Barra mostra o valor escolhido; "A" só no automático.
+- Foco manual e Kelvin: chave do tipo Integer (antes int[], recusada em silêncio).
+- Botão restaurar volta os controles para automático.
+
+Medido (EXIF): 1/50 pedido -> 1/60; 1/6 -> 1/6; 0,5 s -> 0,5 s; 1 s -> 1 s; 15 s -> 1 s.
+Medido (pedido de captura): EV, posição de foco, Kelvin; barra presente e velocidade aplicada na frontal.
+
+Descartado: aplicar manual direto no pedido da foto (`CamDeviceRepeatingStatePreview`, `Color.build`):
+"Erro na câmera", quadros rejeitados (erros 4 e 5).
+
+Pendências:
+- Acima de 1 s não funciona no modo Foto.
+- Kelvin continua aplicado após restaurar; só volta ao automático ao reabrir a câmera.
+- EV não tem efeito com ISO ou velocidade manual (AE desligado).
+- Na frontal houve um erro de quadro (4/5) no registro, sem repetir o teste.
+- Não testado: foto só com ISO manual nesta versão, efeito visual de EV/foco/WB, toque para focar, foto na frontal.
+
+## 2026-12-23 — fix22: barra Pro no Foto (parcial, teste interrompido pelo uso do aparelho)
+
+APK: `04_apks_e_chave\camera_ultra_v013_fix22_barra.apk` (instalado).
+
+Feito no código:
+- Valores no formato do modo Pro (automático ligado, 0 = automático) no lugar de AE desligado.
+- EV, foco manual e Kelvin ligados à barra; câmera frontal incluída.
+- Lista do seletor: gancho em `ge.h.A` devolve o nosso valor (o app reposicionava com 0 a cada arrasto).
+- Barra anexada em `ShootingModeLayerView`, com a orientação e a área da prévia do modo Foto.
+
+Observado no aparelho:
+- Lista não volta ao começo: passos 16 a 35 (30 s) em arrastos seguidos.
+- Seletor vertical em [2199,48][2423,1392], o mesmo do modo Pro. Botão "i" ausente.
+
+NÃO funciona:
+- Velocidade longa: com 20 s selecionado a foto saiu ISO 200, 1/120 (multiquadro automático).
+  Com isso, ISO e velocidade manuais provavelmente não chegam à foto nesta versão (regressão em relação ao fix20).
+- Os rótulos da barra mostram os valores salvos do modo Pro, não os aplicados no Foto.
+
+NÃO testado: ISO, EV, foco manual, WB, toque para focar, câmera frontal, congelamento em velocidade longa.
+
+Pendente no aparelho: `debug.clone.reqlog=1`; ajustes do modo Pro original alterados durante a medição (ISO, EV, foco, WB).
+
+## 23/12/2026 — fix21: botão RAW de volta ao modo Foto automático (instalado; captura NÃO testada)
+- Fx.java: PICTURE_FORMAT_INDICATOR deixa de ser escondido/zerado no Foto automático (chave `debug.clone.autoraw`, 0 volta ao anterior); atalho "PRO" no lugar do RAW desligado.
+- Raw.smali: removido o `goto :cond_e` que pulava o plano de RAW. Sem reabrir lentes físicas. Backups: smali_patches/Fx.java.antes_raw_auto.java e Raw.smali.antes_raw_auto.smali.
+- Verificado: o botão RAW aparece na barra superior. Nenhuma foto RAW tirada (o celular passou a ser usado).
+- Falta: fotografar em 1x/5x/0.6x/3x, desligar HDR/vários quadros com RAW ligado, comparar DNG, bracketing.
+- APK: 04_apks_e_chave/camera_ultra_v013_fix21_raw_auto.apk.
+
+## 23/12/2026 — fix20: barra nativa do modo Pro dentro do modo Foto (instalado)
+- A barra ISO / velocidade / EV / foco / WB do Pro (xd.p0 + xd.t) é criada sobre o modo Foto. A barra "M" antiga foi removida.
+- ISO e velocidade escolhidos na barra são aplicados no pedido de captura (AE desligado) e desfeitos depois do build.
+- Ganchos: xd.i.z (controle deslizante), xd.p0.v/D (botões AUTO/MANUAL e restaurar), ProSliderContainerView.q (reabrir o controle em MANUAL), br.clone.ProBar (criação).
+- Verificado no aparelho por EXIF: só ISO; ISO + velocidade; velocidade manual com ISO automático; volta ao automático. Reabrir o controle mantém o valor.
+- Verificado na tela: barra some no vídeo e na câmera frontal e volta após fechar e reabrir a câmera.
+- Limites: com só um dos dois em manual, o outro fica fixo (ISO 200 ou 1/125), não mede a cena. O número no botão da velocidade pode diferir do aplicado. EV, foco e WB da barra NÃO foram ligados nem testados. Retrato e vídeo gravado não testados.
+- Desligar a barra: `adb shell setprop debug.clone.probar 0`.
+- APK: 04_apks_e_chave/camera_ultra_v013_fix20_barra_pro.apk. Fontes: 02_codigo_fonte (Fx.java e smali_patches).
+
+## v0.13-fix13-probar — 23/12/2026 *(COMPILADO; NÃO instalado, NÃO testado)*
+- **APK:** `04_apks_e_chave/camera_ultra_v013_fix13_probar.apk`. O instalado continua o fix12.
+- **Objetivo:** usar a barra nativa do Pro no modo Foto: criar `xd.p0` + controlador `xd.t` por fora, atrás de `debug.clone.probar=1` (padrão `0`).
+- **Incerto:** o controlador espera o modo Pro; precisa do aparelho para saber se aceita o modo Foto.
+- **Backup:** `smali_patches/Fx.java.antes_probar.java`.
+
+---
+
+## v0.13-fix12-barra-manual — 23/12/2026 10:43 *(INSTALADO e verificado no aparelho)*
+- **APK:** `04_apks_e_chave/camera_ultra_v013_fix12_barra.apk` (= `camera_ultra_atual_instalado.apk`).
+- **Objetivo:** ISO e velocidade manuais dentro do modo Foto (botão `M` no topo; `AUTO` volta). Câmera traseira apenas.
+- **Arquivos:** `Fx.java` (`manualApply`/`manualRestore` em volta do `build()`, `manualBar*`, `manualResend` via `ZoomView.C1`, zoom lido em `feReq`). Backup `smali_patches/Fx.java.antes_manual.java`. Chave `debug.clone.manualbar=0` esconde.
+- **Verificado (EXIF):** ISO 800 1/1000 obedecido; `AUTO` volta (ISO 200 1/120); ISO 400 1/500 obedecido em 0.6x, 1x, 3x e 5x; sem `FATAL`/travamento do HAL.
+- **Observado:** com exposição manual o processamento vira quadro único (`dsMode = SINGLE`, medido no fix11).
+- **Não testado:** ida e volta para outros modos com a barra, retrato/paisagem, brilho da prévia, vídeo.
+- **Falta:** balanço de branco, foco, RAW.
+
+---
+## v0.13-fix10-padrao — 23/12/2026 10:33 *(INSTALADO; abertura e disparo NÃO verificados)*
+- **APK:** `04_apks_e_chave/camera_ultra_v013_fix10_padrao.apk` (= `camera_ultra_atual_instalado.apk`).
+- Protótipo `warm3` retirado do código (`Fx.java` voltou a `Fx.java.antes_warm3.java`). Decisão do usuário: não manter lentes ativas em paralelo; ficar no padrão da Samsung.
+
+---
+
+## v0.13-fix9-warm3 — 23/12/2026 10:27 *(INSTALADO; protótipo DESLIGADO; disparo NÃO verificado)*
+- **APK:** `04_apks_e_chave/camera_ultra_v013_fix9_warm3.apk` (= `camera_ultra_atual_instalado.apk`). Inclui o fix8.
+- **Objetivo:** manter UW (físico 2) e 3x (físico 6) transmitindo junto da 1x no modo Foto (`debug.clone.warm3`, padrão `0`). Backup: `smali_patches/Fx.java.antes_warm3.java`.
+- **Medido (ligado):** sessão com 12 saídas aceita; UW e 3x a ~30 q/s cada; toques em 0.6/1/1.5/3/5 sem travar o HAL; temperatura 39-40 °C.
+- **FALHOU (ligado):** o disparo não salva foto. `10:27:58` sequenceId 188 fica em `waitShutterAction ... Waiting`; antes, `onPreviewRequestError`.
+- **Controle inválido:** o teste com `warm3=0` não vale, o app saiu para a tela inicial (`onPause` 10:29:10). Falta confirmar uma foto com o protótipo desligado.
+
+## v0.13-fix8-sem-fe — 23/12/2026 10:24 *(INSTALADO; abre sem erro)*
+- **Aprimoramento de Foco removido** a pedido do usuário: `xc/e.b(I)Z` retorna falso (botão não aparece) e `Fx.feReq` força `adaptiveLensMode = 0`. `debug.clone.fe=1` devolve.
+- **Medido:** pedido `1 -> 0` no log; `showFocusEnhancerButton : returned`; zero `VerifyError`/`FATAL`.
+- **Arquivos:** `Fx.java`, `a8/s.smali` (voltou ao anterior ao fix5), `xc/e.smali`.
+
+---
+## v0.13-fix7-feuw-off — 23/12/2026 *(INSTALADO; abre sem erro; lógica nova DESLIGADA)*
+- **APK:** `04_apks_e_chave/camera_ultra_v013_fix7_feuw_off.apk` (= `camera_ultra_atual_instalado.apk`).
+- **Fix4 falhou:** congelou às `10:09:01` logo após ligar o recurso (`adaptiveLensMode = 1`), sem zoom. A trava por zoom atacava a condição errada.
+- **Fix5/fix6 (UW + `SCALER_CROP_REGION`) falharam:** usuário viu o ângulo de 0.6x em todos os zooms, inclusive após desativar o recurso. O registro mostrava o recorte sendo enviado, mas ele não valeu na imagem. No fix5 houve ainda 1 congelamento (`10:17:20`) após o salto para 1.5x (`zoomJumpTargetRatio = 1.5`).
+- **Estado atual:** `debug.clone.fezoom` agora é `0` por padrão. Comportamento original da Samsung: **ligar o Aprimoramento de Foco ainda pode congelar**.
+- **Arquivos:** `Fx.java` (`feReq`, `feMode`, `feState`, `feCond`, `feForceRange`), `u8/p.smali`, `a8/s.smali`, `xc/e.smali`. Backups `*.antes_fezoom.*` em `02_codigo_fonte/smali_patches/`.
+- **Próximo:** achar um recorte que o HAL respeite na UW (ou outro caminho) antes de religar; o usuário quer o recurso em qualquer zoom, com a UW recortada.
+- **Regra de publicação obrigatória removida** de `CLAUDE.md`, `AGENTS.md` e `README.md` a pedido do usuário.
+
+---
+
+## v0.13-fix4-fezoom — 23/12/2026 10:07 *(substituído; falhou)*
 - **APK:** `04_apks_e_chave/camera_ultra_v013_fix4_fezoom.apk` (= `camera_ultra_atual_instalado.apk`).
 - **Objetivo:** Corrigir o congelamento da imagem (disparo sem resposta) com Aprimoramento de Foco em zoom de 1.5x ou maior. O usuário relatou que na 1x funciona.
 - **Medido no logcat (fix3, 23/12):** 3 congelamentos (`09:59:23`, `10:01:00`, `10:01:50`), todos `RealTimeMCX: Waited for 3198 ms ... CHI PCR Timeout recovery`, com `adaptiveLensMode = 1` pedido antes. Zoom no 2º e 3º: `1.5`; no 1º o último `zoomRatio` registrado era `1.0` (não explicado).

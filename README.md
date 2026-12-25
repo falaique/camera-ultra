@@ -26,11 +26,14 @@ Pasta autossuficiente com **toda a documentação, fontes Java/Smali, scripts de
 4. **Smali + Java:** Antes de editar qualquer `.smali`, copiar para `<arquivo>.antes_<tema>.smali`. Preferir lógica nova em Java (`02_codigo_fonte/jv/`) e gancho mínimo (`invoke-static`) no smali.
 5. **Verificação:** Após cada build, instalar, abrir e checar `logcat` por `FATAL EXCEPTION|VerifyError`. Só declarar "funciona" com evidência real do aparelho.
 6. **Privacidade:** Não instalar/tocar na tela com o usuário usando a câmera; apagar capturas temporárias após inspecionar. Vídeos de teste ficam em `DCIM/Camera`.
-7. **Publicação automática no GitHub (`git commit` + `push`):** Após qualquer modificação no projeto, atualizar `CHANGELOG_AUDITAVEL.md` e rodar `03_scripts_build\publicar.ps1` (ou com `-UploadRelease` quando houver novo APK). Site: `https://falaique.github.io/camera-ultra/` | Repo: `https://github.com/falaique/camera-ultra`.
+7. **Publicação no GitHub:** somente quando o usuário pedir (regra obrigatória removida em 23/12/2026).
 
 ---
 
 ## 3. Como Retomar o Trabalho Agora
+> **25/12: o estado atual e como continuar estão em [PASSAGEM_DE_BASTAO.md](01_documentacao/PASSAGEM_DE_BASTAO.md).**
+> O item 1 abaixo é de 20/12.
+
 1. **Estado atual (`v0.12-dualrear-a17`, verificado no S25 Ultra):**
    - Gravação Dupla com 2 traseiras (1 `CameraDevice("0")` + 2 fluxos físicos) ou traseira + Frontal: prévia e gravação salvando na Galeria, vídeo B sem inversão (`semSetVideoFlip=0`) e tags SEF reais por lente.
    - Troca de lentes ao vivo pelo painel (Principal / Janela PiP), sem `Reapply` nem flash branco (`reconnectMaker` ou `switchCamera` nativo atrás do efeito fosco), com `clearMakerBuilders` antes de cada troca.
@@ -40,4 +43,4 @@ Pasta autossuficiente com **toda a documentação, fontes Java/Smali, scripts de
 3. **Para recompilar do zero em outro PC:**
    - Descompactar `04_apks_e_chave/camera_ultra_atual_instalado.apk` e `assistente_ultra.apk` com `apktool d -f`.
    - Compilar `02_codigo_fonte/jv/compile.ps1` e rodar `03_scripts_build/build_agy.ps1` (ajustando o caminho do `apktool.jar` e da keystore `clone.jks`).
-   - Ao final de cada entrega, atualizar `CHANGELOG_AUDITAVEL.md` e rodar `03_scripts_build/publicar.ps1`.
+   - Ao final de cada entrega, atualizar `CHANGELOG_AUDITAVEL.md`.
