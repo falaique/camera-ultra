@@ -82,6 +82,12 @@ Baseado no vídeo `Motorola Moto X Camera App` (`1:54`), que mostra a interface 
 ### Mockup Combinado (Moto X + Nokia Pro + Smart Cam)
 ![Mockup Combinado Moto X + Nokia](./mockups/mockup_motox_nokia_combinado.svg)
 
+### Versões na Identidade Visual Canon EOS R-Series (`mockups/canon_ui/`)
+Todos os 4 mockups acima foram adaptados para a identidade visual Canon EOS R-Series (OLED `#000000`, Vermelho `#C4161C`, Ciano `#4AB8FF`, 5 guias coloridas), acompanhados de 2 telas sugeridas (**Gravação Dupla** e **Câmera Ultra Assistant**) e **14 ícones exclusivos** em SVG + Android VectorDrawable XML:
+- Documentação completa: [`./mockups/canon_ui/README.md`](./mockups/canon_ui/README.md)
+- Galeria interativa local: `./mockups/canon_ui/index.html`
+- Telas: `mockup_01_pro_arcos_canon.svg`, `mockup_02_smart_burst_editor_canon.svg`, `mockup_03_camera_ultra_canon.svg`, `mockup_04_gravacao_dupla_canon.svg`, `mockup_05_camera_ultra_assistant_canon.svg`, `mockup_06_motox_nokia_canon.svg`.
+
 ### Funções do Moto X vistas no vídeo & Viabilidade no Camera Ultra
 
 | Função do Moto X | Dá para implementar? | Como combina com o Nokia Pro / Smart Cam no Camera Ultra |

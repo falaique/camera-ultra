@@ -8,7 +8,7 @@
 
 ## 2026-12-25 — Mockups de Interface Visual Canon para o Câmera Ultra (`01_documentacao/mockups/canon_ui/`)
 
-- **Objetivo:** Repaginar os 3 mockups existentes (`mockup_pro_camera.svg`, `mockup_smart_cam_editor.svg`, `mockup_camera_ultra_adaptado.svg`) na identidade visual Canon EOS R-Series (`#000000` OLED, Vermelho `#C4161C`, Ciano `#4AB8FF`, 5 guias coloridas) e propor 2 novas telas + 12 ícones específicos do Câmera Ultra (somente documentação/mockups; nenhum código/APK alterado).
+- **Objetivo:** Repaginar os 4 mockups existentes (`mockup_pro_camera.svg`, `mockup_smart_cam_editor.svg`, `mockup_camera_ultra_adaptado.svg`, `mockup_motox_nokia_combinado.svg`) na identidade visual Canon EOS R-Series (`#000000` OLED, Vermelho `#C4161C`, Ciano `#4AB8FF`, 5 guias coloridas) e propor 2 novas telas + 14 ícones específicos do Câmera Ultra (somente documentação/mockups; nenhum código/APK alterado).
 - **Arquivos criados em `01_documentacao\mockups\canon_ui\`:**
   - `mockup_01_pro_arcos_canon.svg` (Arcos concêntricos Pro + Grade + BKT)
   - `mockup_02_smart_burst_editor_canon.svg` (Editor Smart Burst 10 quadros com 5 guias coloridas Canon)
