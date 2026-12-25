@@ -75,7 +75,27 @@ Além da rajada de 8–10 JPEGs, o próprio aparelho já gera (quando a opção 
 
 ---
 
-## 4. Veredito: o que realmente vale fazer
+## 4. Motorola Moto X Camera (`wFED_jXdvr4`) + Combinação Unificada no Camera Ultra
+
+Baseado no vídeo `Motorola Moto X Camera App` (`1:54`), que mostra a interface minimalista anti-toque acidental do Moto X.
+
+### Mockup Combinado (Moto X + Nokia Pro + Smart Cam)
+![Mockup Combinado Moto X + Nokia](./mockups/mockup_motox_nokia_combinado.svg)
+
+### Funções do Moto X vistas no vídeo & Viabilidade no Camera Ultra
+
+| Função do Moto X | Dá para implementar? | Como combina com o Nokia Pro / Smart Cam no Camera Ultra |
+|---|---|---|
+| **Visor limpo anti-toque acidental** (sem botões fixos espalhados pela tela) | **Sim (baixo esforço)** | Modo opcional **"Visor Limpo"** (ou ativado ao gravar, evitando toques acidentais nas lentes ao focar). |
+| **Menu em roda radial na borda esquerda** (desliza da esquerda para abrir ajustes e some ao soltar) | **Sim (médio esforço)** | `View` semicircular em `Canvas` na borda esquerda para **Flash/Lanterna, Timer, Grade, HDR/BKT e Smart 10Q** — deixa a tela limpa e complementa os **arcos manuais da borda direita (Nokia Pro)**. |
+| **Tocar em qualquer lugar da tela para fotografar** (+ segurar para rajada) | **Sim (baixo esforço)** | Já planejado na §10 da lista. Tocar dispara 1 foto; segurar dispara **Smart Burst (8–10 quadros)** ou rajada contínua. |
+| **Retículo arrastável de AF/AE** | **Sim (já temos parecido)** | Nosso toque AF/AE separado já existe; pode ganhar o retículo arrastável quando estiver no modo Visor Limpo. |
+| **Deslizar da borda direita para abrir a Galeria** | **Sim (baixo esforço)** | Gesto de swipe abrindo o visualizador de mídia (`Intent` da galeria do app), liberando espaço na barra. |
+| **Alternar Foto ↔ Vídeo discreto no canto** | **Sim (já temos)** | Mantém a alternância rápida sem poluir o centro da tela. |
+
+---
+
+## 5. Veredito: o que realmente vale fazer
 
 - **Viabilidade técnica geral:** **Alta** — tudo que o Smart Cam faz acontece **pós-captura em Java** sobre uma rajada comum de JPEGs, então **não depende de permissões de root nem briga com o HAL da Samsung**.
 - **Ordem recomendada se você quiser trazer isso para o Camera Ultra:**

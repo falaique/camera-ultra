@@ -1,5 +1,5 @@
 {
-    "generatedAt":  "2026-12-25T16:06:17-03:00",
+    "generatedAt":  "2026-12-25T16:09:19-03:00",
     "latestVersion":  "v0.13-fix13-probar",
     "repoOwner":  "falaique",
     "repoName":  "camera-ultra",
@@ -41,7 +41,7 @@
                      "category":  "Raiz / Histórico",
                      "tag":  "v0.13-fix13-probar",
                      "tagColor":  "amber",
-                     "size":  "194,6 KB",
+                     "size":  "194,9 KB",
                      "description":  "Histórico cronológico versionado com arquivos tocados, chaves debug.clone.* e evidências reais no S25 Ultra."
                  },
                  {
@@ -150,8 +150,8 @@
                                           "path":  "./01_documentacao/lista_prioridades_camera_app.md",
                                           "icon":  "📄",
                                           "category":  "Documentação",
-                                          "size":  "48,9 KB",
-                                          "description":  "Documentação — lista_prioridades_camera_app.md (48,9 KB)"
+                                          "size":  "49,3 KB",
+                                          "description":  "Documentação — lista_prioridades_camera_app.md (49,3 KB)"
                                       },
                                       {
                                           "name":  "lista_unica_consolidada_camera_app.md",
@@ -166,8 +166,8 @@
                                           "path":  "./01_documentacao/Nokia_Pro_SmartCam_ActionShot_Viabilidade.md",
                                           "icon":  "📄",
                                           "category":  "Documentação",
-                                          "size":  "8,5 KB",
-                                          "description":  "Documentação — Nokia_Pro_SmartCam_ActionShot_Viabilidade.md (8,5 KB)"
+                                          "size":  "10,3 KB",
+                                          "description":  "Documentação — Nokia_Pro_SmartCam_ActionShot_Viabilidade.md (10,3 KB)"
                                       },
                                       {
                                           "name":  "PASSAGEM_DE_BASTAO.md",

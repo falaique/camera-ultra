@@ -15,9 +15,10 @@
   - `mockup_03_camera_ultra_canon.svg` (Tela principal Câmera Ultra com barra Pro, mãozinha IS, histograma, Zebra e lentes S25U)
   - `mockup_04_gravacao_dupla_canon.svg` *(nova tela sugerida)* — Gravação Dupla / Simultânea (2 traseiras ou traseira + frontal, PiP / Dividida / 2 arquivos, 3A espelhado)
   - `mockup_05_camera_ultra_assistant_canon.svg` *(nova tela sugerida)* — Câmera Ultra Assistant (`br.camera.ultraassistant`) em 5 guias coloridas Canon
-  - `icons/svg/*.svg` e `icons/android-vector/ic_canon_ultra_*.xml` — 12 novos ícones (Arcos, Smart Burst 10Q, Best Shot, Action Shot, Motion Focus, Remover Objetos, Melhor Rosto, PiP, Tela Dividida, 2 Traseiras, Reenquadrar, BKT 7)
-  - `index.html` — Visualizador local das 5 telas e 12 ícones.
-- **Verificação:** 29 arquivos XML/SVG validados com 0 erros.
+  - `mockup_06_motox_nokia_canon.svg` *(versão Canon do novo `mockup_motox_nokia_combinado.svg`)* — Híbrido Moto X (roda radial esquerda com borda vermelha Canon + retículo AF/AE arrastável ciano) + Arcos Pro Nokia + pílula de lentes S25U
+  - `icons/svg/*.svg` e `icons/android-vector/ic_canon_ultra_*.xml` — 14 novos ícones (Arcos, Smart Burst 10Q, Best Shot, Action Shot, Motion Focus, Remover Objetos, Melhor Rosto, PiP, Tela Dividida, 2 Traseiras, Reenquadrar, BKT 7, Menu Radial Esquerdo, Retículo AF/AE Arrastável)
+  - `index.html` — Visualizador local das 6 telas e 14 ícones.
+- **Verificação:** 34 arquivos XML/SVG validados com 0 erros.
 
 ## 2026-12-25 — Lentes de verdade a 120 quadros/s; no 240 só os zooms que funcionam (fix84 e fix85)
 

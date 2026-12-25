@@ -452,7 +452,9 @@ Já existe algo parecido no Assistant; melhorar.
   - [ ] **Action Shot (Drama):** compor múltiplas posições do assunto em movimento numa única foto, ligando/desligando quadros da sequência (com opção de *fade*).
   - [ ] **Motion Focus e Melhor Rosto (Change Faces):** desfoque direcional de fundo no assunto móvel e troca de expressões faciais entre quadros da rajada.
   - [ ] **Usar Foto em Movimento (Live Photo / Motion Photo MP4 no SEF) como fonte alternativa:** viável via `MediaExtractor`/`MediaCodec` para **Best Shot** retroativo (antes do clique) e **Melhor Rosto** sem modo dedicado (só sem RAW, `fix67`; quadros extras saem em resolução de vídeo ~2–3 MP vs. 12 MP da rajada).
-  - [ ] **UX opcional estilo Nokia Pro:** arcos concêntricos ao puxar o obturador e *slide-to-zoom* na tela.
+  - [ ] **UX opcional estilo Nokia Pro + Moto X (`wFED_jXdvr4`):**
+    - [ ] **Modo "Visor Limpo" anti-toque acidental:** esconde menus fixos (inclusive durante gravação), combinando **roda radial na borda esquerda (Moto X)** para ajustes rápidos (Flash, Timer, Grade, Smart 10Q) com **arcos concêntricos na borda direita (Nokia Pro)** para ISO/Velocidade/EV/Foco/WB.
+    - [ ] **Tocar na tela para fotografar / segurar para Smart Burst** + deslizar da borda direita para abrir a Galeria e *slide-to-zoom*.
 
 ## 12. Feito
 
