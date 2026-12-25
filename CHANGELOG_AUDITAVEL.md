@@ -23,7 +23,7 @@
   `smali_patches\smali_modosalvo\`.
 - **Verificado no PC:** `VozCalcTest` 79, `VozFrasesTest` 27, `ModoOcultoTest` 12 e `ModoInicialTest` 8, sem falhas.
 - **Verificado no aparelho com arquivo de voz:** "xis", "foto", "sorria" e "capturar" (normal, baixo, com chiado e rápido) tiram foto;
-  "gravar" e "filmar" gravam, com som no arquivo; frase própria "olha o passarinho" tira foto; "não", "oi" e conversas não
+  "gravar" e "filmar" gravam, com som no arquivo; frases próprias "olha o passarinho" (foto) e "valendo" (vídeo) funcionam; "não", "oi" e conversas não
   fazem nada. Na versão final foram repetidos "capturar" e "xis".
 - **Verificado pelo microfone real** (voz tocada na caixa de som do PC): "capturar", "xis" e "foto" tiraram fotos.
 - **CPU do reconhecedor:** 38% → 0% em silêncio. Com ventilador ao fundo, uma versão de teste ainda gastava 9%; depois da
@@ -44,6 +44,8 @@
   trava se sobrar algo. Deixa de copiar dois diários internos. Envia o APK e o Assistente atuais (antes pegava versões de 19 e
   20/12) e mantém a marca UTF-8 dos `.ps1` (sem ela, o roteiro publicado não rodava).
 - **Histórico do repositório reescrito** com a mesma limpeza. Cópia completa do anterior guardada fora do repositório.
+- **Release `v0.13-fix86`:** câmera, Assistente e a versão estável de referência; os três APKs foram lidos por dentro, sem dado pessoal.
+- **Limite:** o GitHub ainda abre commits antigos a quem tiver o endereço exato, até a limpeza automática dele.
 - **Regras para os próximos agentes:** `01_documentacao\PUBLICAR_NO_GITHUB.md`, citado em `CLAUDE.md`, `AGENTS.md` e `README.md`.
 - **Para quem instala:** mesmo pacote, assinatura e `versionCode`; instala por cima, sem perder ajustes.
 

@@ -1,5 +1,5 @@
 {
-    "generatedAt":  "2026-12-25T17:05:33-03:00",
+    "generatedAt":  "2026-12-25T17:10:15-03:00",
     "latestVersion":  "v0.13-fix86",
     "repoOwner":  "falaique",
     "repoName":  "camera-ultra",
@@ -41,7 +41,7 @@
                      "category":  "Raiz / Histórico",
                      "tag":  "v0.13-fix86",
                      "tagColor":  "amber",
-                     "size":  "198,6 KB",
+                     "size":  "198,9 KB",
                      "description":  "Histórico cronológico versionado com arquivos tocados, chaves debug.clone.* e evidências reais no S25 Ultra."
                  },
                  {
@@ -142,8 +142,8 @@
                                           "path":  "./01_documentacao/lista_prioridades_camera_app.md",
                                           "icon":  "📄",
                                           "category":  "Documentação",
-                                          "size":  "54,5 KB",
-                                          "description":  "Documentação — lista_prioridades_camera_app.md (54,5 KB)"
+                                          "size":  "54,4 KB",
+                                          "description":  "Documentação — lista_prioridades_camera_app.md (54,4 KB)"
                                       },
                                       {
                                           "name":  "lista_unica_consolidada_camera_app.md",
@@ -174,8 +174,8 @@
                                           "path":  "./01_documentacao/PASSAGEM_DE_BASTAO.md",
                                           "icon":  "📄",
                                           "category":  "Documentação",
-                                          "size":  "5,5 KB",
-                                          "description":  "Documentação — PASSAGEM_DE_BASTAO.md (5,5 KB)"
+                                          "size":  "6,1 KB",
+                                          "description":  "Documentação — PASSAGEM_DE_BASTAO.md (6,1 KB)"
                                       },
                                       {
                                           "name":  "PUBLICAR_NO_GITHUB.md",

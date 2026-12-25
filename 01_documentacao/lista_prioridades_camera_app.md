@@ -45,7 +45,7 @@ Versões anteriores: `lista_prioridades_camera_app.antes_consolidada.md` e `list
   chaves e backups no CHANGELOG.
   - [ ] O Ique confirma no uso, falando ("capturar" é a que ele mais usa). "Xis" curto passa perto do limite do detector.
 - [x] **Frases de voz à escolha** (fix86): dois campos em "Ícones e modos" (foto e vídeo), separadas por vírgula. Testado com "olha
-  o passarinho". Falta uma frase própria de vídeo.
+  o passarinho" (foto) e "valendo" (vídeo).
 - [x] **Esconder a Câmera lenta** (fix86): escondida por padrão; a chave "Modo Câmera lenta" em "Ícones e modos" traz de volta.
   Corrigido junto: o app não abria quando o modo salvo estava escondido.
   - [ ] O Ique confirma se fica assim.

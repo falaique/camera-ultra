@@ -10,7 +10,11 @@ Ler nesta ordem: `CLAUDE.md` → `README.md` §2 (regras) → este arquivo → `
 - APK: `04_apks_e_chave\camera_ultra_v013_fix86_voz_leve.apk` e `camera_ultra_atual_instalado.apk` (igual; a anterior, fix85, é
   `…atual_instalado.antes_fix86.apk`). O `camera_ultra_atual_instalado.apk` da raiz é antigo (20/12).
 - Teste de fumaça da fix86 (todas as lentes e frontal, com e sem RAW): **passou**, 0 fechamentos.
-- GitHub: publicar só pelo `publicar.ps1`, seguindo `PUBLICAR_NO_GITHUB.md`.
+- GitHub: publicado em 25/12 (fix86, com Release `v0.13-fix86`) e histórico limpo de dados pessoais. Publicar só quando o Ique pedir,
+  pelo `publicar.ps1`, seguindo `PUBLICAR_NO_GITHUB.md`. Pendente com o Ique: commits antigos ainda abrem pelo endereço exato.
+- **Regra do Ique (25/12):** manter este arquivo, o §0 da lista e o CHANGELOG em dia a cada etapa, e **antes** de a sessão ou os
+  tokens acabarem. Outra sessão continua dali.
+- No aparelho ficaram arquivos de teste de voz meus em `/data/local/tmp/voz` (roteiros e áudios; podem ser apagados no fim).
 - Últimas tarefas (CHANGELOG): lentes óticas a 120 (fix85); voz sem gastar CPU, frases à escolha e Câmera lenta escondida (fix86).
 - Barra ISO/velocidade/EV/foco/WB (fix82): se sumir de novo, guardar `logcat -s CloneFix` antes de fechar o app.
 
@@ -38,7 +42,8 @@ Ler nesta ordem: `CLAUDE.md` → `README.md` §2 (regras) → este arquivo → `
 - A câmera fecha sozinha após 2 min parada (não é erro).
 
 ## Próximos passos
-1. Seguir a "Ordem de trabalho" do §0 da lista: testes do que já está pronto, depois perfis de cor (prioridade do Ique).
+1. **Começar aqui:** item 2 da "Ordem de trabalho" do §0 da lista (testes do que já está pronto, sem código); depois o item 3, perfis
+   de cor, prioridade do Ique: JPG, RAW, vídeo, LOG com cópia já com o LUT, LUT próprio ou embutido.
 2. Trocar de lente gravando a 120: `troca_gravando.ps1` está escrito, mas a leitura da tela falhou na primeira tentativa.
 3. Perfis no RAW: `Fx.dngBaselineEv` recebe o cabeçalho principal do DNG; `Dng$Ifd.put` precisa aceitar o tipo 11 (float, 4 bytes).
 4. Perfis no JPG: `SecImageCodecNodeBase` já chama `Fx.noiteNitidez` com a foto em YUV antes do JPEG.
