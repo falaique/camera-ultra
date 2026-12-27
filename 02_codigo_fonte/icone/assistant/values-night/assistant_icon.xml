@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="assistant_sombra">#1A000000</color>
+    <color name="assistant_c1">#0A0C0E</color>
+    <color name="assistant_c2">#1E2228</color>
+    <color name="assistant_c3">#4B535D</color>
+    <color name="assistant_c4">#373D45</color>
+</resources>

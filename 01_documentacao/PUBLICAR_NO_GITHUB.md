@@ -19,7 +19,7 @@ apaga o que já foi enviado em commits antigos.
    Achou um termo novo: incluir em `04_apks_e_chave\termos_privados.txt` (`termo => troca`) e voltar ao passo 2.
 4. Enviar: o mesmo comando sem `-NoPush`. Depois conferir com `git status -sb` que o ramo não está à frente do `origin`: o
    roteiro escreve "Git push concluido" mesmo quando o envio falha.
-5. APK, se for o caso: `-UploadRelease`. Vão `camera_ultra_atual_instalado.apk`, `assistente_ultra_limites.apk` e
+5. APK, se for o caso: `-UploadRelease`. Vão `camera_ultra_atual_instalado.apk`, `camera_ultra_assistant_v013_fix87.apk` e
    `camera_ultra_estavel_sq1088.apk`. Só depois do teste de fumaça completo.
 6. Abrir o site e a Release e conferir a versão mostrada.
 

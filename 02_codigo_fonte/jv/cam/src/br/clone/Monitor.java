@@ -18,7 +18,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import java.lang.ref.WeakReference;
 
-/** Zebra e false color no Foto e no Pro, desenhados pelo app por cima da previa. A camera da Samsung so desenha o
+/** Zebra, false color e pico de foco desenhados pelo app por cima da previa. A camera da Samsung so desenha o
  *  efeito no sensor separado que o app oficial abre; na traseira geral o pedido chega e e ignorado. A escolha e o
  *  nivel vem do menu "Monitor de exposicao" do Pro. debug.clone.monitor=0 desliga. */
 public final class Monitor {
@@ -30,11 +30,13 @@ public final class Monitor {
   private static Handler fundo;
   private static int geracao;                 // thread principal: so o laco mais novo continua
   private static Tela tela;
+  /** A camada do monitor (zebra, false color), para as guias ficarem por cima dela. */
+  static View camada() { return tela; }
   private static volatile Bitmap copia;
   // thread de fundo: dois quadros prontos, um na tela enquanto o outro e pintado
   private static final Bitmap[] pronto = new Bitmap[2];
   private static int vez;
-  private static int[] pix, out;
+  private static int[] pix, out, luma;
 
   /** Sessao nova da camera: guarda a tela e confere se ha efeito para desenhar. */
   public static void pedido(Object cam) {
@@ -61,26 +63,39 @@ public final class Monitor {
       Activity a = alvo.get();
       if (a == null || a.isDestroyed() || a.getWindow().getDecorView().getWindowVisibility() != View.VISIBLE) { tirar(); return; }
       final int efeito = Fx.monitorEfeito();
-      if (efeito == 0) { tirar(); return; }
+      final int[] pico = Fx.pico(a.getWindow().getDecorView());    // {cor, limiar}; null fora do foco manual
+      if (efeito == 0 && pico == null) { tirar(); if (Fx.picoPossivel()) depois(g, 300); return; }
       SurfaceView sv = previa(a.getWindow().getDecorView(), null);
       if (sv == null || !sv.getHolder().getSurface().isValid()) { tirar(); depois(g, 300); return; }
       por(sv);
-      int alt = Math.max(1, LARGURA * sv.getHeight() / sv.getWidth());
-      if (copia == null || copia.getHeight() != alt) copia = Bitmap.createBitmap(LARGURA, alt, Bitmap.Config.ARGB_8888);
+      // PixelCopy entrega a previa como ela sai da camera, em pe, mesmo com a tela deitada: copia em pe e gira no desenho
+      final int rot = prop90(sv);
+      boolean deitada = rot % 2 != 0;
+      int vw = deitada ? sv.getHeight() : sv.getWidth(), vh = deitada ? sv.getWidth() : sv.getHeight();
+      // o pico de foco precisa ver a borda fina: cerca de 1 milhao de pontos
+      int larg = pico == null ? LARGURA : Math.max(LARGURA, Math.min(vw, (int) Math.sqrt(1e6 * vw / vh)));
+      int alt = Math.max(1, larg * vh / vw);
+      if (copia == null || copia.getWidth() != larg || copia.getHeight() != alt) copia = Bitmap.createBitmap(larg, alt, Bitmap.Config.ARGB_8888);
       final Bitmap destino = copia;
       final int limiar = efeito == 1 ? Fx.zebraIre() : 0;
       final Drawable legenda = efeito == 2 ? legenda(a) : null;
       PixelCopy.request(sv, destino, new PixelCopy.OnPixelCopyFinishedListener() {
         public void onPixelCopyFinished(int r) {
-          final Bitmap b = r == PixelCopy.SUCCESS ? pintar(destino, efeito, limiar) : null;
+          final Bitmap b = r == PixelCopy.SUCCESS ? pintar(destino, efeito, limiar, pico) : null;
           ui.post(new Runnable() { public void run() {
             if (g != geracao) return;
-            if (b != null && tela != null) tela.mostrar(b, legenda);
+            if (b != null && tela != null) tela.mostrar(b, legenda, rot);
             depois(g, b != null ? 40 : 300);
           } });
         }
       }, fundo());
     } catch (Throwable t) { log("passo " + t); tirar(); }
+  }
+
+  /** Giro da tela em quartos de volta (Surface.ROTATION_*). debug.clone.monitorgiro=0 volta ao desenho sem giro. */
+  private static int prop90(View v) {
+    android.view.Display d = v.getDisplay();
+    return d == null || Fx.prop("debug.clone.monitorgiro", 1f) == 0f ? 0 : d.getRotation();
   }
 
   private static Handler fundo() {
@@ -92,11 +107,17 @@ public final class Monitor {
     return fundo;
   }
 
-  private static Bitmap pintar(Bitmap c, int efeito, int limiar) {
+  private static Bitmap pintar(Bitmap c, int efeito, int limiar, int[] pico) {
     int w = c.getWidth(), h = c.getHeight(), n = w * h;
     if (pix == null || pix.length != n) { pix = new int[n]; out = new int[n]; }
     c.getPixels(pix, 0, w, 0, 0, w, h);
-    if (efeito == 1) MonitorCalc.pintarZebra(pix, out, w, limiar); else MonitorCalc.pintarFalsa(pix, out);
+    if (efeito == 1) MonitorCalc.pintarZebra(pix, out, w, limiar);
+    else if (efeito == 2) MonitorCalc.pintarFalsa(pix, out);
+    else java.util.Arrays.fill(out, 0);
+    if (pico != null) {
+      if (luma == null || luma.length != n) luma = new int[n];
+      MonitorCalc.pintarPico(pix, out, luma, w, pico[1], pico[0]);
+    }
     vez ^= 1;
     Bitmap b = pronto[vez];
     if (b == null || b.getWidth() != w || b.getHeight() != h) b = pronto[vez] = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
@@ -114,7 +135,7 @@ public final class Monitor {
   }
 
   /** A SurfaceView visivel de maior area: a previa da camera. */
-  private static SurfaceView previa(View v, SurfaceView melhor) {
+  static SurfaceView previa(View v, SurfaceView melhor) {
     if (v instanceof SurfaceView && v.isShown() && v.getWidth() > 0) {
       SurfaceView s = (SurfaceView) v;
       if (melhor == null || (long) s.getWidth() * s.getHeight() > (long) melhor.getWidth() * melhor.getHeight()) melhor = s;
@@ -158,12 +179,24 @@ public final class Monitor {
     private final Rect area = new Rect();
     private Bitmap quadro;
     private Drawable legenda;
+    private int rot;
     Tela(Context c) { super(c); }
-    void mostrar(Bitmap b, Drawable l) { quadro = b; legenda = l; invalidate(); }
+    void mostrar(Bitmap b, Drawable l, int r) { quadro = b; legenda = l; rot = r; invalidate(); }
     @Override protected void onDraw(Canvas c) {
       if (quadro == null) return;
-      area.set(0, 0, getWidth(), getHeight());
-      c.drawBitmap(quadro, null, area, filtro);
+      int w = getWidth(), h = getHeight();
+      if (rot == 0) {
+        area.set(0, 0, w, h);
+        c.drawBitmap(quadro, null, area, filtro);
+      } else {
+        int dw = rot % 2 != 0 ? h : w, dh = rot % 2 != 0 ? w : h;
+        c.save();
+        c.translate(w / 2f, h / 2f);
+        c.rotate(-90f * rot);
+        area.set(-dw / 2, -dh / 2, dw - dw / 2, dh - dh / 2);
+        c.drawBitmap(quadro, null, area, filtro);
+        c.restore();
+      }
       if (legenda == null) return;
       // no lugar onde a camera oficial poe a dela: 15dp da borda, a 35% da altura da previa, 43x182dp
       float d = getResources().getDisplayMetrics().density;

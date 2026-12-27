@@ -49,6 +49,9 @@ public final class Limites {
 
   /** Equivalente 35 mm do EXIF (focal real em mm x 100, valor informado pela camera). */
   public static int equivalente35(int mm100, int informado) {
+    // Frontal (3,3 mm = 25 mm): com zoom a camera calcula sobre os 23 mm da principal (1,4x sai 32, o certo e 35). Em 1x informa 25;
+    // o mesmo 25 aparece tambem entre 1,09x e 1,13x, sem como distinguir.
+    if (mm100 >= 300 && mm100 <= 360) return informado < 23 || informado == 25 ? informado : (2 * informado + 1) * 25 / 46;
     if (mm100 >= 500 && mm100 < 700 && informado == 34) return 35;   // 1,5x na principal: 23 x 1,5 = 34,5
     int certo = mm100 >= 700 && mm100 <= 900 ? 69 : mm100 >= 1700 && mm100 <= 2000 ? 115 : 0;
     return certo == 0 || informado >= certo - 9 ? informado : certo;   // tele com RAW: a camera informa 23
@@ -100,5 +103,17 @@ public final class Limites {
 
   public static void maisVelocidades(java.util.List<String> lista) {
     for (int i = 6; i < TEMPO.length; i++) lista.add(String.valueOf(i));
+  }
+
+  /** Foco manual do Foto: posicao do seletor (4096 = mais perto, 0 = infinito) em dioptrias. A curva e quadratica
+   *  para sobrar curso nas distancias longas: metade do seletor ja esta a um quarto do foco mais perto. */
+  public static float focoDioptrias(int pos, float minimo) {
+    float f = Math.max(0, Math.min(pos, 4096)) / 4096f;
+    return Math.max(0f, minimo) * f * f;
+  }
+
+  /** Luz pedida depois de aplicar o EV: a medicao ja traz o EV que valia quando foi feita (em decimos). */
+  public static double totalComEv(double total, int evPedido, int evMedido) {
+    return total * Math.pow(2, (evPedido - evMedido) / 10.0);
   }
 }

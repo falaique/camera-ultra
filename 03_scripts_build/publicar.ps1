@@ -201,7 +201,7 @@ $latestApkFile = Get-ChildItem -Path (Join-Path $srcRoot "04_apks_e_chave") -Fil
 $latestApkName = if ($latestApkFile) { $latestApkFile.Name } else { "camera_ultra_atual_instalado.apk" }
 $apkDefs = @(
   @{ releaseName = "camera_ultra_atual.apk"; srcName = $latestApkName; label = "Câmera Ultra (Atual)"; desc = "Build principal mais recente ($latestVersion), para o Galaxy S25 Ultra. Novidades no CHANGELOG." },
-  @{ releaseName = "assistente_ultra.apk"; srcName = "assistente_ultra_limites.apk"; label = "Assistente Ultra"; desc = "App companheiro (br.camera.ultraassistant) assinado com a mesma chave." },
+  @{ releaseName = "assistente_ultra.apk"; srcName = "camera_ultra_assistant_v013_fix87.apk"; label = "Camera Ultra Assistant"; desc = "App companheiro (br.camera.ultraassistant) assinado com a mesma chave." },
   @{ releaseName = "camera_ultra_estavel_sq1088.apk"; srcName = "camera_ultra_estavel_sq1088.apk"; label = "Câmera Ultra Baseline (sq1088)"; desc = "Versão estável de referência (fallback seguro)." }
 )
 $downloads = @()

@@ -41,6 +41,8 @@ import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.io.OutputStream;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
@@ -113,6 +115,7 @@ public final class Bkt extends Activity implements TextureView.SurfaceTextureLis
 
   @Override protected void onCreate(Bundle b) {
     super.onCreate(b);
+    hiloGrava = new HandlerThread("bkt-grava"); hiloGrava.start(); grava = new Handler(hiloGrava.getLooper());
     getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
     getWindow().setNavigationBarColor(0xFF000000);
     mgr = (CameraManager) getSystemService(Context.CAMERA_SERVICE);
@@ -125,10 +128,14 @@ public final class Bkt extends Activity implements TextureView.SurfaceTextureLis
     };
   }
 
+  @Override protected void onDestroy() {
+    hiloGrava.quitSafely();   // termina de gravar o que ja chegou
+    super.onDestroy();
+  }
+
   @Override protected void onResume() {
     super.onResume();
     hilo = new HandlerThread("bkt-camera"); hilo.start(); h = new Handler(hilo.getLooper());
-    hiloGrava = new HandlerThread("bkt-grava"); hiloGrava.start(); grava = new Handler(hiloGrava.getLooper());
     ocupado = false;
     contagem.setText("");
     estado.setText(interrompido ? "Sequência interrompida" : "");
@@ -150,7 +157,6 @@ public final class Bkt extends Activity implements TextureView.SurfaceTextureLis
     h.post(new Runnable() { public void run() { fechar(); fim.countDown(); } });
     try { fim.await(2, TimeUnit.SECONDS); } catch (InterruptedException ignored) {}
     hilo.quitSafely();
-    hiloGrava.quitSafely();   // termina de gravar o que ja chegou
     super.onPause();
   }
 
@@ -205,7 +211,7 @@ public final class Bkt extends Activity implements TextureView.SurfaceTextureLis
       st.setDefaultBufferSize(p.getWidth(), p.getHeight());
       previa = new Surface(st);
       Size raw = maior(mapa.getOutputSizes(ImageFormat.RAW_SENSOR));
-      if (leitor != null) leitor.close();
+      soltarLeitor();
       leitor = ImageReader.newInstance(raw.getWidth(), raw.getHeight(), ImageFormat.RAW_SENSOR, 9);
       leitor.setOnImageAvailableListener(new ImageReader.OnImageAvailableListener() {
         @Override public void onImageAvailable(ImageReader r) {
@@ -239,7 +245,14 @@ public final class Bkt extends Activity implements TextureView.SurfaceTextureLis
     try { if (dev != null) dev.close(); } catch (Throwable ignored) {}
     dev = null;
     abrindo = false;
-    if (leitor != null && gravados >= enfileirados) { leitor.close(); leitor = null; }
+    soltarLeitor();
+  }
+
+  /** Fecha o leitor depois dos quadros que ja estao na fila de gravacao (os Image deles sao dele). */
+  private void soltarLeitor() {
+    final ImageReader velho = leitor;
+    leitor = null;
+    if (velho != null) grava.post(new Runnable() { public void run() { velho.close(); } });
   }
 
   private boolean temFoco() {
@@ -449,12 +462,9 @@ public final class Bkt extends Activity implements TextureView.SurfaceTextureLis
         v.put(MediaStore.Images.Media.IS_PENDING, 1);
         u = getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v);
         OutputStream os = getContentResolver().openOutputStream(u);
-        DngCreator d = new DngCreator(c, r);
         try {
-          d.setOrientation(exif);
-          d.writeImage(os, img);
+          escreverDng(c, r, exif, img, os);
         } finally {
-          d.close();
           os.close();
         }
         ContentValues p = new ContentValues();
@@ -475,6 +485,58 @@ public final class Bkt extends Activity implements TextureView.SurfaceTextureLis
         fimDaGravacao();
       }});
     }});
+  }
+
+  private static void dngCreator(CameraCharacteristics c, CaptureResult r, int exif, Image img, OutputStream os)
+      throws IOException {
+    DngCreator d = new DngCreator(c, r);
+    try {
+      d.setOrientation(exif);
+      d.writeImage(os, img);
+    } finally {
+      d.close();
+    }
+  }
+
+  /** DngCreator na memoria e acabamento (DngPos): autor, focal em 35 mm e mosaico sem perdas. Qualquer falha grava o
+   *  original. debug.clone.dngpos=0 desliga tudo. */
+  private static void escreverDng(CameraCharacteristics c, CaptureResult r, int exif, Image img, OutputStream os)
+      throws IOException {
+    byte[] pronto = null;
+    try {
+      long mosaico = 2L * img.getWidth() * img.getHeight();
+      if (Fx.prop("debug.clone.dngpos", 1f) != 0f && mosaico <= 64 << 20) {
+        ByteArrayOutputStream memoria = new ByteArrayOutputStream((int) mosaico + (1 << 18));
+        dngCreator(c, r, exif, img, memoria);
+        pronto = memoria.toByteArray();
+        memoria = null;
+        byte[] novo = acabar(r, pronto);
+        if (novo != null) {
+          log("dngpos " + pronto.length + " -> " + novo.length);
+          pronto = novo;
+        }
+      }
+    } catch (Throwable t) {
+      log("dngpos: " + t);
+    }
+    if (pronto != null) { os.write(pronto); return; }
+    img.getPlanes()[0].getBuffer().rewind();
+    dngCreator(c, r, exif, img, os);
+  }
+
+  private static byte[] acabar(CaptureResult r, byte[] dng) {
+    byte[] autor = null, direitos = null;
+    SharedPreferences p = Fx.prop("debug.clone.autoria", 1f) == 0f ? null : Fx.prefs();
+    if (p != null) {
+      String a = Autor.limpa(p.getAll().get("clone_autor")), d = Autor.limpa(p.getAll().get("clone_direitos"));
+      if (a.length() > 0) autor = Autor.ascii(a);
+      if (d.length() > 0) direitos = Autor.ascii(d);
+    }
+    int f35 = 0;
+    Float focal = r.get(CaptureResult.LENS_FOCAL_LENGTH);
+    if (focal != null && Fx.prop("debug.clone.dngf35", 1f) != 0f && android.os.Build.MODEL.startsWith("SM-S938"))
+      f35 = DngFocalCalc.em35(focal, 0);   // o bracketing captura o quadro inteiro da lente escolhida, sem zoom
+    return DngPos.processa(dng, autor, direitos, f35, Fx.prop("debug.clone.dngcomp", 1f) != 0f);
   }
 
   private void fimDaGravacao() {
@@ -521,7 +583,7 @@ public final class Bkt extends Activity implements TextureView.SurfaceTextureLis
     fechar.setContentDescription("Fechar bracketing");
     fechar.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { finish(); } });
     topo.addView(fechar, new FrameLayout.LayoutParams(dp(52), -1, Gravity.START));
-    topo.addView(texto("Bracketing DNG", 15f, 0xFFFFFFFF), new FrameLayout.LayoutParams(-2, -1, Gravity.CENTER));
+    topo.addView(texto("AEB (bracketing DNG)", 15f, 0xFFFFFFFF), new FrameLayout.LayoutParams(-2, -1, Gravity.CENTER));
     final TextView timer = texto("Timer " + atraso + "s", 13f, atraso > 0 ? AMARELO : 0xFFFFFFFF);
     timer.setOnClickListener(new View.OnClickListener() { public void onClick(View v) {
       int i = 0;

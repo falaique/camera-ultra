@@ -193,8 +193,9 @@ public final class Voice implements RecognitionListener, Application.ActivityLif
 
   private boolean recording() {
     AudioManager am = (AudioManager) activity.getSystemService(AudioManager.class);
-    for (AudioRecordingConfiguration c : am.getActiveRecordingConfigurations()) if (c.getClientAudioSource() == 5) return true;
-    return false;
+    int n = VisorAudio.ouvindo() ? -1 : 0;                    // o monitor de audio do visor usa a mesma fonte e nao e gravacao
+    for (AudioRecordingConfiguration c : am.getActiveRecordingConfigurations()) if (c.getClientAudioSource() == 5) n++;
+    return n > 0;
   }
 
   /** Evita que o reconhecedor (com.google.android.tts) peca AUDIOFOCUS_GAIN_TRANSIENT_EXCLUSIVE e pause a musica.

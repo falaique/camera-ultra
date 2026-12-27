@@ -33,6 +33,36 @@ public final class MonitorCalc {
     }
   }
 
+  // pico de foco: cores na ordem da lista do app (Verde, Vermelho, Amarelo, Azul, Branco) e limiar de contraste (0..255)
+  // pela intensidade salva (quanto maior a intensidade, mais marcas)
+  private static final int[] PICO_COR = { 0xFF00FF00, 0xFFFF0000, 0xFFFFFF00, 0xFF0090FF, 0xFFFFFFFF };
+  private static final int[] PICO_LIMIAR = { 64, 44, 28 };
+
+  public static int picoCor(int i) { return PICO_COR[i >= 0 && i < PICO_COR.length ? i : 0]; }
+
+  public static int picoLimiar(int i) { return PICO_LIMIAR[Math.max(0, Math.min(i, PICO_LIMIAR.length - 1))]; }
+
+  /** Pinta em out as bordas nitidas de pix; o resto de out fica como estava. luma e rascunho do mesmo tamanho.
+   *  Nitida = a passagem de claro para escuro cabe em 2 px: uma borda forte mas desfocada nao conta. */
+  public static void pintarPico(int[] pix, int[] out, int[] luma, int largura, int limiar, int cor) {
+    int altura = pix.length / largura;
+    for (int i = 0; i < pix.length; i++) {
+      int c = pix[i];
+      luma[i] = ((c >> 16 & 255) * 77 + (c >> 8 & 255) * 150 + (c & 255) * 29) >> 8;
+    }
+    for (int y = 3; y < altura - 3; y++)
+      for (int x = 3, i = y * largura + 3; x < largura - 3; x++, i++)
+        if (nitido(luma, i, 1, limiar) || nitido(luma, i, largura, limiar)) out[i] = out[i + 1] = out[i + largura] = cor;
+  }
+
+  private static boolean nitido(int[] l, int i, int passo, int limiar) {
+    int a = l[i - passo], b = l[i + passo], d = Math.abs(b - a);
+    if (d * 10 < limiar * 7) return false;      // a maioria dos pixels para aqui
+    int c = l[i - 3 * passo], e = l[i + 3 * passo];
+    int faixa = Math.max(Math.max(a, b), Math.max(c, e)) - Math.min(Math.min(a, b), Math.min(c, e));
+    return faixa >= limiar && d * 10 >= faixa * 7;
+  }
+
   /** A previa inteira recolorida pela luma. */
   public static void pintarFalsa(int[] pix, int[] out) {
     for (int i = 0; i < pix.length; i++) out[i] = DO_IRE[ire(pix[i])];

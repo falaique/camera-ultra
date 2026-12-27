@@ -14,7 +14,7 @@ Pasta autossuficiente com **toda a documentação, fontes Java/Smali, scripts de
 | `02_codigo_fonte/smali_patches/` | Backups `.antes_*.smali` e cópias editadas de todos os `.smali` modificados por funcionalidade. |
 | `02_codigo_fonte/icone/` | SVGs originais (claro/escuro) e XMLs do ícone adaptativo. |
 | `03_scripts_build/` | `build_agy.ps1` (o que se usa), `build_ultra.ps1`, `build2.ps1` e `publicar.ps1` (GitHub). |
-| `04_apks_e_chave/` | `camera_ultra_atual_instalado.apk` (`v0.13-fix86`), `assistente_ultra_limites.apk` (Assistente atual), `assistente_ultra.apk` (antigo), `camera_ultra_estavel_sq1088.apk` (baseline) e `chave_info.txt`. |
+| `04_apks_e_chave/` | `camera_ultra_atual_instalado.apk` (`v0.13-fix87`), `camera_ultra_assistant_v013_fix87.apk` (Assistant atual), `assistente_ultra_limites.apk` e `assistente_ultra.apk` (antigos), `camera_ultra_estavel_sq1088.apk` (baseline) e `chave_info.txt`. |
 | `05_testes_e_evidencias/` | CSVs, logs e recortes de comparação (`probemax_20261220.csv/.log`, `crop_8k_vs_4k.png`). |
 
 ---
@@ -41,6 +41,6 @@ Pasta autossuficiente com **toda a documentação, fontes Java/Smali, scripts de
    - Chaves: `debug.clone.dualrear`, `debug.clone.dualphys`, `debug.clone.dualrecb`, `debug.clone.dual3a` (`0` desliga cada uma).
 2. **Próximos itens da fila:** Gravação Simultânea feita no a19 (falta: LOG e proporção na Gravação Simultânea, etiqueta da Galeria); 8K (W) + Frontal 1080p; 3 lentes simultâneas em 4K30.
 3. **Para recompilar do zero em outro PC:**
-   - Descompactar `04_apks_e_chave/camera_ultra_atual_instalado.apk` e `assistente_ultra.apk` com `apktool d -f`.
+   - Descompactar `04_apks_e_chave/camera_ultra_atual_instalado.apk` e `camera_ultra_assistant_v013_fix87.apk` com `apktool d -f`.
    - Compilar `02_codigo_fonte/jv/compile.ps1` e rodar `03_scripts_build/build_agy.ps1` (ajustando o caminho do `apktool.jar` e da keystore `clone.jks`).
    - Ao final de cada entrega, atualizar `CHANGELOG_AUDITAVEL.md`.

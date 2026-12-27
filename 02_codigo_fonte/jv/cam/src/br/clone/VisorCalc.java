@@ -1,0 +1,52 @@
+package br.clone;
+
+/** Contas das informacoes do visor no Video (sem Android, para testar no PC). */
+public final class VisorCalc {
+  private VisorCalc() {}
+
+  /** Nome curto do tamanho: pelo lado maior em 8K e 4K (o 21:9 e mais baixo), pelo menor nos outros. */
+  public static String tamanho(int largura, int altura) {
+    int maior = Math.max(largura, altura), menor = Math.min(largura, altura);
+    if (menor <= 0) return "";
+    if (maior >= 7000 || menor >= 4000) return "8K";
+    if (maior >= 3800 || menor >= 2000) return "4K";
+    if (menor >= 1400) return "2K";
+    if (menor >= 1000) return "1080";
+    return menor >= 700 ? "720" : String.valueOf(menor);
+  }
+
+  public static String cor(int estado) { return estado == LogHdr.LOG ? "LOG" : estado == LogHdr.HDR ? "HDR" : "SDR"; }
+
+  /** "4K 30" e a cor na linha de baixo; sem tamanho conhecido, so a cor. */
+  public static String formato(int largura, int altura, int fps, int estado) {
+    String t = tamanho(largura, altura);
+    if (!t.isEmpty() && fps > 0) t += " " + fps;
+    return t.isEmpty() ? cor(estado) : t + "\n" + cor(estado);
+  }
+
+  /** Quanto da barra acende (0 a 1) para um nivel em dB (0 = maximo): a mesma escala do medidor do Video Pro. */
+  public static float barra(float db) {
+    if (Float.isNaN(db) || db <= -50f) return 0f;
+    if (db >= 0f) return 1f;
+    double curva = Math.log10(51.0 / (1.0 - db)) / Math.log10(51.0);
+    return (float) Math.max(0, Math.min(1, 0.4 * curva + 0.6 * (1.0 + db / 50.0)));
+  }
+
+  /** Nivel (dB) de um canal do som estereo de 16 bits: canal 0 = esquerdo, 1 = direito. */
+  public static float db(short[] s, int n, int canal) {
+    double soma = 0;
+    int c = 0;
+    for (int i = canal; i < n; i += 2) { soma += (double) s[i] * s[i]; c++; }
+    if (c == 0 || soma == 0) return -90f;
+    return (float) (20 * Math.log10(Math.sqrt(soma / c) / 32768.0));
+  }
+
+  /** Microfone mudo de verdade (bloqueado ou tomado por outro app): so zeros. Sala quieta ainda tem ruido. */
+  public static boolean zerado(short[] s, int n) {
+    for (int i = 0; i < n; i++) if (s[i] > 2 || s[i] < -2) return false;
+    return n > 0;
+  }
+
+  /** Sobe na hora e desce aos poucos, para dar tempo de ler. */
+  public static float queda(float antes, float agora) { return agora >= antes ? agora : Math.max(agora, antes - 0.06f); }
+}

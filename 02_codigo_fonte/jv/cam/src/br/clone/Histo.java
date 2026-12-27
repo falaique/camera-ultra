@@ -1,5 +1,9 @@
 package br.clone;
 
+import android.graphics.Bitmap;
+import android.os.HandlerThread;
+import android.view.PixelCopy;
+import android.view.SurfaceView;
 import android.app.Activity;
 import android.content.Context;
 import android.os.Handler;
@@ -11,6 +15,8 @@ import android.view.OrientationEventListener;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
+import android.widget.Toast;
+import android.content.SharedPreferences;
 import java.lang.ref.WeakReference;
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Method;
@@ -21,14 +27,17 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 /** Histograma do Pro no modo Foto: a mesma view (HistogramView) e o mesmo motor (HistogramPreviewCallback).
  *  Fica no canto de cima a direita, a 7,7% da altura como no Pro. Tocar abre e fecha o quadro; a escolha e salva.
- *  debug.clone.histo=0 desliga. */
+ *  Com o quadro aberto, o toque alterna histograma e waveform (lembrado) e segurar fecha.
+ *  debug.clone.histo=0 desliga; debug.clone.waveform=0 volta ao toque de antes. */
 public final class Histo {
   private Histo() {}
 
   private static final Handler ui = new Handler(Looper.getMainLooper());
   private static final AtomicBoolean pendente = new AtomicBoolean();
   private static volatile WeakReference<Activity> alvo = new WeakReference<Activity>(null);
-  private static volatile boolean desligado, aberto, limitada, pintando;
+  private static volatile boolean desligado, aberto, limitada, pintando, onda;
+  private static Onda desenhoOnda;
+  private static final int[] ondaCores = new int[OndaCalc.COLUNAS * OndaCalc.NIVEIS], ondaConta = new int[OndaCalc.COLUNAS * OndaCalc.NIVEIS];
   private static volatile View vista;
   private static WeakReference<Activity> dono = new WeakReference<Activity>(null);
   private static OrientationEventListener sensor;
@@ -37,6 +46,9 @@ public final class Histo {
 
   /** v8/w.isEnabled(): no Foto o motor do histograma vale pelo liga/desliga, sem a condicao do modo Pro. */
   public static boolean noFoto() { return Caps.appMode == 0 && !desligado; }
+  // No Video o motor NAO liga: a sessao nao tem a superficie dele e a previa quebra ("unconfigured Surface"). Ver amostrar().
+  /** Foto e Video (1): no Video as informacoes do visor ficam junto. debug.clone.visor=0 deixa so no Foto. */
+  static boolean vale() { return Caps.appMode == 0 || Caps.appMode == 1 && Fx.prop("debug.clone.visor", 1f) != 0f; }
 
   private static final Runnable CONFERIR = new Runnable() { public void run() { pendente.set(false); conferir(); } };
   private static final Runnable REFORCO = new Runnable() { public void run() { conferir(); } };
@@ -54,11 +66,56 @@ public final class Histo {
     try {
       Activity a = alvo.get();
       if (a == null || a.isFinishing() || a.isDestroyed()) return;
+      Brilho.conferir(a);   // em todos os modos, com ou sem histograma
+      Fx.zoomAbrirAplicar(a);
+      Macro.conferir(a);
+      Fx.movimentoPadrao(a);
+      ui.post(new Runnable() { public void run() { Activity x = alvo.get(); if (x != null) { Guias.conferir(x); Esconde.conferir(x); Perfis.vigia(x); Gravando.sobrou(); } } });   // depois do histograma posto
       desligado = Fx.prop("debug.clone.histo", 1f) == 0f;
-      if (desligado || Caps.appMode != 0) { tirar(); return; }
+      if (desligado || !vale()) { tirar(); return; }
+      LenteInfo.modo();
       if (vista == null || !vista.isAttachedToWindow() || dono.get() != a) por(a);
-      if (vista != null) motor(a, aberto);
+      if (vista != null) motor(a, aberto && Caps.appMode == 0);
+      ui.removeCallbacks(AMOSTRA);
+      if (vista != null && amostra()) ui.postDelayed(AMOSTRA, 300);
     } catch (Throwable t) { log("conferir " + t); }
+  }
+
+  /** Precisa de copia da previa: no Video para o histograma; no Foto so para o waveform. */
+  private static boolean amostra() { return Caps.appMode != 0 || onda; }
+
+  /** O toque no quadro aberto passa a alternar histograma e waveform; segurar fecha (o toque de antes). */
+  private static void waveform(final Activity a, final View h) {
+    onda = false;
+    desenhoOnda = null;
+    if (Fx.prop("debug.clone.waveform", 1f) == 0f) return;
+    final View hist = h.findViewById(id(a, "histogram"));
+    if (hist == null) return;
+    onda = a.getSharedPreferences("clone_histo", 0).getBoolean("onda", false);
+    desenhoOnda = new Onda(a.getResources().getDisplayMetrics().density);
+    hist.setOnClickListener(new View.OnClickListener() { public void onClick(View v) {
+      onda = !onda;
+      SharedPreferences p = a.getSharedPreferences("clone_histo", 0);
+      p.edit().putBoolean("onda", onda).apply();
+      if (onda && !p.getBoolean("onda_dica", false)) {
+        p.edit().putBoolean("onda_dica", true).apply();
+        Toast.makeText(a, "Waveform. Segure o quadro para fechar.", Toast.LENGTH_LONG).show();
+      }
+      aplicarOnda(hist);
+      ui.removeCallbacks(AMOSTRA);
+      if (amostra()) ui.post(AMOSTRA);
+    } });
+    hist.setOnLongClickListener(new View.OnLongClickListener() { public boolean onLongClick(View v) {
+      try { h.getClass().getMethod("onClick", View.class).invoke(h, v); } catch (Throwable t) { log("fechar " + t); }
+      return true;
+    } });
+    aplicarOnda(hist);
+  }
+
+  private static void aplicarOnda(View hist) {
+    hist.setForeground(onda ? desenhoOnda : null);
+    hist.setContentDescription(onda ? "Waveform" : "Histograma");
+    log(onda ? "waveform" : "histograma");
   }
 
   private static int id(Activity a, String nome) { return a.getResources().getIdentifier(nome, "id", a.getPackageName()); }
@@ -95,12 +152,61 @@ public final class Histo {
     camada.addView(h, lp);
     vista = h;
     dono = new WeakReference<Activity>(a);
+    waveform(a, h);
+    LenteInfo.por(a, camada, h, giro);
     girar(a);
     log("na tela, aberto=" + aberto);
   }
 
+  // ---- Video: histograma a partir de uma copia pequena da propria previa (5 vezes por segundo) ----
+  private static Bitmap copia;
+  private static Handler fundo;
+  private static final int[] pixels = new int[160 * 90];
+  private static volatile boolean copiando;
+  private static final Runnable AMOSTRA = new Runnable() { public void run() {
+    Activity a = dono.get();
+    if (vista == null || !aberto || !amostra() || a == null || a.isFinishing()) return;
+    try { amostrar(a); } catch (Throwable t) { log("amostra " + t); }
+    ui.postDelayed(this, 200);
+  } };
+  static SurfaceView previa(View v) {
+    if (v instanceof SurfaceView) return v.getVisibility() == View.VISIBLE && v.getWidth() > 0 ? (SurfaceView) v : null;
+    if (v instanceof ViewGroup) for (int i = 0; i < ((ViewGroup) v).getChildCount(); i++) {
+      SurfaceView s = previa(((ViewGroup) v).getChildAt(i));
+      if (s != null) return s;
+    }
+    return null;
+  }
+  private static void amostrar(Activity a) {
+    if (copiando || !a.hasWindowFocus()) return;
+    SurfaceView s = previa(a.getWindow().getDecorView());
+    if (s == null || !s.getHolder().getSurface().isValid()) return;
+    if (fundo == null) { HandlerThread th = new HandlerThread("clone-histo"); th.start(); fundo = new Handler(th.getLooper()); }
+    if (copia == null) copia = Bitmap.createBitmap(160, 90, Bitmap.Config.ARGB_8888);
+    copiando = true;
+    PixelCopy.request(s, copia, new PixelCopy.OnPixelCopyFinishedListener() { public void onPixelCopyFinished(int r) {
+      try {
+        if (r != PixelCopy.SUCCESS) return;
+        copia.getPixels(pixels, 0, 160, 0, 0, 160, 90);
+        if (onda) {
+          if (OndaCalc.imagem(pixels, 160, 90, giro, ondaCores, ondaConta)) {
+            final int[] cores = ondaCores.clone();
+            ui.post(new Runnable() { public void run() { Onda d = desenhoOnda; if (d != null && onda) d.desenhar(cores); } });
+          }
+        } else if (Caps.appMode != 0) {
+          int[] y = new int[256];
+          for (int p : pixels) y[OndaCalc.luma(p)]++;
+          limitada = false;
+          dados(y);
+        }
+      } catch (Throwable t) { log("copia " + t); } finally { copiando = false; }
+    } }, fundo);
+  }
+
   private static void tirar() {
+    ui.removeCallbacks(AMOSTRA);
     View h = vista;
+    LenteInfo.tirar();
     if (h == null) return;
     vista = null;
     if (sensor != null) { sensor.disable(); sensor = null; }
@@ -157,7 +263,10 @@ public final class Histo {
       Activity a = dono.get();
       if (a == null) return;
       a.getSharedPreferences("clone_histo", 0).edit().putBoolean("aberto", aberto).apply();
-      motor(a, aberto);
+      LenteInfo.posicionar();
+      motor(a, aberto && Caps.appMode == 0);
+      ui.removeCallbacks(AMOSTRA);
+      if (aberto && amostra()) ui.post(AMOSTRA);
     } });
     ouvinteDados = ouvinte("z8.l", new Acao() { public void fazer(String m, Object[] x) {
       if (m.equals("a")) dados((int[]) x[0]);
@@ -212,10 +321,13 @@ public final class Histo {
     aplicarGiro();
   }
 
+  static boolean emPe() { return giro % 180 == 0; }
   private static void aplicarGiro() {
+    Fx.formatoGirou();
     View h = vista;
     if (h == null) return;
     try { h.getClass().getMethod("f", int.class).invoke(h, giro); } catch (Throwable t) { log("giro " + t); }
+    LenteInfo.girar(giro);
   }
 
   private static void log(String s) { Log.i("CloneFix", "histo: " + s); }

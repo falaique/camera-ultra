@@ -14,8 +14,9 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 
 /**
- * Botao de disparo: deslizar para os lados faz rajada ou video rapido travado,
- * e o toque longo e configuravel (padrao: nada).
+ * Botao de disparo: deslizar para a esquerda, a direita ou para baixo faz o que estiver escolhido para cada lado (nada,
+ * rajada ou video rapido travado), e o toque longo e configuravel (padrao: nada). debug.clone.gesto=0 volta ao antigo
+ * (so os lados).
  * Os lados sao do aparelho, como o "para baixo" da Samsung, entao valem tambem deitado.
  *
  * Chamado pelo smali de p9/g (deslize), p9/e e p9/c (toque longo) e CenterButtonView.
@@ -27,9 +28,12 @@ public final class Gesto {
   public static final int NADA = 0, RAJADA = 1, VIDEO = 2;
   public static final String CHAVE_DESLIZAR = "clone_gesto_deslizar"; // 0: esquerda rajada, direita video; 1: invertido
   public static final String CHAVE_SEGURAR = "clone_gesto_segurar";   // 0: nada; 1: video enquanto segura; 2: rajada
+  // uma acao por lado (0 nada, 1 rajada, 2 video); sem valor gravado, sai do antigo clone_gesto_deslizar
+  public static final String CHAVE_ESQUERDA = "clone_gesto_esquerda", CHAVE_DIREITA = "clone_gesto_direita", CHAVE_BAIXO = "clone_gesto_baixo";
+  public static final int PARA_BAIXO = 2;   // "sentido" do arrasto para baixo (os lados sao -1 e +1)
 
   private static int acao = NADA;          // o que o deslize atual faz
-  private static int sentido;              // +1 direita do aparelho, -1 esquerda
+  private static int sentido;              // +1 direita do aparelho, -1 esquerda, PARA_BAIXO
   private static Object botaoGravar;       // video rapido esperando a camera liberar
   private static Object botaoTravar;       // video rapido esperando a gravacao para travar
   private static int tentativas;
@@ -54,7 +58,16 @@ public final class Gesto {
     return new float[] {lado, 0};
   }
 
+  /** Volta completa: deslocamento na tela que anda (lado, baixo) no aparelho. */
+  public static float[] tela(int rot, float lado, float baixo) {
+    if (rot == 1) return new float[] {baixo, -lado};
+    if (rot == 2) return new float[] {-lado, -baixo};
+    if (rot == 3) return new float[] {-baixo, lado};
+    return new float[] {lado, baixo};
+  }
+
   public static int sentidoDe(float lado, float baixo, float limiar) {
+    if (baixo > limiar && baixo > Math.abs(lado)) return PARA_BAIXO;
     if (Math.abs(lado) <= limiar || Math.abs(lado) <= Math.abs(baixo)) return 0;
     return lado > 0 ? 1 : -1;
   }
@@ -65,20 +78,33 @@ public final class Gesto {
     return esquerda == (opcao == 0) ? RAJADA : VIDEO;
   }
 
+  public static int acaoDe(int sentido, int esquerda, int direita, int baixo) {
+    if (sentido == -1) return esquerda;
+    if (sentido == 1) return direita;
+    return sentido == PARA_BAIXO ? baixo : NADA;
+  }
+
   // ------------------------------------------------ deslize (p9/g)
 
   public static boolean direcao(Context c, MotionEvent ev, PointF inicio, float limiar) {
     float[] p = aparelho(c, ev, inicio);
     int s = sentidoDe(p[0], p[1], limiar);
     if (s == 0) return false;
+    int invertido = opcao(c, CHAVE_DESLIZAR);
+    int a = acaoDe(s, invertido);
+    if (Fx.prop("debug.clone.gesto", 1f) != 0f)
+      a = acaoDe(s, opcao(c, CHAVE_ESQUERDA, acaoDe(-1, invertido)), opcao(c, CHAVE_DIREITA, acaoDe(1, invertido)), opcao(c, CHAVE_BAIXO, NADA));
+    else if (s == PARA_BAIXO) return false;
+    if (a == NADA) return false;
     sentido = s;
-    acao = acaoDe(s, opcao(c, CHAVE_DESLIZAR));
+    acao = a;
     return true;
   }
 
   /** p9/g.b(): quanto andou no lado escolhido, com o mesmo fator 1,5 da Samsung. */
   public static float distancia(Context c, MotionEvent ev, PointF inicio) {
-    return aparelho(c, ev, inicio)[0] * sentido * 1.5f;
+    float[] p = aparelho(c, ev, inicio);
+    return (sentido == PARA_BAIXO ? p[1] : p[0] * sentido) * 1.5f;
   }
 
   /** No lugar do n2() (que so descia o botao): leva icone e contador para o lado. */
@@ -89,17 +115,31 @@ public final class Gesto {
       TextView contador = (TextView) campo(views, "a");
       float tam = (Float) campo(botao, "a");
       float d = Math.max(0f, g);
-      if (tam * 0.5f < d)
+      semCorte(icone, botao);   // o disco saia cortado pela borda do botao
+      if (acao == VIDEO) contador.setVisibility(View.INVISIBLE);   // o "0" da rajada aparecia no gesto de video
+      else if (tam * 0.5f < d)
         contador.setVisibility(Boolean.TRUE.equals(campo(botao, "t")) ? View.VISIBLE : View.INVISIBLE);
       if (Boolean.TRUE.equals(campo(botao, "u"))) return;   // rajada em curso: o icone fica
       int rot = rotacao(botao.getContext());
-      float[] t = tela(rot, sentido * d);
+      boolean desce = sentido == PARA_BAIXO;
+      float[] t = desce ? tela(rot, 0f, d) : tela(rot, sentido * d);
       icone.setTranslationX(t[0]);
       icone.setTranslationY(t[1]);
-      float[] tc = tela(rot, sentido * (d - tam * 0.5f - contador.getWidth() * 0.5f));
+      float dc = d - tam * 0.5f - contador.getWidth() * 0.5f;
+      float[] tc = desce ? tela(rot, 0f, dc) : tela(rot, sentido * dc);
       contador.setTranslationX(tc[0]);
       contador.setTranslationY(tc[1]);
     } catch (Throwable e) { Log.w(TAG, "arrasta", e); }
+  }
+
+  private static void semCorte(View v, View ate) {
+    for (android.view.ViewParent p = v.getParent(); p instanceof android.view.ViewGroup; p = p.getParent()) {
+      android.view.ViewGroup g = (android.view.ViewGroup) p;
+      g.setClipChildren(false);
+      g.setClipToPadding(false);
+      g.setClipToOutline(false);
+      if (g == ate.getParent()) break;
+    }
   }
 
   public static void solta(View botao) {
@@ -256,10 +296,12 @@ public final class Gesto {
     return gira(rotacao(c), ev.getRawX() - inicio.x, ev.getRawY() - inicio.y);
   }
 
-  private static int opcao(Context c, String chave) {
+  private static int opcao(Context c, String chave) { return opcao(c, chave, 0); }
+
+  private static int opcao(Context c, String chave, int semValor) {
     try {
-      return Integer.parseInt(c.getSharedPreferences(c.getPackageName() + "_preferences", 0).getString(chave, "0"));
-    } catch (Exception e) { return 0; }
+      return Integer.parseInt(c.getSharedPreferences(c.getPackageName() + "_preferences", 0).getString(chave, String.valueOf(semValor)));
+    } catch (Exception e) { return semValor; }
   }
 
   private static Object presenter(Object botao) throws Exception {

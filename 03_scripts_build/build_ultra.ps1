@@ -1,6 +1,7 @@
-﻿# Camera Ultra (br.camera.ultra) + Assistente Ultra (br.camera.ultraassistant).
+﻿# Camera Ultra (br.camera.ultra) + Camera Ultra Assistant (br.camera.ultraassistant).
 # Copia o smali dos helpers Java (jv\out\cam) para ultra_src, troca br.clone.camer2 -> br.camera.ultra
 # (mesmo tamanho, 15 letras: a .so tambem guarda o nome) e compila/assina as duas arvores. Nao instala.
+param([string[]]$So = @('ultra', 'uast'))  # -So uast compila so o Assistant; -So ultra, so a camera
 $w = "$env:USERPROFILE\AppData\Local\Temp\claude\s\269357473632\scratchpad"
 $env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"; $env:PATH = "$env:JAVA_HOME\bin;$env:PATH"
 $aj = "$env:LOCALAPPDATA\apktool\apktool.jar"; $bt = "$env:LOCALAPPDATA\Android\Sdk\build-tools\36.0.0"
@@ -14,7 +15,7 @@ foreach ($f in Get-ChildItem "$w\ultra_src\smali_classes6\br\clone" -Filter *.sm
   if ($t.Contains("br.clone.camer2")) { [IO.File]::WriteAllText($f.FullName, $t.Replace("br.clone.camer2", "br.camera.ultra"), $enc); "pacote trocado: " + $f.Name }
 }
 New-Item -ItemType Directory -Force "$w\out" | Out-Null
-foreach ($nm in 'ultra', 'uast') {
+foreach ($nm in $So) {
   Remove-Item "$w\out\${nm}_*" -ErrorAction SilentlyContinue
   java -jar $aj b -f "$w\${nm}_src" -o "$w\out\${nm}_u.apk" 2>&1 | Select-String "Built|rror|Exception|W: " | Select -First 12
   if (-not (Test-Path "$w\out\${nm}_u.apk")) { "FALHOU build $nm"; continue }
