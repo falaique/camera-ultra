@@ -191,7 +191,10 @@ public final class Macro {
       FrameLayout.LayoutParams p = new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT,
           FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
       boolean deitado = a.getResources().getConfiguration().orientation == 2;
-      p.topMargin = (int) (a.getResources().getDisplayMetrics().heightPixels * (deitado ? 0.04f : 0.11f));
+      // embaixo da previa: no alto passava por cima do histograma e do rotulo da lente (debug.clone.macrobarra=0 volta)
+      final boolean embaixo = Fx.prop("debug.clone.macrobarra", 1f) != 0f;
+      p.topMargin = (int) (a.getResources().getDisplayMetrics().heightPixels
+          * (embaixo ? (deitado ? 0.83f : 0.63f) : (deitado ? 0.04f : 0.11f)));
       ((ViewGroup) a.getWindow().getDecorView()).addView(l, p);
       barra = l;
       final int app = a.getResources().getIdentifier("quick_setting_button_main", "id", a.getPackageName());
@@ -201,6 +204,17 @@ public final class Macro {
         pendentes(a);
         View ref = app == 0 ? null : a.findViewById(app);            // some junto com os botoes do app (no disparo)
         l.setVisibility(ref == null || ref.isShown() ? View.VISIBLE : View.INVISIBLE);
+        View pv = embaixo ? Histo.previa(a.getWindow().getDecorView()) : null;
+        if (pv != null && pv.getHeight() > 0 && l.getHeight() > 0) {
+          int[] q = new int[2];
+          pv.getLocationInWindow(q);
+          boolean dt = a.getResources().getConfiguration().orientation == 2;
+          // nunca abaixo da linha dos botoes de zoom (em pe, a previa alta vai por baixo deles)
+          int baixo = Math.min(q[1] + pv.getHeight(), (int) (a.getWindow().getDecorView().getHeight() * (dt ? 0.97f : 0.70f)));
+          FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) l.getLayoutParams();
+          int y = baixo - l.getHeight() - (int) (12 * d);
+          if (Math.abs(lp.topMargin - y) > 2) { lp.topMargin = y; l.setLayoutParams(lp); }
+        }
         l.postDelayed(this, 300);
       } }, 300);
       log("controle no visor");

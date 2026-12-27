@@ -202,11 +202,13 @@ public final class Guias {
   private static void janela(final Activity a) {
     final int k = grupo();
     float d = a.getResources().getDisplayMetrics().density;
-    ScrollView rola = new ScrollView(a);
-    LinearLayout caixa = new LinearLayout(a);
+    // as vistas com o tema do dialogo (escuro): com o contexto da tela clara o texto saia quase preto
+    Context dc = new android.view.ContextThemeWrapper(a, android.R.style.Theme_DeviceDefault_Dialog_Alert);
+    ScrollView rola = new ScrollView(dc);
+    LinearLayout caixa = new LinearLayout(dc);
     caixa.setOrientation(LinearLayout.VERTICAL);
     caixa.setPadding((int) (16 * d), (int) (6 * d), (int) (16 * d), 0);
-    opcoes(a, caixa, k, new Runnable() { public void run() { aplicarSamsung(); conferir(a); Fx.icone("CLONE_GRADE_MENU", temGrade()); } });
+    opcoes(dc, caixa, k, new Runnable() { public void run() { aplicarSamsung(); conferir(a); Fx.icone("CLONE_GRADE_MENU", temGrade()); } });
     rola.addView(caixa);
     new AlertDialog.Builder(a, android.R.style.Theme_DeviceDefault_Dialog_Alert)
         .setTitle("Grades e guias — " + NOMES[k]).setView(rola).setPositiveButton("OK", null).show();

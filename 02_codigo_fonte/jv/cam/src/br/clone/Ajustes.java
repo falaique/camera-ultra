@@ -360,6 +360,10 @@ public class Ajustes extends Activity {
     swLocal(Brilho.CHAVE, "Brilho máximo da tela na câmera", false);
     sw("clean_hdmi", "Limpar a visualização em telas HDMI");
 
+    secao("Vibração");
+    swVibra();
+    if (Pref.ligado(Fx.prefs(), Vibra.GERAL, true)) for (String[] g : Vibra.GRUPOS) swLocal(g[0], g[1], true);
+
     secao("Autor e direitos");
     campoTexto("clone_autor", "Autor");
     campoTexto("clone_direitos", "Direitos autorais");
@@ -799,6 +803,8 @@ public class Ajustes extends Activity {
     TextView t = new TextView(this);
     t.setText(s);
     t.setTextSize(2, sp);
+    // sem cor propria o texto herdava o cinza do tema e as linhas pareciam desativadas (aviso 54)
+    if (cartoes()) t.setTextColor((getResources().getConfiguration().uiMode & 0x30) == 0x20 ? 0xfffcfcff : 0xff010102);
     if (forte) t.setTypeface(Typeface.DEFAULT_BOLD);
     t.setAlpha(alfa);
     return t;
@@ -866,6 +872,19 @@ public class Ajustes extends Activity {
   }
 
   /** Opcao so da camera (nao existe no Assistant): fica nas preferencias do app. */
+  /** Botao geral das vibracoes: mostra ou esconde os tipos. */
+  private void swVibra() {
+    final android.content.SharedPreferences p = Fx.prefs();
+    if (p == null) return;
+    Switch s = new Switch(this);
+    s.setChecked(Pref.ligado(p, Vibra.GERAL, true));
+    s.setContentDescription("Vibrações do app");
+    s.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
+      @Override public void onCheckedChanged(CompoundButton c, boolean on) { Pref.grava(p, Vibra.GERAL, on, true); remonta(); }
+    });
+    poe(linha("Vibrações do app", "Desligado: a câmera não vibra em nada", s));
+  }
+
   private void swLocal(String chave, String titulo, boolean padrao) { swLocal(chave, titulo, null, padrao); }
 
   private void swLocal(final String chave, String titulo, String resumo, final boolean padrao) {

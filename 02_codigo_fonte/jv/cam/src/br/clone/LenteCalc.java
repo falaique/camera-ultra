@@ -50,6 +50,13 @@ public final class LenteCalc {
     return DIGITAL + "\nrecorte da " + nome;
   }
 
+  /** Macro (dono, 27/12): so o 2x da barra (46 mm) conta como otico; acima disso e zoom digital. A lente e sempre a
+   *  0,6x. debug.clone.macrorotulo=0 volta ao rotulo comum (que no Macro e sempre "ZOOM DIGITAL"). */
+  public static String rotuloMacro(int focal) {
+    if (focal <= 0) return "";
+    return focal <= 47 ? "MACRO\nRECORTE ÓTICO" : DIGITAL + "\nrecorte da 0,6x";
+  }
+
   /** Mesmo formato do indicador do Pro ("F 1.7"), com a distancia embaixo. "" = nada a mostrar. */
   public static String texto(float abertura, int focal) {
     String a = abertura > 0f ? String.format(Locale.US, "F%.1f", abertura) : "";

@@ -17,6 +17,21 @@ public final class VisorCalc {
 
   public static String cor(int estado) { return estado == LogHdr.LOG ? "LOG" : estado == LogHdr.HDR ? "HDR" : "SDR"; }
 
+  /** "16:9", "4:3", "1:1", "21:9" (deitado) ou o inverso (em pe); vazio se nao for nenhuma delas. */
+  public static String proporcao(int largura, int altura) {
+    if (largura <= 0 || altura <= 0) return "";
+    float x = (float) Math.max(largura, altura) / Math.min(largura, altura);
+    String[] nome = { "1:1", "4:3", "16:9", "21:9" };
+    float[] valor = { 1f, 4f / 3f, 16f / 9f, 21f / 9f };
+    for (int i = 0; i < valor.length; i++)
+      if (Math.abs(x - valor[i]) < 0.06f) {
+        if (altura <= largura || i == 0) return nome[i];
+        String[] p = nome[i].split(":");
+        return p[1] + ":" + p[0];
+      }
+    return "";
+  }
+
   /** "4K 30" e a cor na linha de baixo; sem tamanho conhecido, so a cor. */
   public static String formato(int largura, int altura, int fps, int estado) {
     String t = tamanho(largura, altura);

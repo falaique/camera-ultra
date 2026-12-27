@@ -18,15 +18,85 @@ Versões anteriores: `lista_prioridades_camera_app.antes_consolidada.md` e `list
 
 ## 0. Em andamento
 
+- [~] **56 (engasgo 0,6x -> 5x), medido na fix202:** pular direto não traz a 5x antes (~1,45 s do toque nos dois; o HAL passa pela 1x
+  de qualquer jeito, é o sensor ligando). Paradas <= 83 ms. Resta só esconder a troca (crossfade já existe; o passo 0,6x->1x às vezes sai "sem casar").
+- [ ] **Zoom (avisos 68, 69 e dono na frente, 27/12 ~20h):** barra sem os atalhos 30x/100x ao lado da 5x; roda (semicírculo) sem "X", sem fundo, fechando ao soltar; sem os "níveis" (números) durante a roda — falta o dono dizer em que momento aparecem. Arquivos `Fx.java`, `ZoomView.smali`, `ZoomLensListView.smali`; chaves `debug.clone.rodafundo`, `rodafecha`, `barraextra`. Em andamento (fix211).
+- [ ] Aviso 67 (complementa o 64): Noturno que se revela ao vivo durante a contagem; referência em vídeo enviada pelo dono (ver `aviso_app_67.txt`).
+- [x] **Vibrações (dono, 27/12 19h53, na frente):** botão geral para desligar todas as vibrações do app e um por tipo
+  (troca de lente, roda de zoom, barras Pro, disparo/gravação, avisos e o que mais o app vibrar), em Mais ajustes. Chave `debug.clone.vibra` (fix207/208). Compilada; falta instalar a fix208 e conferir no aparelho (vibração em `dumpsys vibrator_manager`, seção em Mais ajustes).
+  - Feito (fix207–210) e conferido 27/12: geral desligado = 0 vibrações; só o tipo "troca de lente" desligado = 0; ligado = 2 em 2 trocas. Falta conferir um a um os outros seis tipos (disparo, gravação, barras, nível, botões, QR).
+- [ ] **Aviso 65 (27/12 19h44, fila de polimento, complementa o 63):** editar os atalhos da barra direto na prévia (+/-,
+  repor padrão); deslizar para cima/baixo na barra de modos abre/fecha as ferramentas; botão "A" no foco manual e 2 toques
+  para seguir o foco; "Manter definições" por item (modo, estilo/LUT, EV, Noite, RAW, foto em movimento); travar o WB ao gravar.
+- [ ] **Aviso 66 (27/12 19h45):** pílula das lentes por dentro da borda de baixo da prévia (como no iPhone), liberando a faixa
+  de baixo para os modos e controles Pro.
+- [ ] **Avisos 62 a 64 (dono, 27/12 19h34-19h36), não iniciados:**
+  - [x] 62: lente ativa na barra de zoom um pouco maior, com animação (fix210, `debug.clone.lentemaior`, 1,12; a fix202 tinha mexido numa barra escondida). Conferido na tela 27/12.
+  - [ ] 63 (aprovados os cinco): vibração leve (CLOCK_TICK) em lentes/roda/barra Pro/nível; barra superior com gaveta recolhível;
+    quadrado de foco com pulso, sol que some em ~2 s, selo AE/AF; nível que encaixa em 0°; pulso no disparo e piscada da prévia.
+  - [ ] 64: noturno automático de volta no modo Foto (ícone de lua com os segundos, usando o motor empilhado).
+- [ ] **Avisos 60 e 61 (dono, 27/12 19h27-19h28):**
+  - [x] 60: seletor da Simultânea em LISTA ÚNICA (0,6×, 1×, 3×, 5×, Frontal) com selos 1/2/3 na ordem do toque, cartões subindo com
+    animação, frontal some com duas traseiras, tocar de novo desmarca. `SimulSeletor.java`, chave `debug.clone.sellista` (fix200/201, conferido em pé; deitado falta ver).
+  - [ ] 61: suavizar as animações da interface (painéis, cartões, menus rápidos), 150-250 ms.
+- [ ] **Avisos 57 a 59 (dono, 27/12 19h17-19h25):**
+  - [~] 57: destacar em amarelo (#FFD500) o modo ativo na barra de baixo (FOTO, VÍDEO, NOTURNO...). fix199 feita na barra FOTO/VÍDEO/MAIS; falta o título "< NOTURNO" dos modos:
+    `ShootingModeListView.smali`, `Fx.java`, chave `debug.clone.modoamarelo`.
+  - [ ] 58: permitir pôr Vídeo à esquerda de Foto (Ícones e modos).
+    - Olhado (27/12): a ordem dos modos não está nas preferências simples (`pref_*`); falta achar o gerenciador da lista de modos.
+  - [x] 59: seletor da Simultânea esconde (não apaga) as lentes indisponíveis, com animação curta. `SimulSeletor.java`, chave
+    `debug.clone.selesconde` (fix198, conferido na fix199).
+- [ ] **Avisos 54 a 56 (dono, 27/12 19h13-19h17), não iniciados:**
+  - [ ] 54: menus ilegíveis (grades na barra do Foto); "Mais ajustes" (`Ajustes.java`) com texto cinza que parece desativado (fix197); juntar tudo
+    numa tela só de ajustes nas Configurações.
+  - [ ] 55: Macro com nitidez progressiva de 2,5× a 4× (prévia e foto); vídeo rápido no Macro (4:3 1080p) segurando o disparo, com trava.
+  - [ ] 56: ainda há engasgo grande de 0,6× direto para 5× pelo botão: medir no logcat toque, início do Cruzar e 1º quadro da física 7.
+    Medido em 27/12 (gravação da tela, 2 rodadas): a prévia para ~120 ms na troca 0,6×→1× e a 5× só assume ~1 s depois (o botão
+    faz uma rampa que passa pela 1×; log do Cruzar: "5->7 casado em 963 ms"). Ideia: no toque do botão, ir direto ao zoom final.
+- [ ] **Avisos 50 a 53 (dono, 27/12 19h07-19h12), não iniciados:**
+  - [x] 50: título "Formato do vídeo" em todos os modos de vídeo; botão da barra em 2 linhas ("4K 30" / "LOG · 16:9", LOG/HDR em destaque). (fix203/204, `debug.clone.formatobotao`, conferido no Vídeo)
+    A opção B (moldura da proporção com selo) fica para comparar depois.
+  - [ ] 51 (pergunta): guardar EV/foco/exposição por lente no Vídeo; na Simultânea, testar `setPhysicalCameraKey` por lente.
+  - [x] 52: seletor de lentes da Simultânea com cara nativa (painel translúcido, pílulas, 3ª lente no mesmo bloco). `SimulSeletor.java`,
+    chave `debug.clone.selvidro` (fix195/196, conferido em pé).
+  - [ ] 53: etiqueta "Macro" na Galeria (ver código SEF em `Camera_Capture_Mode_Info`; senão EXIF/XMP).
+    - Estudado (27/12): a câmera grava o número do modo na tag SEF 0x0C61 (`wc/m.a1`); não há número conhecido para Macro. Precisa de uma foto que a Galeria etiquete como Macro para comparar.
+- [x] **Achado 27/12 (em pé, Macro):** a barra "Foco perto" passa por cima do histograma e do rótulo da lente. `Macro.java`,
+  chave `debug.clone.macrobarra` (fix194: foi para o rodapé da prévia; conferido em pé).
+- [ ] **Aviso 49 (dono, 27/12 19h02; aprovado por ele): barra de zoom visual no Macro** — rótulo feito na fix192
+  (`debug.clone.macrorotulo`, `LenteCalc.java`, `LenteInfo.java`); o dono corrigiu o texto (fix193): só o 2× é "RECORTE ÓTICO",
+  acima volta "ZOOM DIGITAL" ("RECORTE UW" saiu). Falta a régua. No lugar dos botões numéricos, uma
+  régua contínua com "-" e "+" nas pontas (2x a 4x, valor só enquanto arrasta; preferir o trilho nativo); rótulo da lente:
+  "MACRO · RECORTE ÓTICO" até 2x e "MACRO · RECORTE UW" acima (`Macro.java`, `LenteCalc.rotulo`).
+- [x] **Avisos 46 a 48 (dono, 27/12 18h53-18h56; fix190/191, conferido deitado):** (a) brilho e grade na barra em TODOS os modos (vistos Timelapse,
+  Panorâmica, Macro, Noturno, Video Pro); (b) a lanterna do Noturno com o mesmo ícone de lanterna dos outros modos (toggle na barra),
+  no lugar do botão com texto. Arquivo: `Fx.java` (`iconesDaBarra`, `naBarra`, `noiteBotao`).
+- [~] **fix188 (27/12 noite, aviso 44): brilho e grade na barra de cima tambem na Simultanea e no Noturno** (estavam
+  soltos no canto). Arquivo: `Fx.java` (`naBarra`, `iconesDaBarra`); chave `debug.clone.iconesbarra 0` volta.
+- [x] **fix186 (27/12 noite): miniatura de lente mais aberta que as duas em uso** (aparecia um quadradinho no meio do
+  cartao): mostra a ultima imagem vista daquela lente (so na memoria) ou o desenho da objetiva. Arquivo:
+  `SimulSeletor.java` (chave do painel: `debug.clone.simulsel`).
+  Conferido em 27/12 à noite (deitado): com 3× + frontal, os cartões 0,6× e 1× mostram a imagem lembrada em tamanho cheio.
+- [x] **fix185 (27/12 noite): frontal no Noturno com o mesmo botao de zoom da Foto** (um botao de texto com mm, em vez
+  dos dois icones de pessoa). Arquivo: `ed/g.smali` (NightZoomController), usando `Caps.frontCrop/frontKind/frontSet`;
+  chave: `debug.clone.*` nao se aplica, desliga pela mesma chave da Foto (`clfrontorig`).
 - [ ] **Pedidos do Ique de 27/12 à tarde (fix172; sem o aparelho, testes vão para o roteiro da passagem).** Escritos e compilados; `[~]` = falta ver no aparelho. Arquivos: `Fx.java`, `Simul3.java`, `SimulSeletor.java`, `SimulCalc.java`, `Ajustes.java`, `ZoomView.smali`, `strings.xml` (pt-rBR/pt-rPT). Chaves (0 desliga): `debug.clone.fusaonoite` (1), `frenteantes` (8), `simul3prev` (2), `simulexcl` (3), `simul3sef` (4), `rodaganho`/`rodameio`/`rodafundo` (6), `zoomsuave` (7: 1 = curva geométrica no animador; 2 = força o animador no toque).
-  1. [~] Barra de zoom do Noturno igual à do Foto (mm, atalhos e Fusion Cam).
-  2. [~] Simultânea: prévia também da 3ª lente (três lado a lado, cada uma menor, cabendo no quadro). Se a câmera recusar a saída a mais, a 3ª segue só gravando.
-  3. [~] Simultânea: 3ª lente ligada desabilita escolher a frontal; frontal escolhida desabilita a 3ª lente.
-  4. [~] Galeria: a 3ª lente não aparece como gravação dupla; trocar o rótulo para "gravação múltipla". O `_C` recebe o mesmo identificador de grupo do `_A`; o rótulo que a Galeria escreve é dela (não muda).
+  1. [x] Barra de zoom do Noturno igual à do Foto (mm, atalhos e Fusion Cam). Conferido no aparelho em 27/12 à noite (traseira: fix184; frontal: fix185).
+  2. [x] Simultânea: prévia também da 3ª lente (três lado a lado, cada uma menor, cabendo no quadro). Se a câmera recusar a saída a mais, a 3ª segue só gravando. Conferido em pé (lado a lado) e deitado (empilhado).
+  3. [x] Simultânea: 3ª lente ligada desabilita escolher a frontal; frontal escolhida desabilita a 3ª lente. Conferido nos dois sentidos.
+  4. [~] Galeria: a 3ª lente não aparece como gravação dupla; trocar o rótulo para "gravação múltipla". O `_C` recebe o mesmo identificador de grupo do `_A`; o rótulo que a Galeria escreve é dela (não muda). 27/12: gravação de teste saiu com os três arquivos no mesmo identificador de grupo; falta o dono olhar na Galeria (o rótulo dela é do app Galeria).
   5. [x] Respondido: reduz ruído em pouca luz nas fotos de alta resolução (50/200 MP, hoje fora do app). Ganhou essa explicação embaixo da opção. Perguntar ao dono se prefere esconder até 50/200 MP voltarem.
   6. [~] Arco de zoom: ir do início ao fim em um só arraste e arquear mais, como no iPhone ou no ProShot (o do ProShot é quase perfeito; falta velocidade).
   7. [~] Zoom e troca de lentes mais suaves (junta com o aviso 27): só a curva do toque mudou; comparar `zoomsuave` 0, 1 e 2 filmando. Troca de lente (aviso 27) segue aberta.
-  8. [~] Frontal: abrir já na focal padrão (hoje aparece 25 mm e só depois fecha), como já corrigido na traseira.
+  - fix175 (engasgos, visto pelo Ique): tirar o ímã do arco (`debug.clone.rodaima`, % do original, padrão 0), uma passada cobrindo 0,6×–100× (`rodaganho`) e arco sem corte (`rodafundo`, `rodasobe`). Arquivos: `ZoomView.smali`, `Fx.java`, `ZoomCalc.java`.
+  - fix176 (engasgos): pular o ímã por inteiro (com tamanho zero ainda havia parada de 50 ms), limitar a velocidade do zoom só no arraste muito rápido (`debug.clone.zoomrampa`, 140 = 1,4× por 33 ms; 0 desliga) e crossfade na troca de lente (`debug.clone.crossfade`, ms; 250; 0 desliga; ideia do Ique). Arquivos: `ZoomView.smali`, `v9/i.smali`, `a9/g.smali`, `p8/n1.smali`, `Fx.java`, `ZoomCalc.java`, `Cruzar.java` (novo).
+  - fix177 (pedido do Ique sobre o crossfade): alinhar a última imagem da lente anterior com o quadro inicial da lente nova e deslizar até casar ao longo do zoom; `debug.clone.crossfade` (ms do sumiço, 200) e `debug.clone.crossespera` (ms máximo esperando a troca, 350). Arquivos: `Cruzar.java`, `Alinhar.java` (novo, teste `testes/AlinharTest.java`). Junto: a rampa de velocidade cancela com atalho, troca de modo ou de câmera (achado da revisão).
+  - fix178 a fix181: o véu passa a usar os dados de cada quadro (lente física e zoom reais), começa a sumir na hora da troca, sem parar o zoom, e encaixa o alinhamento no meio; `debug.clone.crossatraso` (100 ms) compensa o atraso da prévia.
+  - [ ] Ideia anotada no aviso 39 (Gemini, atribuída ao Ique): arraste muito rápido (ex.: 0,6x direto a 5x) não deveria acordar 1x e 3x no meio. Caminho sugerido: segurar o zoom da câmera enquanto o dedo voa (80 a 120 ms), escalando a prévia, e mandar direto ao alvo ao desacelerar. Cuidado: esticar a 0,6x até 8x fica muito mole; medir antes. Aviso 40: no mínimo pular a 3x rumo à 5x, deixando a 1x (200 MP, nítida no recorte até ~4x) segurar os ~100 ms. Atenção: quem escolhe a lente física na câmera lógica é o HAL, pelo valor de zoom; pular exige saltar o zoom de uma vez.
+  - [ ] Avisos 41 e 42 (Gemini): o alinhamento X/Y com crossfade curto já está feito; falta avaliar começar a animação pela distância de foco
+    (`LENS_FOCUS_DISTANCE`) antes do primeiro quadro da lente nova.
+  - [ ] Aviso 43 (referência do dono): medir a troca 4,9×→5× da câmera da Samsung e igualar a suavidade.
+  8. [~] (fix173; a fix172 não bastou, o app regravava 25 mm ao preparar a prévia) Frontal: abrir já na focal padrão (hoje aparece 25 mm e só depois fecha), como já corrigido na traseira.
 
 - [x] **fix170 e fix171 (27/12, sem o aparelho): motor de fusão RAW (passo 1, tripé)** — módulo novo em `02_codigo_fonte/fusao_raw/` (`FusaoCalc.java`, `FusaoDng.java`) e teste `testes/FusaoRawTest.java`; única mudança no app: membros de `DngPos.java` passam a visíveis no pacote. **Não entra no APK** ainda (chave futura `debug.clone.juntahdr`). Em paralelo: revisão de código das fix164, fix167 e fix169. A revisão achou um defeito na fix167 (zoom lido na gravação, não na foto): consertado na **fix170** (compilada; `Dng.smali`, `DngFocal.java`; chave `debug.clone.dngf35`). A fusão é a **fix171**: testada no PC, fora do APK (ver `02_codigo_fonte/fusao_raw/LEIA.md`).
 
@@ -1303,3 +1373,4 @@ pedido da foto (disparo de um quadro, `ENABLE_ZSL`, chaves `dynamicshot` zeradas
 - [ ] **Modo "Process Zero" (estilo Halide) para Foto:** chave opcional para capturar DNG/JPG limpo de quadro único, sem *multi-frame* pesado, sem nitidez artificial e sem *tone-mapping* agressivo.
 - [ ] **Pad interativo de Estilos (estilo *Photographic Styles* do iPhone 16/17 Pro) + "Preservar ajustes":** controle 2D (Tom × Temperatura) + intensidade sobre os perfis/LUTs, e travas explícitas do último modo, filtro, EV, foto em movimento e RAW entre aberturas.
 - [ ] **Canon UI (baixa prioridade):** avançar Fases A/B de `DIRETRIZES_UI_CANON.md` usando o pacote já pronto em `apks\Canon\canon-samsung-skin\` (76 ícones + 12 telas + tokens XML) e `01_documentacao\mockups\canon_ui\`.
+- [ ] **Modo criativo "Zoom Burst / Push Zoom" (longa exposição):** capturar 10–15 quadros em `0,5–1,5 s` com rampa automática de zoom (`1x → 2,5x` ou `2x → 0,6x`) e empilhamento radial mantendo o centro nítido (ou *zoom blur* radial computacional).

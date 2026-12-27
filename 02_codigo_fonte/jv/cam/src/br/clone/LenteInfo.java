@@ -45,7 +45,8 @@ public final class LenteInfo {
       boolean frontal = dupla ? frontal(id) : !"0".equals(Fx.camBase());
       int focal = LenteCalc.focal(mm100, informado, z == null ? 0f : z, frontal);
       String l = LenteCalc.texto(ab == null ? 0f : ab, focal), f = Caps.appMode == 1 ? Gravando.comTempo(Fx.visorFormato()) : "";
-      String rot = Fx.prop("debug.clone.recorte", 1f) == 0f ? "" : LenteCalc.rotulo(mm100, focal, frontal);   // 0 desliga
+      String rot = Fx.prop("debug.clone.recorte", 1f) == 0f ? ""
+          : Fx.macro && !frontal && Fx.prop("debug.clone.macrorotulo", 1f) != 0f ? LenteCalc.rotuloMacro(focal) : LenteCalc.rotulo(mm100, focal, frontal);   // 0 desliga
       if (!rot.isEmpty()) l = l.isEmpty() ? rot : l + "\n" + rot;
       boolean semLente = !Pref.ligado(Fx.prefs(), "clone_visor_lente", true);   // Mais ajustes > Zoom > Visor de lente
       lentes.put(chave, new Object[] { LenteCalc.texto(ab == null ? 0f : ab, focal).replace('\n', ' '), agora });
@@ -85,7 +86,7 @@ public final class LenteInfo {
   private static boolean semChave;
   /** O equivalente a 35 mm que a camera poe no EXIF (SemCaptureResult.p1 = focalLengthIn35mmFilm). */
   @SuppressWarnings("unchecked")
-  private static int informado(TotalCaptureResult r) {
+  static int informado(TotalCaptureResult r) {
     if (semChave) return 0;
     try {
       if (chave == null) chave = (CaptureResult.Key<Integer>) Class.forName("com.samsung.android.camera.core2.local.vendorkey.SemCaptureResult").getField("p1").get(null);

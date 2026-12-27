@@ -213,6 +213,19 @@ public final class Fx {
     } catch (Throwable t) { log("frontal antes " + t); }
   }
 
+  /** Caps.frontEnter: o zoom com que a previa da frontal comeca. O app o regrava ao preparar a previa (depois do
+   *  zoomAntes), entao a focal escolhida tem de sair daqui; sem escolha, 25 mm como antes. */
+  public static int frentePadrao() {
+    try {
+      if ((Caps.appMode != 0 && Caps.appMode != 1) || macro || prop("debug.clone.frenteantes", 1f) == 0f
+          || prop("debug.clone.zoomabrir", 1f) == 0f) return 1000;
+      int f = lerFocal(CHAVE_ZOOM_ABRIR_FRENTE);
+      if (f <= 1000 || f > 4000) return 1000;
+      log("frontal, previa comeca em " + f);
+      return f;
+    } catch (Throwable t) { log("frontal padrao " + t); return 1000; }
+  }
+
   /** Chamado depois da previa (Histo.conferir). O vc.j.Z volta o zoom ao padrao do modo, entao a escolha entra aqui,
    *  pela ZoomView (o mesmo caminho do toque no botao). So na traseira. */
   public static void zoomAbrirAplicar(final android.app.Activity a) {
@@ -2119,6 +2132,7 @@ public final class Fx {
           semBotaoRapido(a.getWindow().getDecorView());
           itensVisiveis(a.getWindow().getDecorView());
           flashCirculo(a.getWindow().getDecorView());
+          FormatoBotao.seguir(a);
         }};
         a.runOnUiThread(r);
         a.getWindow().getDecorView().postDelayed(r, 120L);
@@ -2404,6 +2418,8 @@ public final class Fx {
    *  debug.clone.logdupla=1 deixa as duas ligadas (teste: nao se sabe se o aparelho grava). */
   public static boolean semDim(Object alvo, Object quem) {
     if (allowInSimul(alvo)) return true;
+    // Noturno: o app apagava a lanterna; o icone da barra e o mesmo dos modos de video (aviso 48)
+    if (Caps.appMode == 18 && "BACK_TORCH".equals(String.valueOf(alvo)) && prop("debug.clone.iconesbarra", 1f) != 0f) return true;
     return "LOG_VIDEO_INDICATOR".equals(String.valueOf(quem)) && "DUAL_RECORDING_IN_VIDEO_MODE".equals(String.valueOf(alvo))
         && prop("debug.clone.logdupla", 0f) != 0f;
   }
@@ -2542,9 +2558,10 @@ public final class Fx {
   /** O icone esta na barra de cima neste modo? (o botao flutuante dele sai) */
   static boolean naBarra(String nome) {
     int m = Caps.appMode;
-    return (m == 0 || m == 1 || m == 36) && prop("debug.clone.iconesbarra", 1f) != 0f && !semVaga.contains(m + nome);
+    return (m == 0 || m == 1 || m == 36 || comIcones.contains(m)) && prop("debug.clone.iconesbarra", 1f) != 0f && !semVaga.contains(m + nome);
   }
   private static String barraVista = "";
+  private static final java.util.Set<Integer> comIcones = java.util.Collections.synchronizedSet(new java.util.HashSet<Integer>());
   static void icone(String nome, boolean ligado) { qsUpdate(nome, ligado ? 1 : 0, ligado); }
   static boolean barraProVisivel() {
     android.content.SharedPreferences p = prefs();
@@ -2554,12 +2571,17 @@ public final class Fx {
     try {
       if (prop("debug.clone.iconesbarra", 1f) == 0f) return;
       int m = Caps.appMode;
-      if (!(m == 0 && todos.indexOf("_FLASH_MENU") >= 0) && !((m == 1 || m == 36) && todos.indexOf("RESOLUTION_MENU") >= 0)) return;
+      // qualquer modo com barra (avisos 44 a 46): Foto, Video, Noturno, Simultanea, Timelapse, Panoramica, Macro
+      if (todos.indexOf("_FLASH_MENU") < 0 && todos.indexOf("RESOLUTION_MENU") < 0 && todos.indexOf("_TIMER_MENU") < 0
+          && todos.indexOf("EXPOSURE_VALUE_MENU") < 0 && todos.indexOf("_RATIO_MENU") < 0) return;
+      // Noturno: a lanterna e o mesmo icone dos modos de video (aviso 48)
+      if (m == 18 && "0".equals(camBase()) && !out.toString().contains("BACK_TORCH_MENU"))
+        out.add(0, Enum.valueOf((Class) Class.forName("l9.j0"), "BACK_TORCH_MENU"));
       Class j0 = Class.forName("l9.j0");
       java.util.ArrayList<Object> novos = new java.util.ArrayList<Object>();
       novos.add(Enum.valueOf(j0, "CLONE_BRILHO_MENU"));
       if (prop("debug.clone.grade", 1f) != 0f) novos.add(Enum.valueOf(j0, "CLONE_GRADE_MENU"));
-      if (m != 36 && manualCam() && prop("debug.clone.probar", 1f) != 0f) novos.add(Enum.valueOf(j0, "CLONE_BARRAPRO_MENU"));
+      if ((m == 0 || m == 1) && manualCam() && prop("debug.clone.probar", 1f) != 0f) novos.add(Enum.valueOf(j0, "CLONE_BARRAPRO_MENU"));
       int usados = 0;
       for (Object o : out) if (!"EMPTY".equals(String.valueOf(o)) && !String.valueOf(o).contains("DIVIDER")) usados++;
       int vagas = Math.max(0, 11 - usados);   // 11 x 127 px = a largura da tela
@@ -2572,6 +2594,13 @@ public final class Fx {
       int pos = out.size();
       for (int i = 0; i < out.size(); i++) if (String.valueOf(out.get(i)).startsWith("PICTURE_FORMAT_INDICATOR")) { pos = i; break; }
       out.addAll(pos, novos);
+      if (comIcones.add(m) && lastCam instanceof android.app.Activity) {   // se o botao flutuante ja saiu na tela, tira
+        final android.app.Activity a = (android.app.Activity) lastCam;
+        new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(new Runnable() { public void run() {
+          Brilho.conferir(a);
+          Guias.conferir(a);
+        } }, 400L);
+      }
     } catch (Throwable t) { log("icones na barra: " + t); }
   }
   /** Ligado/desligado dos icones nossos a cada vez que a barra e remontada (o app nao os calcula). */
@@ -3243,6 +3272,16 @@ public final class Fx {
     } catch (Throwable t) { log("visor: " + t); return null; }
   }
 
+  static String proporcaoVideo() {
+    try {
+      Object st = stRef.get();
+      if (st == null) return "";
+      Object r = Class.forName("l9.a2").getMethod("j", int.class).invoke(null, sget(st, fenum("CAMCORDER_RESOLUTION")));
+      int w = campoInt(r, "mWidth"), h = campoInt(r, "mHeight");
+      // como o painel: 9:16 com o celular em pe, 16:9 deitado
+      return Histo.emPe() ? VisorCalc.proporcao(Math.min(w, h), Math.max(w, h)) : VisorCalc.proporcao(Math.max(w, h), Math.min(w, h));
+    } catch (Throwable t) { log("proporcao: " + t); return ""; }
+  }
   static String visorFormato() {
     try {
       Object st = stRef.get();
@@ -3280,14 +3319,15 @@ public final class Fx {
       android.view.View tit = noPainel(rv, "clone_cor_title");
       if (linha == null || tit == null) return;
       final Object st = stRef.get();
+      android.view.View cabeca = noPainel(rv, "menu_title");          // "Formato do video" em todos os modos (aviso 50)
+      if (cabeca instanceof android.widget.TextView && prop("debug.clone.formato", 1f) != 0f)
+        ((android.widget.TextView) cabeca).setText(rv.getResources().getIdentifier("clone_formato_title", "string", rv.getContext().getPackageName()));
       boolean quer = logUnico != null && logUnicoModo == Caps.appMode && st != null && prop("debug.clone.formato", 1f) != 0f;
       linha.setVisibility(quer ? 0 : 8);
       tit.setVisibility(quer ? 0 : 8);
       if (!quer) return;
-      android.view.View cab = noPainel(rv, "menu_title");
       android.content.res.Resources r = rv.getResources();
       String pk = rv.getContext().getPackageName();
-      if (cab instanceof android.widget.TextView) ((android.widget.TextView) cab).setText(r.getIdentifier("clone_formato_title", "string", pk));
       Object fLog = fenum(logUnico), fHdr = fenum("HLG_INDICATOR");
       int atual = LogHdr.estado(sget(st, fLog) != 0, sget(st, fHdr) != 0);
       boolean[] tem = { true, !apagada(st, fHdr, fLog), !apagada(st, fLog, fHdr) };
@@ -3454,14 +3494,42 @@ public final class Fx {
   private static boolean lanternaToque(Object cam, Object item) throws Exception {
     if (prop("debug.clone.torchauto", 0f) != 0f || !item.getClass().getField("h").getBoolean(item)) return false;
     Object st = cam.getClass().getField("j").get(cam), f = fenum("BACK_TORCH");
+    if (Caps.appMode == 18) {   // Noturno: a escolha e a dele (desligada por padrao); o icone acompanha
+      boolean liga = !noitePref("lanterna");
+      Raw.app().getSharedPreferences("clone_noite", 0).edit().putBoolean("lanterna", liga).apply();
+      sset(st, f, liga ? 2 : 0);
+      log("noite: lanterna=" + liga);
+      engineApply((android.app.Activity) cam);
+      return true;
+    }
     int nv = sget(st, f) == 0 ? 2 : 0;
     log("lanterna: toque -> " + nv);
     sset(st, f, nv);
     return true;
   }
+  /** Titulo do submodo na barra de baixo ("< NOTURNO"): na mesma cor do modo ativo (aviso 57). */
+  public static void tituloModo(android.widget.TextView t) {
+    try { if (t != null) t.setTextColor(modoAtivoCor(t.getCurrentTextColor())); } catch (Throwable x) { log("titulo do modo " + x); }
+  }
+  /** Modo ativo na barra de baixo em amarelo, como a lente escolhida (aviso 57). debug.clone.modoamarelo=0 volta. */
+  public static int modoAtivoCor(int cor) { return prop("debug.clone.modoamarelo", 1f) == 0f ? cor : 0xFFFFD500; }
+  /** Devolve aos videos a lanterna guardada ao entrar no Noturno. */
+  private static void lanternaDevolve() {
+    try {
+      Object st = stRef.get();
+      if (st == null || Caps.appMode == 18) return;
+      android.content.SharedPreferences p = Raw.app().getSharedPreferences("clone_noite", 0);
+      int v = p.getInt("torchVideo", -1);
+      if (v < 0) return;
+      sset(st, fenum("BACK_TORCH"), v);
+      p.edit().remove("torchVideo").apply();
+      log("noite: lanterna dos videos devolvida " + v);
+    } catch (Throwable t) { log("noite: lanterna " + t); }
+  }
   /** Quem deixou a lanterna no automatico (opcao que saiu da lista) passa a desligada. */
   private static void lanternaSemAuto(java.util.List<Object> out) {
     try {
+      lanternaDevolve();   // app reaberto depois de morrer no Noturno
       Object st = stRef.get();
       if (st == null || prop("debug.clone.torchauto", 0f) != 0f) return;
       for (Object o : out) if ("BACK_TORCH_MENU".equals(String.valueOf(o))) {
@@ -3533,13 +3601,15 @@ public final class Fx {
       final int[] sup = { sget(st, fSup) };
       int std = sget(st, fStd);
       float d = act.getResources().getDisplayMetrics().density;
-      android.widget.LinearLayout box = new android.widget.LinearLayout(act);
+      // com o tema do dialogo (escuro): com o contexto da tela clara o texto saia quase preto
+      android.content.Context dc = new android.view.ContextThemeWrapper(act, android.R.style.Theme_DeviceDefault_Dialog_Alert);
+      android.widget.LinearLayout box = new android.widget.LinearLayout(dc);
       box.setOrientation(android.widget.LinearLayout.VERTICAL);
       int p = (int) (20 * d);
       box.setPadding(p, p / 2, p, p / 2);
-      final android.widget.Switch s1 = new android.widget.Switch(act);
-      final android.widget.Switch s2 = new android.widget.Switch(act);
-      final android.widget.Switch s3 = new android.widget.Switch(act);
+      final android.widget.Switch s1 = new android.widget.Switch(dc);
+      final android.widget.Switch s2 = new android.widget.Switch(dc);
+      final android.widget.Switch s3 = new android.widget.Switch(dc);
       s1.setText("Estabilização digital de vídeo");
       s2.setText("Super estável");
       s3.setText("Bloqueio horizontal (Horizon lock)");
@@ -3687,6 +3757,24 @@ public final class Fx {
     return v;
   }
 
+  /** Lista unica do seletor: par e 3a lente de uma vez, com uma so reabertura. */
+  static void escolherTudo(android.app.Dialog dlg, android.widget.TextView sub, String pA, String pB, String pC) {
+    String atual = getDualPhysC(), a = getDualPhys(), b = getDualPhysB();
+    boolean semEfeito = "F".equals(a) || "F".equals(b) || atual.equals(a) || atual.equals(b);
+    if (pA.equals(a) && pB.equals(b)) {
+      if (!pC.equals(semEfeito ? "" : atual)) escolherTerceira(dlg, sub, pC);
+      return;
+    }
+    if (!pC.equals(atual)) {   // grava antes: a reabertura do par novo ja a usa
+      dualPhysCCache = pC;
+      try {
+        android.content.Context c = Raw.app();
+        if (c != null) c.getSharedPreferences("clone_dual", 0).edit().putString("physC", pC).apply();
+      } catch (Throwable ignored) { }
+    }
+    applyDualChoice(dlg, sub, pA, pB);
+  }
+
   static void escolherTerceira(android.app.Dialog dlg, android.widget.TextView sub, String pC) {
     if (System.currentTimeMillis() - dualSwitchTs < 1000L) return;
     try { if (dlg.isShowing()) dlg.dismiss(); } catch (Throwable ignored) {}
@@ -3729,6 +3817,16 @@ public final class Fx {
     dualRearResetSession();
   }
   public static void onAppModeChanged(int oldM, int newM) {
+    try {   // Noturno usa o ajuste da lanterna dos videos para o icone: guarda na entrada e devolve na saida
+      Object st = stRef.get();
+      if (st != null && newM == 18 && oldM != 18 && prop("debug.clone.iconesbarra", 1f) != 0f) {
+        Object f = fenum("BACK_TORCH");
+        android.content.SharedPreferences p = Raw.app().getSharedPreferences("clone_noite", 0);
+        // em preferencia (nao na memoria): sobrevive ao app morto dentro do Noturno; um valor pendente nao e trocado
+        if (!p.contains("torchVideo")) p.edit().putInt("torchVideo", sget(st, f)).apply();
+        sset(st, f, noitePref("lanterna") ? 2 : 0);
+      } else if (newM != 18) lanternaDevolve();
+    } catch (Throwable t) { log("noite: lanterna " + t); }
     if (oldM == 42 && newM != 42) {
       final Object cam = lastCam;
       if (cam instanceof android.app.Activity) {
@@ -4876,6 +4974,7 @@ public final class Fx {
   public static void recResult(android.hardware.camera2.TotalCaptureResult r) {
     try {
       if (r == null) return;
+      Cruzar.quadro(r);
       AeRegistro.quadro(r);
       ToqueExpo.quadro(r);
       EvNegativo.quadro(r);
@@ -4899,7 +4998,7 @@ public final class Fx {
           if (!medido) { medido = true; if (pro) manualResend(); }   // 1a medicao: remonta a previa do Pro com o manual
         }
       }
-      if (r != null) { dofFeed(r); wbSeen(r); noiteVisto(r); PerfilCor.visto(r); }
+      if (r != null) { dofFeed(r); wbSeen(r); noiteVisto(r); PerfilCor.visto(r); Cruzar.quadro(r); }
       if (r != null && Histo.vale()) LenteInfo.quadro(r);
       if (r != null) { EvNegativo.quadro(r); AeRegistro.quadro(r); ToqueExpo.quadro(r); if (Caps.appMode == 0 || Caps.appMode == 1) AeVigia.quadro(r); }
       if (r != null && (Caps.appMode == 0 || Caps.appMode == 1) && prop("debug.clone.reqlog", 0f) != 0f) {   // 1 = video
@@ -5588,7 +5687,7 @@ public final class Fx {
     final Object cam = lastCam;
     android.widget.TextView cur = noiteBtn;
     // So na traseira. Na frontal o botao era criado e a rotina abaixo o removia em seguida, sem parar: ficava piscando.
-    if (!"0".equals(camBase())) return;
+    if (!"0".equals(camBase()) || prop("debug.clone.iconesbarra", 1f) != 0f) return;   // o icone da barra substitui o botao
     if (!(cam instanceof android.app.Activity) || (cur != null && cur.isAttachedToWindow() && cur.getContext() == cam)) return;
     final android.app.Activity a = (android.app.Activity) cam;
     a.runOnUiThread(new Runnable() { public void run() {
@@ -5627,6 +5726,15 @@ public final class Fx {
           }
           android.view.View ref = app == 0 ? null : a.findViewById(app);
           t.setVisibility(ref == null || ref.isShown() ? android.view.View.VISIBLE : android.view.View.INVISIBLE);
+          // no canto da previa: no canto da tela tampava o primeiro icone da barra (brilho e grade entraram nela)
+          android.view.View sv = Histo.previa(a.getWindow().getDecorView());
+          if (sv != null && sv.getWidth() > 0) {
+            int[] p = new int[2];
+            sv.getLocationInWindow(p);
+            android.widget.FrameLayout.LayoutParams l = (android.widget.FrameLayout.LayoutParams) t.getLayoutParams();
+            int x = Math.max(0, p[0]) + (int) (10 * d), y = Math.max(0, p[1]) + (int) (10 * d);
+            if (l.leftMargin != x || l.topMargin != y) { l.leftMargin = x; l.topMargin = y; t.setLayoutParams(l); }
+          }
           t.postDelayed(this, 300);
         }});
       } catch (Throwable e) { log("noite: botao " + e); }
@@ -7121,6 +7229,9 @@ public final class Fx {
           }
           public void terceira(android.app.Dialog dlg, android.widget.TextView sub, String pC) {
             escolherTerceira(dlg, sub, pC);
+          }
+          public void tudo(android.app.Dialog dlg, android.widget.TextView sub, String pA, String pB, String pC) {
+            escolherTudo(dlg, sub, pA, pB, pC);
           }
         });
         log("dualrear: painel de lentes aberto (atual pA=" + curA + " pB=" + curB + ")");
@@ -8673,13 +8784,80 @@ for (int row = 0; row < 2; row++) {
     if (!(controle instanceof android.view.ViewGroup) || prop("debug.clone.rodazoom", 1f) == 0f) return;
     final android.view.ViewGroup s = (android.view.ViewGroup) controle;
     final android.view.ViewTreeObserver.OnPreDrawListener arco = new android.view.ViewTreeObserver.OnPreDrawListener() {
-      public boolean onPreDraw() { curvar(s); return true; }
+      public boolean onPreDraw() { curvar(s); rodaLimpa(s); return true; }
     };
     s.addOnAttachStateChangeListener(new android.view.View.OnAttachStateChangeListener() {
       public void onViewAttachedToWindow(android.view.View v) { v.getViewTreeObserver().addOnPreDrawListener(arco); }
       public void onViewDetachedFromWindow(android.view.View v) { v.getViewTreeObserver().removeOnPreDrawListener(arco); }
     });
     if (s.isAttachedToWindow()) s.getViewTreeObserver().addOnPreDrawListener(arco);
+  }
+  /** Roda sem fundo e sem o "X" (avisos 69 e 70); ela fecha sozinha ao soltar. debug.clone.rodafundo = 1 devolve os dois. */
+  private static java.lang.ref.WeakReference<android.view.View> rodaCaixa;
+  private static void rodaLimpa(android.view.View controle) {
+    try {
+      android.view.ViewParent p = controle.getParent();
+      while (p instanceof android.view.View && !p.getClass().getName().endsWith("FloatingContainerWidget")) p = p.getParent();
+      if (!(p instanceof android.view.View)) return;
+      android.view.View caixa = (android.view.View) p;
+      if (rodaCaixa == null || rodaCaixa.get() != caixa) rodaCaixa = new java.lang.ref.WeakReference<android.view.View>(caixa);
+      if (prop("debug.clone.rodafundo", 0f) != 0f) return;
+      if (caixa.getBackground() != null) caixa.setBackground(null);
+      android.view.View x = botaoDaRoda(caixa);
+      if (x != null && x.getVisibility() == android.view.View.VISIBLE) x.setVisibility(android.view.View.INVISIBLE);
+    } catch (Throwable t) { log("roda limpa " + t); }
+  }
+  private static android.view.View botaoDaRoda(android.view.View caixa) throws Exception {
+    return (android.view.View) caixa.getClass().getMethod("getRightButton").invoke(caixa);
+  }
+  private static final Runnable rodaFecha = new Runnable() {
+    public void run() {
+      try {
+        android.view.View caixa = rodaCaixa == null ? null : rodaCaixa.get();
+        if (caixa == null || !caixa.isShown()) return;
+        android.view.View x = botaoDaRoda(caixa);
+        if (x == null) return;
+        x.performClick();                                        // o mesmo que o "X" fazia
+        log("roda: fechou ao soltar");
+      } catch (Throwable t) { log("roda fechar " + t); }
+    }
+  };
+  /** ZoomView.o2/q2: soltar o dedo fecha a roda. debug.clone.rodafecha = espera em ms (500; 0 = como antes). */
+  public static void rodaToque(android.view.View zoom, android.view.MotionEvent e) {
+    try {
+      zoom.removeCallbacks(rodaFecha);
+      int a = e.getActionMasked();
+      if (a != android.view.MotionEvent.ACTION_UP && a != android.view.MotionEvent.ACTION_CANCEL) return;
+      int ms = (int) prop("debug.clone.rodafecha", 500f);
+      if (ms > 0) zoom.postDelayed(rodaFecha, ms);
+    } catch (Throwable t) { log("roda toque " + t); }
+  }
+  /** Barra de lentes: sem os atalhos de 30x e 100x que o app poe ao lado da 5x (aviso 68). O 100x fica se o
+   *  interruptor "100x" de Atalhos de zoom estiver ligado. debug.clone.barraextra = 1 mostra os dois. */
+  public static java.util.List semExtrasDeZoom(java.util.List list) {
+    try {
+      if (list == null || list.isEmpty() || prop("debug.clone.barraextra", 0f) != 0f) return list;
+      java.util.ArrayList<Object> fica = new java.util.ArrayList<Object>(list.size());
+      StringBuilder fora = new StringBuilder();
+      for (Object o : list) {
+        Object z = o instanceof Integer ? o : dfield(o, "b");          // a lista de atalhos tem os valores puros
+        int v = z instanceof Integer ? ((Integer) z).intValue() : 0;   // zoom x1000: 5000 = 5x
+        if (v < 30000 || (v >= 100000 && atalho100x())) fica.add(o);
+        else fora.append(' ').append(v / 1000).append('x');
+      }
+      if (fora.length() == 0) return list;
+      log("barra: sem" + fora);
+      return fica;
+    } catch (Throwable t) { log("barra extra " + t); return list; }
+  }
+  private static boolean atalho100x() {
+    try {
+      android.app.Activity a = atividade();
+      if (a == null) return false;
+      android.os.Bundle b = a.getContentResolver().call(android.net.Uri.parse("content://" + a.getPackageName()
+          + ".setting.CameraSettingProvider"), "get", Integer.toString(0x1dcd8058), null);
+      return b != null && b.getInt("zoom_x100", 0) != 0;
+    } catch (Throwable t) { return false; }
   }
   // comprimento do trilho das marcas e largura da tela, medidos a cada desenho do arco (para o ganho do arraste)
   private static volatile int rodaTrilho, rodaTela;
@@ -8697,6 +8875,72 @@ for (int row = 0; row < 2; row++) {
   public static int rodaDelta(int dedo) {
     try { return ZoomCalc.arraste(dedo, rodaGanho()); } catch (Throwable t) { log("roda zoom " + t); return dedo; }
   }
+  /** ZoomView.o2: true = arco sem ima (padrao): pula o encaixe nas marcas. */
+  public static boolean semIma() {
+    try { return prop("debug.clone.rodaima", 0f) <= 0f; } catch (Throwable t) { return false; }
+  }
+
+  /** Arraste do arco (a9/g -> v9/i.clArrasto): a camera persegue o dedo com velocidade maxima, para um arraste muito
+   *  rapido nao saltar (a 30 quadros/s sobravam poucas imagens de 0,6x a 100x). No arraste normal aplica direto, sem
+   *  atraso. debug.clone.zoomrampa = vezes x100 por 33 ms (140 padrao; 0 = sem limite). */
+  private static Object rodaObj;
+  private static int rodaAlvo, rodaUltimo, rodaModo, rodaPos;
+  private static final int[] rodaPassados = new int[6];
+  private static long rodaQuando;
+  private static boolean rodaCorre, rodaDaFrente;
+  private static java.lang.reflect.Method rodaMetodo;
+  public static void rodaZoom(Object v9i, int alvo) {
+    try {
+      if (rodaMetodo == null) rodaMetodo = v9i.getClass().getMethod("clArrasto", int.class);
+      rodaObj = v9i; rodaAlvo = alvo;
+      if (!rodaCorre) {
+        rodaModo = Caps.appMode; rodaDaFrente = frente(); java.util.Arrays.fill(rodaPassados, 0);
+        rodaDar(zoomAtual());
+      }
+    } catch (Throwable t) { rodaParar(); log("roda zoom " + t); }
+  }
+  private static void rodaDar(int de) throws Exception {
+    float max = prop("debug.clone.zoomrampa", 140f) / 100f;
+    long agora = android.os.SystemClock.uptimeMillis();
+    float dt = Math.max(1f, Math.min(33f, agora - rodaQuando));
+    int v = max <= 1f ? rodaAlvo : ZoomCalc.passo(de, rodaAlvo, (float) Math.pow(max, dt / 33f));
+    rodaQuando = agora; rodaUltimo = v;
+    rodaPassados[rodaPos = (rodaPos + 1) % rodaPassados.length] = v;
+    rodaCorre = v != rodaAlvo;
+    Object quem = rodaObj;
+    if (!rodaCorre) rodaObj = null;                  // chegou: nao segura a activity
+    rodaMetodo.invoke(quem, v);
+    if (rodaCorre) android.view.Choreographer.getInstance().postFrameCallback(rodaQuadro);
+  }
+  private static void rodaParar() {
+    rodaCorre = false; rodaObj = null;
+    try { android.view.Choreographer.getInstance().removeFrameCallback(rodaQuadro); } catch (Throwable t) { log("roda parar " + t); }
+  }
+  /** Cruzar.passo: zoom que chegou a camera. Se nao saiu do arraste (atalho, pinca, comando), a rampa para. */
+  static void rodaVisto(int z) {
+    if (!rodaCorre) return;
+    for (int p : rodaPassados) if (p == z) return;
+    rodaParar();
+  }
+  private static final android.view.Choreographer.FrameCallback rodaQuadro = new android.view.Choreographer.FrameCallback() {
+    public void doFrame(long nanos) {
+      try {
+        int atual = zoomAtual();
+        android.app.Activity a = atividade();
+        // troca de modo ou de camera, janela sem foco, ou outro caminho mudou o zoom: larga
+        if (rodaObj == null || Caps.appMode != rodaModo || frente() != rodaDaFrente || a == null || !a.hasWindowFocus()
+            || (atual > 0 && Math.abs(atual - rodaUltimo) > rodaUltimo / 20)) { rodaParar(); return; }
+        rodaDar(rodaUltimo);
+      } catch (Throwable t) { rodaParar(); log("roda zoom " + t); }
+    }
+  };
+  /** Para Cruzar: a activity da camera e se a lente em uso e a traseira. */
+  static boolean traseira() { return !frente(); }
+
+  /** ZoomView.o2: o tamanho do ima (debug.clone.rodaima, % do original; 0 = sem ima, o padrao). */
+  public static int rodaIma(int folga) {
+    try { return ZoomCalc.ima(folga, prop("debug.clone.rodaima", 0f)); } catch (Throwable t) { log("roda zoom " + t); return folga; }
+  }
   /** ZoomView.o2, ima das marcas principais: a folga, convertida para o dedo. */
   public static int rodaFolga(int noTrilho) {
     try { return ZoomCalc.folga(noTrilho, rodaGanho()); } catch (Throwable t) { log("roda zoom " + t); return noTrilho; }
@@ -8713,12 +8957,42 @@ for (int row = 0; row < 2; row++) {
         public Integer evaluate(float t, Integer ini, Integer fim) { return Integer.valueOf(ZoomCalc.rampa(t, ini.intValue(), fim.intValue())); }
       });
       if (modo == 2) {
-        a.setDuration(ZoomCalc.duracao(de, para));
+        int dur = (int) prop("debug.clone.zoomdur", 0f);      // teste (aviso 56): 1 = ir direto ao valor final
+        a.setDuration(dur > 0 ? dur : ZoomCalc.duracao(de, para));
         a.setInterpolator(new android.view.animation.PathInterpolator(0.4f, 0f, 0.2f, 1f));
       }
       log("zoom: rampa " + de + " -> " + para + " modo " + modo);
     } catch (Throwable t) { log("zoom rampa " + t); }
   }
+  /** Botoes de lente da barra de zoom (z9/b e filhos): a ativa fica um pouco maior (aviso 62). debug.clone.lentemaior =
+   *  escala (1 desliga). */
+  public static void lenteSelecionada(android.view.View v, boolean sel) {
+    try {
+      float e = sel ? prop("debug.clone.lentemaior", 1.12f) : 1f;
+      if (e < 1f || e > 1.4f) e = 1f;
+      v.animate().scaleX(e).scaleY(e).setDuration(180L)
+          .setInterpolator(new android.view.animation.PathInterpolator(0.4f, 0f, 0.2f, 1f)).start();
+      // aviso 63: clique leve quando a lente muda (toque ou roda). Nao na montagem da barra. Mais ajustes > Vibracao
+      // o app recria os botoes a cada troca e os marca antes de entrarem na tela: decide depois, pela posicao
+      if (sel) {
+        final android.view.View b = v;
+        v.post(new Runnable() {
+          public void run() {
+            try {
+              if (!b.isSelected() || !b.isShown() || !(b.getParent() instanceof android.view.ViewGroup)) return;
+              int posicao = b.getLeft(), antes = lentePosicao;            // a lista recicla as vistas: o que vale e o lugar
+              lentePosicao = posicao;
+              if (antes < 0 || antes == posicao || !Vibra.pode(Vibra.ZOOM)) return;
+              boolean foi = b.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK,
+                  android.view.HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING);
+              android.util.Log.d("CloneFix", "vibra: lente " + antes + " -> " + posicao + " " + foi);
+            } catch (Throwable x) { log("tique " + x); }
+          }
+        });
+      }
+    } catch (Throwable t) { log("lente maior " + t); }
+  }
+  private static int lentePosicao = -1;
   /** ZoomView.H2: true = usar a tabela de passos da Samsung. */
   public static boolean zoomTabela(boolean temSuave) { return temSuave && (int) prop("debug.clone.zoomsuave", 1f) != 2; }
 
@@ -8728,8 +9002,13 @@ for (int row = 0; row < 2; row++) {
       android.view.ViewGroup marcas = (android.view.ViewGroup) s.getChildAt(0);
       int largura = s.getResources().getDisplayMetrics().widthPixels;
       float dp = s.getResources().getDisplayMetrics().density;
-      // a meia largura visivel e quanto as pontas descem (debug.clone.rodameio em % da tela, rodafundo em dp)
-      float meio = largura * prop("debug.clone.rodameio", 44f) / 100f, fundo = prop("debug.clone.rodafundo", 34f) * dp;
+      // a meia largura visivel e quanto as pontas descem (debug.clone.rodameio em % da tela, rodafundo em dp). A caixa
+      // arredondada corta o que passa dela: as marcas e o ponteiro sobem rodasobe dp para o arco caber.
+      float meio = largura * prop("debug.clone.rodameio", 44f) / 100f, fundo = prop("debug.clone.rodafundo", 26f) * dp;
+      float sobe = prop("debug.clone.rodasobe", 10f) * dp;
+      android.view.View ponteiro = s.getRootView().findViewById(
+          s.getResources().getIdentifier("slider_center_bar", "id", s.getContext().getPackageName()));
+      if (ponteiro != null && Math.abs(ponteiro.getTranslationY() + sobe) > 0.5f) ponteiro.setTranslationY(-sobe);
       float raio = (meio * meio + fundo * fundo) / (2f * fundo);
       int n = marcas.getChildCount();
       if (n > 1) {
@@ -8748,7 +9027,7 @@ for (int row = 0; row < 2; row++) {
         android.view.View m = marcas.getChildAt(i);
         float dx = base + m.getLeft() + m.getWidth() / 2f - largura / 2f;
         float d = Math.max(-meio, Math.min(meio, dx));
-        float y = raio - (float) Math.sqrt(raio * raio - d * d);
+        float y = raio - (float) Math.sqrt(raio * raio - d * d) - sobe;
         float giro = (float) Math.toDegrees(Math.asin(d / raio));
         // somem em degrade nas pontas: sem o corte dos conteineres, passariam da faixa
         float alfa = Math.max(0f, Math.min(1f, 1f - (Math.abs(dx) - meio * 0.6f) / (meio * 0.55f)));

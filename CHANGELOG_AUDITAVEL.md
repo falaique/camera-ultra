@@ -6,6 +6,162 @@
 
 ---
 
+## v0.13-fix211 (27/12/2026) — Roda de zoom sem fundo e sem "X", fechando ao soltar; barra sem 30x/100x (compilando)
+
+Avisos 68 e 69 e pedido na frente (fundo da roda). `Fx.rodaLimpa/rodaToque/semExtrasDeZoom`, `ZoomView.smali` (o2, q2 e a lista de atalhos ao lado da 5x). Chaves `debug.clone.rodafundo=1`, `debug.clone.rodafecha=0`, `debug.clone.barraextra=1` voltam ao anterior. Backups `.antes_fix211`.
+
+## v0.13-fix210 (27/12/2026) — Lente ativa maior e clique na barra que está mesmo na tela
+
+Correção: a fix202 mexeu numa barra de lentes escondida (`ZoomShortcutButton`); a visível é `zoom_button_list` (`ZoomLensTextButton` e irmãos). Por isso o botão maior nunca apareceu e o clique da troca de lente não saía. Ganchos movidos para `z9/b` e filhos; escala 1,12. Backups `.antes_fix210`.
+
+Conferido no aparelho (traseira, Foto): 2 trocas de lente = 2 vibrações (`dumpsys vibrator_manager`); com o botão geral desligado = 0; só com "Troca de lente e roda de zoom" desligada = 0 (log `CloneFix: vibra: sem ...`); religado = 2. Botão da lente escolhida visivelmente maior, sem cortar na ponta. Sem queda. Não conferidos um a um os outros seis tipos. Chaves: `debug.clone.vibra`, `debug.clone.lentemaior`.
+
+## v0.13-fix209 (27/12/2026) — Clique da troca de lente decidido depois de o botão aparecer (não resolveu sozinha; ver fix210)
+
+A fix208 instalada ainda não vibrava: o app marca o botão antes de ele estar na tela. `Fx.lenteSelecionada`.
+
+## v0.13-fix208 (27/12/2026) — Religar "Botões, listas e menus" não mexe no que o app já calava
+
+Na fix207 o clique da lente não saía porque o app recria os botões a cada troca: agora compara a posição na barra. Achado da revisão: ao religar "Botões, listas e menus" só voltam as vistas que a própria trava calou. `Fx.java`, `Vibra.java`.
+
+## v0.13-fix207 (27/12/2026) — Vibrações do app com botão geral e por tipo
+
+Pedido do dono: em "Mais ajustes", seção "Vibração": um botão geral e sete tipos (disparo, gravação, lente/zoom, barras, nível, botões e menus, leitura de QR). Classe nova `Vibra.java`; os 27 pontos que vibram (câmera `w7/i0` e `dc/b`, componentes de tela, texto da imagem) passam por ela. Também o clique leve ao trocar de lente (aviso 63). `debug.clone.vibra 0` volta ao comportamento antigo. Backups `.antes_fix207`.
+
+## v0.13-fix206 (27/12/2026) — Menu de grades legível
+
+Aviso 54 (parte): com o sistema no tema claro, o texto das opções saía quase preto sobre o diálogo escuro. As vistas agora usam o tema do próprio diálogo (`Guias.janela`, o diálogo antigo de Estabilização em `Fx.java` recebeu o mesmo ajuste, mas não abre mais na tela atual). Menu de grades conferido no aparelho. Backups `.antes_fix206`.
+
+## v0.13-fix205 (27/12/2026) — Título dos submodos em amarelo
+
+Aviso 57 (resto): o título "< NOTURNO" e dos outros submodos sai na cor do modo ativo (`m8/g1` -> `Fx.tituloModo`; `debug.clone.modoamarelo 0` volta ao branco). Backups `.antes_fix205`.
+
+## v0.13-fix204 (27/12/2026) — Ajuste do botão do formato
+
+Achado da revisão: o texto no botão do formato só no Vídeo e no Vídeo Pro (nos outros modos o botão é de outro ajuste); proporção igual à do painel. Conferido no aparelho: "4K 30 / HDR 9:16" e painel "Formato do vídeo".
+
+## v0.13-fix203 (27/12/2026) — Botão do formato na barra mostra resolução, cor e proporção (compilando)
+
+Aviso 50: o botão da barra desenha "4K 30" em cima e a cor com a proporção embaixo (LOG/HDR em amarelo), e o painel se chama "Formato do vídeo" nos modos de vídeo. O texto no botão vale no Vídeo e no Vídeo Pro (nos outros modos o mesmo botão controla outro ajuste; achado da revisão) e a proporção segue o painel (9:16 em pé, 16:9 deitado). `FormatoBotao.java` (novo), `VisorCalc.proporcao`, `Fx.java`, textos `clone_formato_title`; `debug.clone.formatobotao 0` volta ao ícone do app. Backups `.antes_fix203`.
+
+## v0.13-fix202 (27/12/2026) — Lente ativa um pouco maior na barra de zoom
+
+Aviso 62: o botão da lente em uso cresce 14% com animação de 180 ms (`ZoomShortcutButton.setSelected` -> `Fx.lenteSelecionada`; `debug.clone.lentemaior 1` desliga). Chave de teste do aviso 56: `debug.clone.zoomsuave 2` + `debug.clone.zoomdur 1` vai direto ao zoom final (desligada por padrão). Backups `.antes_fix202`.
+Medido (aviso 56), 0,6x -> 5x no botão, 2 rodadas cada: ir direto ao zoom final não adianta. O aparelho passa por 0,6x -> 1x -> 5x do mesmo jeito e a 5x entra ~1,45 s depois do toque (rampa ou pulo); paradas da prévia <= 83 ms. Mantida a rampa.
+
+## v0.13-fix201 (27/12/2026) — Seletor: fechar sem mexer não reaplica; aviso quando não sobra lente
+
+Achado da revisão do diff: fechar o painel sem mudar nada ainda reaplicava a escolha. E com três escolhidas o título de baixo ficava sozinho: agora diz para tocar numa em uso. `SimulSeletor.java`.
+Verificado no aparelho: "Pronto" sem mudança não reabre a câmera.
+
+## v0.13-fix200 (27/12/2026) — Seletor da Simultânea em lista única, com ordem 1, 2, 3
+
+Pedido do dono (aviso 60): uma lista só; o toque escolhe na ordem das janelas, as escolhidas sobem deslizando, o que não pode mais some, tocar de novo desmarca; vale em "Pronto" ou ao tocar fora (uma só reabertura da câmera). `SimulSeletor.java`, `Fx.escolherTudo`, backups `.antes_fix200`; `debug.clone.sellista 0` volta às duas linhas.
+Verificado na fix200 (em pé): selos, frontal some com duas traseiras, traseiras somem com a frontal, "Pronto" reabre uma vez e as janelas saem na ordem escolhida.
+
+## v0.13-fix199 (27/12/2026) — Modo ativo em amarelo na barra de baixo
+
+Pedido do dono (aviso 57): o modo escolhido (FOTO, VÍDEO, MAIS) usa o amarelo da lente selecionada. `ShootingModeListView.smali` (método D) e `Fx.modoAtivoCor`, backups em `smali_patches`; `debug.clone.modoamarelo 0` volta ao branco.
+Verificado no aparelho: FOTO e VÍDEO em amarelo quando ativos. O título "< NOTURNO" dos modos abertos pelo MAIS continua branco.
+
+## v0.13-fix198 (27/12/2026) — Seletor da Simultânea: o que não dá para escolher some
+
+Pedido do dono (aviso 59): a lente já usada na outra janela não se repete, a frontal não aparece com a 3ª lente ligada e a linha da 3ª lente some quando a frontal está em uso (antes apareciam apagadas). Sem animação própria: o seletor fecha a cada escolha. `SimulSeletor.java`, backup `smali_patches/SimulSeletor.java.antes_fix198`; `debug.clone.selesconde 0` volta.
+Verificado na fix199 (em pé, 0,6× + 3× + 1×): sem repetição e sem opções apagadas.
+
+## v0.13-fix197 (27/12/2026) — "Mais ajustes": texto das linhas com cor própria
+
+Os títulos herdavam o cinza do tema e as opções pareciam desativadas (aviso 54). Agora brancos no tema escuro e pretos no claro. `Ajustes.java`, backup `smali_patches/Ajustes.java.antes_fix197`.
+Verificado no aparelho (tema claro): títulos em preto, legíveis.
+
+## v0.13-fix196 (27/12/2026) — Seletor da Simultânea: painel praticamente opaco
+
+Com 85% e com 96% de opacidade os botões e o nome do modo ainda se liam por trás do painel; ficou em 99%. `SimulSeletor.java`.
+Verificado na fix197: o texto de trás fica a 3 níveis de cinza do fundo do painel.
+
+## v0.13-fix195 (27/12/2026) — Lanterna do Vídeo não se perde no Noturno; seletor da Simultânea com cara nativa
+
+- Se o app fosse morto dentro do Noturno, a escolha de lanterna do Vídeo ficava trocada pela do Noturno: agora fica guardada em preferência e é devolvida na próxima saída do Noturno ou abertura. Achado por revisão do diff fix188-193. `Fx.java`, backup `smali_patches/Fx.java.antes_fix195`.
+- Aviso 52: painel flutuante translúcido, cantos maiores, pílulas redondas. Só aparência. `SimulSeletor.java`, backup `smali_patches/SimulSeletor.java.antes_fix195`; `debug.clone.selvidro 0` volta.
+
+Verificado no aparelho (em pé): com o app morto dentro do Noturno, o Vídeo voltou com a lanterna desligada.
+
+## v0.13-fix194 (27/12/2026) — Macro: barra de foco no rodapé da prévia
+
+No alto ela passava por cima do histograma e do rótulo da lente. Agora fica no rodapé da prévia, sem descer até os botões de zoom. `Macro.java`, backup `smali_patches/Macro.java.antes_fix194`; `debug.clone.macrobarra 0` volta ao topo.
+Verificado na fix195 (em pé): não passa mais pelo histograma nem pelo rótulo.
+
+## v0.13-fix193 (27/12/2026) — Macro: só o 2× é ótico, acima disso zoom digital
+
+Decisão do dono: no Macro o 2× da barra (46 mm) aparece como "MACRO / RECORTE ÓTICO"; acima de 2× volta "ZOOM DIGITAL / recorte da 0,6x" ("RECORTE UW", da fix192, saiu). `LenteCalc.java`; `debug.clone.macrorotulo 0` volta ao rótulo comum.
+Verificado no aparelho (em pé): 46 mm mostra "MACRO / RECORTE ÓTICO"; 57 mm mostra "ZOOM DIGITAL / recorte da 0,6x".
+
+## v0.13-fix192 (27/12/2026) — Rótulo da lente no Macro (substituída pela fix193)
+
+Pedido do dono (aviso 49): no Macro o rótulo passa a "MACRO / RECORTE ÓTICO" até o 2× da barra e "MACRO / RECORTE UW" acima, no lugar de "ZOOM DIGITAL recorte da 0,6x". Atenção: em 2× (46 mm) o sensor de 13 mm está recortado 3,5×, então "ótico" é generoso; `debug.clone.macrorotulo 0` volta. `LenteCalc.java`, `LenteInfo.java`.
+
+## v0.13-fix191 (27/12/2026) — Lanterna do Noturno acesa e tocável na barra
+
+Na fix190 o ícone aparecia apagado: o app desativa a lanterna no Noturno. `Fx.semDim` libera. Chave `debug.clone.iconesbarra 0` volta ao botão com texto.
+Verificado no aparelho: o ícone liga e desliga; o pedido à câmera vai com `android.flash.mode` TORCH (estado FIRED) e OFF; o Vídeo continua com a própria escolha.
+
+## v0.13-fix190 (27/12/2026) — Brilho e grade na barra em todos os modos; ícone de lanterna no Noturno
+
+Pedidos do dono (avisos 44 a 48). Os ícones entram em qualquer modo que tenha a barra (Timelapse, Panorâmica e Macro ficavam com botões soltos ou, no Macro, sem nenhum). O Noturno troca o botão com texto pelo ícone de lanterna dos outros modos e devolve o ajuste da lanterna do Vídeo ao sair. `Fx.java`, backup `smali_patches/Fx.java.antes_fix190`.
+Verificado no aparelho (deitado): Timelapse, Panorâmica, Macro e Noturno com os ícones na barra, nenhum solto; lanterna do Vídeo continua desligada depois do Noturno. O ícone do Noturno veio apagado (corrigido na fix191).
+
+## v0.13-fix189 (27/12/2026) — Botão da lanterna do Noturno sai de cima da barra (substituída pela fix190)
+
+Com o brilho e a grade na barra, o botão "Lanterna" do Noturno ficava por cima do ícone de grade. Passa a ficar no canto da própria prévia, em pé e deitado. `Fx.java` (`noiteBotao`).
+
+## v0.13-fix188 (27/12/2026) — Brilho e grade na barra também na Simultânea e no Noturno
+
+Pedido do dono (aviso 44): os dois ícones ainda flutuavam no canto nesses modos. `Fx.java` (`naBarra`, `iconesDaBarra`), backup `smali_patches/Fx.java.antes_fix188`; `debug.clone.iconesbarra 0` volta. Os controles Pro continuam só em Foto e Vídeo.
+Verificado no aparelho (deitado): os dois ícones na barra, nenhum solto. Achado: o botão da lanterna cobria a grade no Noturno (corrigido na fix189).
+
+## v0.13-fix187 (27/12/2026) — Miniaturas da Simultânea deitada sem esticar
+
+A imagem guardada de uma lente passa a ser recortada pelo centro na proporção do cartão (deitado ele é quase quadrado). `SimulSeletor.java`. Achado de revisão de código.
+
+## v0.13-fix186 (27/12/2026) — Miniatura de lente aberta não vira mais um quadradinho
+
+No seletor da Simultânea, uma lente mais aberta que as duas em uso (ex.: 0,6× e 1× com frontal + 3×) aparecia como um quadrado minúsculo no meio do cartão. Agora mostra a última imagem vista daquela lente (guardada só na memória) ou o desenho da objetiva. `SimulSeletor.java`, backup `smali_patches/SimulSeletor.java.antes_fix186`. Painel inteiro: `debug.clone.simulsel 0` volta ao diálogo antigo.
+
+## v0.13-fix185 (27/12/2026) — Frontal no Noturno com o mesmo botão de zoom da Foto
+
+Na frontal, o Noturno mostrava os dois ícones de pessoa e nenhum milímetro. O `NightZoomController` (`ed/g.smali`) passa agora pelos mesmos ganchos da Foto (`Caps.frontCrop`, `frontKind`, `frontSet`): um botão de texto que alterna 25/30/35 mm e zoom livre na pinça. Desliga junto com a Foto (`setprop log.tag.clfrontorig D` volta ao original). Backup `smali_patches/ed_g.smali.antes_fix185`.
+Verificado no aparelho: botão único, 30 mm no segundo toque, foto noturna frontal gravada com zoom 1,2× (29 mm no EXIF), sem queda. Traseira no Noturno conferida antes: atalhos, Fusion Cam (28/35 mm) e mm no botão iguais aos da Foto.
+
+## v0.13-fix184 (27/12/2026) — Crossfade só na Foto e no Noturno
+
+No Vídeo o efeito não entra no arquivo e a cópia da prévia a cada quadro pesa na gravação: fica desligado (`debug.clone.crossvideo 1` liga). Também não abre janela quando a lente atual já é a pedida. `Cruzar.java`, backup `smali_patches/Cruzar.java.antes_fix184`.
+Verificado no aparelho: vídeo gravado trocando 3× → 5× → 0,6× → 1×, sem queda e sem crossfade.
+
+## v0.13-fix183 (27/12/2026) — Zoom sem engasgos e crossfade que casa as lentes
+
+Pedidos do Ique: "ta vendo esses engasgos?", três varreduras de 0,6x a 100x e "o crossfade precisa alinhar a última imagem da lente anterior com o frame inicial da lente seguinte".
+
+- Ímã do arco pulado por inteiro (`debug.clone.rodaima` > 0 volta): acabaram as paradas de 167 ms em 1, 2, 3, 5, 10 e 30x.
+- Arraste muito rápido tem velocidade máxima (`debug.clone.zoomrampa`, 140 = 1,4× por 33 ms; 0 desliga); atalho, troca de modo ou de câmera cancelam.
+- Crossfade na troca de lente (fix176 a fix179): a partir da fronteira o véu mostra a própria prévia com um quadro de atraso; quando o quadro informa outra lente física (`LOGICAL_MULTI_CAMERA_ACTIVE_PHYSICAL_ID`), a última imagem da lente antiga é alinhada (escala e desvio) com a nova e some. `debug.clone.crossfade` (ms, 200; 0 desliga), `crossespera` (1200), `crossres` (75).
+- Arquivos: `Cruzar.java` e `Alinhar.java` (novos), `Fx.java`, `ZoomCalc.java`, `ZoomView.smali`, `v9/i.smali`, `a9/g.smali`, `p8/n1.smali`. Backups `smali_patches/*.antes_fix176` a `antes_fix179`. Testes no PC: ZoomCalcTest 17/17, AlinharTest 4/4.
+- Descartado no caminho (medido): véu com a foto ampliada a partir da fronteira (fix178) escondia o salto, mas congelava a imagem por quase 1 s, porque a câmera troca de lente bem depois do zoom pedido.
+- Causa raiz achada na fix182: no S25 o `CONTROL_ZOOM_RATIO` dos quadros vem sempre 1,0, então o véu nunca ampliava. O zoom real de cada quadro vem da chave Samsung de focal equivalente (`SemCaptureResult.p1`, a do visor de lente). Padrões ajustados por medição: `crossatraso` 33 ms, sumiço 130 ms.
+- Medido na mesma cena (quadros com salto de imagem acima de 2,5% ao varrer 0,6→100x): lenta 11 → 2, média 8 → 4.
+- Limite que fica: na troca 1x→3x com objeto perto ainda se vê um fantasma curto (paralaxe entre as duas lentes, e a câmera segura o zoom por alguns quadros).
+
+## v0.13-fix175 (27/12/2026) — Arco de zoom: uma passada vai de 0,6x a 100x
+
+Instalada e medida. O ganho padrão subiu (trilho / 0,53 da tela) e o arco ficou menos cortado nas bordas (`rodafundo` 26dp, `rodasobe` 10dp). Antes, uma passada de 3/4 da tela chegava a 41x.
+
+## v0.13-fix174 (27/12/2026) — Frontal na focal padrão: segundo caminho que voltava a 25 mm
+
+Verificada no aparelho: abrindo o app na frontal e virando a câmera, a prévia já começa em 35 mm (1400), sem a abertura em 25 mm. Havia um segundo caminho em `x8/p.smali` com 1000 fixo.
+
+## v0.13-fix173 (27/12/2026) — Frontal abre de verdade na focal padrão (compilando)
+
+A fix172 não resolveu: visto no aparelho (17h17) que a focal 35 mm entrava e 0,3 s depois, ao preparar a prévia, o próprio app regravava 25 mm pelo gancho antigo `Caps.frontEnter` (ele forçava o ângulo aberto em toda abertura da frontal). Agora o gancho devolve a focal padrão escolhida (`Fx.frentePadrao`), e 25 mm só sem escolha. Arquivos: `Caps.smali`, `Fx.java`; backups `*.antes_fix173`; chave `debug.clone.frenteantes=0` volta.
+
 ## v0.13-fix172 (27/12/2026) — Noturno com Fusion Cam, prévia da 3ª lente, arco de zoom rápido e frontal já na focal (compilada, ainda não testada no aparelho)
 
 sha256 `bff3f52cf0a8d26e…`. Backups `smali_patches/*.antes_fix172` (Fx, Simul3, SimulSeletor, SimulCalc, Ajustes, Guias, `zoom_ZoomView.smali`, strings pt-rBR/pt-rPT). Novos: `ZoomCalc.java`, `testes/ZoomCalcTest.java`. No computador: `ZoomCalcTest` 11/11, `SimulCalcTest` 10/10, referências `br.clone` conferidas. APK `04_apks_e_chave/camera_ultra_v013_fix172.apk` (inclui a fix170).
