@@ -1,6 +1,6 @@
 {
-    "generatedAt":  "2026-12-28T19:40:44-03:00",
-    "latestVersion":  "v0.13-fix225",
+    "generatedAt":  "2026-12-28T20:07:24-03:00",
+    "latestVersion":  "v0.13-fix226",
     "repoOwner":  "falaique",
     "repoName":  "camera-ultra",
     "repoUrl":  "https://github.com/falaique/camera-ultra",
@@ -12,7 +12,7 @@
                           "size":  "71,40 MB",
                           "bytes":  74864518,
                           "url":  "https://github.com/falaique/camera-ultra/releases/latest/download/camera_ultra_atual.apk",
-                          "description":  "Build principal mais recente (v0.13-fix225), para o Galaxy S25 Ultra. Novidades no CHANGELOG."
+                          "description":  "Build principal mais recente (v0.13-fix226), para o Galaxy S25 Ultra. Novidades no CHANGELOG."
                       },
                       {
                           "name":  "assistente_ultra.apk",
@@ -39,9 +39,9 @@
                      "path":  "./CHANGELOG_AUDITAVEL.md",
                      "icon":  "📝",
                      "category":  "Raiz / Histórico",
-                     "tag":  "v0.13-fix225",
+                     "tag":  "v0.13-fix226",
                      "tagColor":  "amber",
-                     "size":  "351,3 KB",
+                     "size":  "352,2 KB",
                      "description":  "Histórico cronológico versionado com arquivos tocados, chaves debug.clone.* e evidências reais no S25 Ultra."
                  },
                  {
@@ -537,8 +537,8 @@
                                           "path":  "./02_codigo_fonte/jv/cam/src/br/clone/Cruzar.java",
                                           "icon":  "⚡",
                                           "category":  "Código Java",
-                                          "size":  "16,8 KB",
-                                          "description":  "Código Java — cam/src/br/clone/Cruzar.java (16,8 KB)"
+                                          "size":  "16,7 KB",
+                                          "description":  "Código Java — cam/src/br/clone/Cruzar.java (16,7 KB)"
                                       },
                                       {
                                           "name":  "cam/src/br/clone/CuboArquivo.java",

@@ -120,7 +120,7 @@ public final class Cruzar {
     final SurfaceView sv = previa;
     if (sv == null || !sv.getHolder().getSurface().isValid()) { esconder(); return; }
     // o PixelCopy entrega a previa em pe mesmo com a tela deitada (ver Monitor): copia em pe e gira no desenho
-    float f = Math.max(0.25f, Math.min(1f, Fx.prop("debug.clone.crossres", 75f) / 100f));
+    float f = Math.max(0.25f, Math.min(1f, Fx.prop("debug.clone.crossres", 35f) / 100f));
     boolean deitada = giro % 2 != 0;
     int w = Math.round((deitada ? sv.getHeight() : sv.getWidth()) * f), h = Math.round((deitada ? sv.getWidth() : sv.getHeight()) * f);
     int livre = 0;
@@ -206,10 +206,12 @@ public final class Cruzar {
       public void onPixelCopyFinished(int res) {
         if (g != rodada || !casando) return;
         if (res != PixelCopy.SUCCESS) { casando = false; return; }
-        cinza(Bitmap.createScaledBitmap(foto, LP, AP, true), cinzaA);
-        final int[] cinzaB = new int[LP * AP];
-        cinza(vivo, cinzaB);
+        final Bitmap fotoSnap = foto;
         fundo().post(new Runnable() { public void run() {
+          if (fotoSnap == null || fotoSnap.isRecycled()) return;
+          cinza(Bitmap.createScaledBitmap(fotoSnap, LP, AP, true), cinzaA);
+          final int[] cinzaB = new int[LP * AP];
+          cinza(vivo, cinzaB);
           final float[] m = Alinhar.melhor(cinzaA, cinzaB, LP, AP, s0);
           UI.post(new Runnable() { public void run() { decidir(g, s0, m, SystemClock.uptimeMillis() - t0); } });
         } });
@@ -272,10 +274,6 @@ public final class Cruzar {
     final int g = rodada;
     alvoK = 1f; alvoU = 0f; alvoV = 0f; alvoDesde = 0;
     final float radForca = Fx.prop("debug.clone.desfoqueradial", 1f);
-    if (radForca > 0f && foto != null) {
-      Bitmap rad = desfoqueRadial(foto, radForca);
-      if (rad != null) veu.setImageBitmap(rad);
-    }
     sumico = ValueAnimator.ofFloat(0f, 1f);
     sumico.setDuration(dura);
     sumico.setInterpolator(new android.view.animation.LinearInterpolator());

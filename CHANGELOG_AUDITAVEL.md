@@ -6,6 +6,16 @@
 
 ---
 
+## v0.13-fix226 (28/12/2026) — Crossfade do zoom sem travar a thread da UI (`Cruzar.java`) (compilada e instalada; aguardando teste no aparelho)
+
+`camera_ultra_atual_instalado.apk` = `camera_ultra_v013_fix226.apk` (74.864.518 bytes).
+
+- **Remoção de gargalos na thread principal durante troca de lente (`Cruzar.java`):**
+  1. Removido o desenho em software de 5 passes (`desfoqueRadial` via `Canvas` em bitmap grande) no início de `sumir()`, mantendo apenas o `RenderEffect.createBlurEffect` acelerado por GPU já aplicado na animação.
+  2. Movidos `Bitmap.createScaledBitmap` e `cinza()` para a thread de fundo (`fundo()`), tirando processamento de CPU da UI thread (`conta` antes levava até 51 ms na thread principal).
+  3. Reduzido `debug.clone.crossres` padrão de `75%` para `35%` (4,5× menos pixels copiados por frame no `PixelCopy`).
+- **Backup:** `02_codigo_fonte/smali_patches/Cruzar.java.antes_fix226`.
+
 ## v0.13-fix225 (28/12/2026) — Roda de zoom: interpolação geométrica entre traços grossos (compilada e instalada; aguardando teste tátil)
 
 `camera_ultra_atual_instalado.apk` = `camera_ultra_v013_fix225.apk` (74.864.518 bytes).
