@@ -90,6 +90,8 @@ public final class Guias {
     for (int k = 0; k < 2; k++) if (lista(k) < 0) gravar(k, opcao, comNivel);
   }
 
+  private static boolean panoDesligouGrade;
+
   /** Poe na Samsung a grade e o nivel do grupo atual. O que foi gravado fica anotado: se o valor da Samsung aparecer
    *  diferente, a pessoa mexeu no interruptor dos ajustes dela, e a mudanca entra na escolha do grupo. */
   private static void aplicarSamsung() {
@@ -97,7 +99,8 @@ public final class Guias {
     int[] tem = Fx.gradeLer();
     if (tem == null || lista(k) < 0) return;   // ajustes ainda nao lidos, ou modo que trava a grade
     String anotado = ler("clone_grade_escrito");
-    if (anotado != null && !anotado.equals(marca(tem))) adotar(k, tem);
+    if (panoDesligouGrade) panoDesligouGrade = false;
+    else if (anotado != null && !anotado.equals(marca(tem))) adotar(k, tem);
     int opcao = lista(k);
     boolean grade = opcao == 1, comNivel = nivel(k);
     Fx.gradePor(grade || comNivel ? 1 : 0, grade && comNivel ? 0 : grade ? 1 : 2);
@@ -124,6 +127,15 @@ public final class Guias {
 
   static void conferir(Activity a) {
     try {
+      // fix218: Panoramica nao usa guias de enquadramento (debug.clone.panograde=1 devolve)
+      if (Caps.appMode == 5 && Fx.prop("debug.clone.panograde", 0f) == 0f) {
+        tirarBotao();
+        tirar();
+        tirar3();
+        panoDesligouGrade = true;
+        Fx.gradePor(0, 0);
+        return;
+      }
       if (ligada()) { semear(); aplicarSamsung(); if (Fx.naBarra("CLONE_GRADE_MENU")) tirarBotao(); else botao(a); } else tirarBotao();
       int g = escolhida();
       boolean recorte = Caps.appMode == 42 && Recorte.ligado();   // linhas da copia no outro formato
@@ -369,7 +381,7 @@ public final class Guias {
     int guia;
     boolean recorte, soUma;
     Activity dona;
-    private final Paint linha = new Paint(Paint.ANTI_ALIAS_FLAG), fora = new Paint(), tracos = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint linha = new Paint(Paint.ANTI_ALIAS_FLAG), fora = new Paint(), tracos = new Paint(Paint.ANTI_ALIAS_FLAG), masc = new Paint();
 
     Tela(Context c) {
       super(c);
@@ -432,19 +444,32 @@ public final class Guias {
 
     /** Na imagem da lente 2, o que vai para a copia no outro formato: a faixa central (81/256 do quadro 16:9) ao longo do
      *  lado comprido do sensor (na janela: vertical com a tela em pe, horizontal com a tela girada). A lente 2 fica
-     *  embaixo, ou em cima na rotacao 3; com as imagens lado a lado, na esquerda. */
+     *  embaixo, ou em cima na rotacao 3; com as imagens lado a lado, na esquerda.
+     *  fix215: mascara escura forte sobre a area cortada (debug.clone.vhmascara=0..255, padrao 204; 0 = so linhas). */
     private void faixaDaCopia(Canvas c, int rot) {
       float w = getWidth(), h = getHeight();
       float[] r = w > h ? new float[] { 0, 0, w / 2, h } : rot == 3 ? new float[] { 0, 0, w, h / 2 } : new float[] { 0, h / 2, w, h };
       float largura = r[2] - r[0], altura = r[3] - r[1];
+      int alfa = Math.max(0, Math.min(255, Math.round(Fx.prop("debug.clone.vhmascara", 204f))));
+      if (alfa > 0) masc.setColor(alfa << 24);
       if (rot % 2 != 0) {
         float meia = Math.max(largura, altura * 16f / 9f) * 81f / 512f, meio = (r[0] + r[2]) / 2f;
-        c.drawLine(meio - meia, r[1], meio - meia, r[3], tracos);
-        c.drawLine(meio + meia, r[1], meio + meia, r[3], tracos);
+        float x1 = Math.max(r[0], meio - meia), x2 = Math.min(r[2], meio + meia);
+        if (alfa > 0) {
+          if (x1 > r[0]) c.drawRect(r[0], r[1], x1, r[3], masc);
+          if (x2 < r[2]) c.drawRect(x2, r[1], r[2], r[3], masc);
+        }
+        c.drawLine(x1, r[1], x1, r[3], tracos);
+        c.drawLine(x2, r[1], x2, r[3], tracos);
       } else {
         float meia = Math.max(altura, largura * 16f / 9f) * 81f / 512f, meio = (r[1] + r[3]) / 2f;
-        c.drawLine(r[0], meio - meia, r[2], meio - meia, tracos);
-        c.drawLine(r[0], meio + meia, r[2], meio + meia, tracos);
+        float y1 = Math.max(r[1], meio - meia), y2 = Math.min(r[3], meio + meia);
+        if (alfa > 0) {
+          if (y1 > r[1]) c.drawRect(r[0], r[1], r[2], y1, masc);
+          if (y2 < r[3]) c.drawRect(r[0], y2, r[2], r[3], masc);
+        }
+        c.drawLine(r[0], y1, r[2], y1, tracos);
+        c.drawLine(r[0], y2, r[2], y2, tracos);
       }
     }
 

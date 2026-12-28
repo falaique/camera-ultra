@@ -105,6 +105,7 @@ public final class Simul3 {
     if (enc != null) enc.encerrar();
     enc = null;
     foraPorFps = false;
+    if (Caps.appMode != 42) prevRecusada = false;
   }
 
   // ---------- previa da 3a lente: um quadro ao lado dos dois do app. debug.clone.simul3prev=0 desliga ----------

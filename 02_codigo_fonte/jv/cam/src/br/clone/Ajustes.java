@@ -25,16 +25,24 @@ import java.util.ArrayList;
  */
 @SuppressWarnings("deprecation")
 public class Ajustes extends Activity {
-  private static final String AUT = "br.camera.ultra.setting.CameraSettingProvider";
-  private static final String ASSISTANT = "br.camera.ultraassistant";
+  static final String AUT = "br.camera.ultra.setting.CameraSettingProvider";
+  static final String ASSISTANT = "br.camera.ultraassistant";
 
   private LinearLayout box;
   private String secao;   // titulo ainda nao escrito: so entra se a secao tiver alguma linha
   private final ArrayList<String> faltam = new ArrayList<String>();
+  private boolean soCopia;
 
   @Override
   protected void onCreate(Bundle b) {
     super.onCreate(b);
+    String so = getIntent().getStringExtra("so");
+    if ("exportar".equals(so) || "restaurar".equals(so)) {
+      soCopia = true;
+      getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0));
+      if (b == null) abreDocumento("exportar".equals(so) ? EXPORTAR : RESTAURAR);
+      return;
+    }
     monta();
   }
 
@@ -257,6 +265,7 @@ public class Ajustes extends Activity {
 
     secao("Foto");
     sw("auto_hdr", "HDR automático");
+    swLocal(Fx.CHAVE_LUA, "Noturno automático no Foto", "Mostra o ícone de lua em pouca luz usando o empilhamento do Noturno", true);
     lista("soften_picture_v2", "Suavização de fotos", "0,2,1", "Desativada,Média,Alta");
     tela("Ruído e nitidez das fotos", "br.clone.Tune", "foto");
     sw("distortion_correction", "Correção de distorção");
@@ -511,6 +520,7 @@ public class Ajustes extends Activity {
 
     secao("Foto");
     sw("auto_hdr", "HDR automático");
+    swLocal(Fx.CHAVE_LUA, "Noturno automático no Foto", "Mostra o ícone de lua em pouca luz usando o empilhamento do Noturno", true);
     lista("soften_picture_v2", "Suavização de fotos", "0,2,1", "Desativada,Média,Alta");
     tela("Ruído e nitidez das fotos", "br.clone.Tune", "foto");
     sw("distortion_correction", "Correção de distorção");
@@ -605,6 +615,7 @@ public class Ajustes extends Activity {
   @Override
   protected void onResume() {
     super.onResume();
+    if (soCopia) return;
     if (jaViu) monta();   // o Assistant e as telas filhas podem ter mudado os valores
     jaViu = true;
     android.app.NotificationManager m = Gravando.avisos(this);
@@ -637,18 +648,24 @@ public class Ajustes extends Activity {
   /** Os ajustes das telas proprias. clone_guarda fica de fora: e a marca de queda, nao um ajuste. */
   private static final String[] OUTROS = { "clone_hide", "clone_voz", "clone_noite", "clone_bkt", "clone_dual", "clone_sq", "clone_histo", "clone_tune" };
 
+  private void abreDocumento(int pedido) {
+    try {
+      Intent i = new Intent(pedido == EXPORTAR ? Intent.ACTION_CREATE_DOCUMENT : Intent.ACTION_OPEN_DOCUMENT)
+          .addCategory(Intent.CATEGORY_OPENABLE).setType(pedido == EXPORTAR ? "text/plain" : "*/*");
+      if (pedido == EXPORTAR) i.putExtra(Intent.EXTRA_TITLE, "camera-ultra-ajustes.txt");
+      startActivityForResult(i, pedido);
+    } catch (Throwable t) {
+      avisa("Não deu para abrir os arquivos");
+      Log.i("CloneFix", "ajustes: copia " + t);
+      if (soCopia) finish();
+    }
+  }
+
   private void acao(String titulo, String resumo, final int pedido) {
     LinearLayout r = linha(titulo, resumo, seta());
     r.setContentDescription(titulo);
     r.setOnClickListener(new View.OnClickListener() {
-      @Override public void onClick(View x) {
-        try {
-          Intent i = new Intent(pedido == EXPORTAR ? Intent.ACTION_CREATE_DOCUMENT : Intent.ACTION_OPEN_DOCUMENT)
-              .addCategory(Intent.CATEGORY_OPENABLE).setType(pedido == EXPORTAR ? "text/plain" : "*/*");
-          if (pedido == EXPORTAR) i.putExtra(Intent.EXTRA_TITLE, "camera-ultra-ajustes.txt");
-          startActivityForResult(i, pedido);
-        } catch (Throwable t) { avisa("Não deu para abrir os arquivos"); Log.i("CloneFix", "ajustes: copia " + t); }
-      }
+      @Override public void onClick(View x) { abreDocumento(pedido); }
     });
     poe(r);
   }
@@ -659,7 +676,10 @@ public class Ajustes extends Activity {
   protected void onActivityResult(int pedido, int resposta, Intent dados) {
     super.onActivityResult(pedido, resposta, dados);
     android.content.SharedPreferences p = Fx.prefs();
-    if (resposta != RESULT_OK || dados == null || dados.getData() == null || p == null) return;
+    if (resposta != RESULT_OK || dados == null || dados.getData() == null || p == null) {
+      if (soCopia) finish();
+      return;
+    }
     try {
       if (pedido == EXPORTAR) {
         try (java.io.OutputStream o = getContentResolver().openOutputStream(dados.getData(), "wt")) {
@@ -669,6 +689,7 @@ public class Ajustes extends Activity {
           o.write(AjustesArquivo.escreve(AjustesArquivo.junta(partes)).getBytes("UTF-8"));
         }
         avisa("Ajustes exportados");
+        if (soCopia) finish();
       } else if (pedido == RESTAURAR) {
         java.io.ByteArrayOutputStream b = new java.io.ByteArrayOutputStream();
         try (java.io.InputStream i = getContentResolver().openInputStream(dados.getData())) {
@@ -676,17 +697,31 @@ public class Ajustes extends Activity {
           for (int n; (n = i.read(pedaco)) > 0 && b.size() < 1 << 20;) b.write(pedaco, 0, n);
         }
         final java.util.Map<String, Object> novos = AjustesArquivo.le(b.toString("UTF-8"));
-        if (novos == null || novos.isEmpty()) { avisa("Este não é um arquivo de ajustes da câmera"); return; }
+        if (novos == null || novos.isEmpty()) {
+          avisa("Este não é um arquivo de ajustes da câmera");
+          if (soCopia) finish();
+          return;
+        }
         final java.util.Map<String, java.util.Map<String, Object>> partes = AjustesArquivo.separa(novos);
         int quantos = 0;
         for (java.util.Map<String, Object> parte : partes.values()) quantos += parte.size();
-        new AlertDialog.Builder(this).setTitle("Importar ajustes")
+        AlertDialog dlg = new AlertDialog.Builder(this).setTitle("Importar ajustes")
             .setMessage("Trocar os ajustes atuais pelos " + quantos + " do arquivo? A câmera fecha para aplicar.")
             .setPositiveButton("Importar", new DialogInterface.OnClickListener() {
               @Override public void onClick(DialogInterface d, int w) { restaurar(partes); }
-            }).setNegativeButton("Cancelar", null).show();
+            }).setNegativeButton("Cancelar", new DialogInterface.OnClickListener() {
+              @Override public void onClick(DialogInterface d, int w) { if (soCopia) finish(); }
+            }).create();
+        dlg.setOnCancelListener(new DialogInterface.OnCancelListener() {
+          @Override public void onCancel(DialogInterface d) { if (soCopia) finish(); }
+        });
+        dlg.show();
       }
-    } catch (Throwable t) { avisa("Não deu certo"); Log.i("CloneFix", "ajustes: copia " + t); }
+    } catch (Throwable t) {
+      avisa("Não deu certo");
+      Log.i("CloneFix", "ajustes: copia " + t);
+      if (soCopia) finish();
+    }
   }
 
   @SuppressWarnings("unchecked")
@@ -901,7 +936,7 @@ public class Ajustes extends Activity {
 
   /** Lista guardada nas preferencias do app (nao existe no Assistant). Vai como TEXTO, que e como a Samsung regrava. */
   /** bps que o app usaria na resolucao de video traseira escolhida (tabela dele, d9.k0); 0 = desconhecido. */
-  private long taxaDaResolucao(boolean alta) {
+  static long taxaDaResolucao(boolean alta) {
     try {
       Integer id = Fx.ajusteApp("BACK_CAMCORDER_RESOLUTION");
       if (id == null) return 0;
@@ -955,7 +990,7 @@ public class Ajustes extends Activity {
   }
 
   /** Quem tinha ligado a chave antiga "Lentes em mm" passa a ter "Milímetros" na lista nova. */
-  private void rotuloZoomAntigo() {
+  static void rotuloZoomAntigo() {
     android.content.SharedPreferences p = Fx.prefs();
     if (p != null && !p.contains("clone_zoom_rotulo") && Pref.ligado(p, "clone_zoom_mm", false))
       p.edit().putString("clone_zoom_rotulo", "2").apply();

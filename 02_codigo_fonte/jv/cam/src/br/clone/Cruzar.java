@@ -33,7 +33,7 @@ public final class Cruzar {
   private static ImageView veu;
   private static final Bitmap[] copias = new Bitmap[3];         // a que esta na tela e a ultima pronta nao recebem copia
   private static final float[] copiaZef = new float[3];
-  private static Bitmap foto, vivo;
+  private static Bitmap foto, vivo, radialBmp;
   private static final int[] cinzaA = new int[LP * AP];
   private static volatile float zef;                            // zoom do ultimo quadro (focal equivalente em mm)
   private static volatile String lente;                         // lente fisica do ultimo quadro
@@ -93,7 +93,7 @@ public final class Cruzar {
 
   /** Comeca a acompanhar a previa ate a lente trocar. */
   private static void abrir(boolean entrando) {
-    final int ms = (int) Fx.prop("debug.clone.crossfade", 130f);
+    final int ms = (int) Fx.prop("debug.clone.crossfade", 110f);
     Activity a = Fx.atividade();
     if (ms <= 0 || a == null || !Fx.traseira() || !a.hasWindowFocus() || zef <= 0f || lente == null) return;
     // so na Foto e no Noturno: no Video o efeito nao entra no arquivo e a copia a cada quadro pesa na gravacao
@@ -235,12 +235,47 @@ public final class Cruzar {
   /** IDs fisicos da traseira do S25 Ultra na ordem de ZoomCalc.lente. */
   private static int indice(String id) { return "2".equals(id) ? 0 : "5".equals(id) ? 1 : "6".equals(id) ? 2 : "7".equals(id) ? 3 : -1; }
 
+  /** Aviso 71 (fix222): leve desfoque radial (4 passos concentricos) na troca de lente para disfarcar o engasgo.
+   *  debug.clone.desfoqueradial=0 desliga (padrao 1; 2..4 aumenta a forca). */
+  private static Bitmap desfoqueRadial(Bitmap src, float forca) {
+    try {
+      if (src == null || src.isRecycled()) return src;
+      int w = src.getWidth(), h = src.getHeight();
+      if (w < 8 || h < 8) return src;
+      if (radialBmp == null || radialBmp.getWidth() != w || radialBmp.getHeight() != h) {
+        radialBmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+      }
+      android.graphics.Canvas c = new android.graphics.Canvas(radialBmp);
+      android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG);
+      c.drawBitmap(src, 0f, 0f, null);
+      float passo = (entra ? 0.014f : -0.012f) * Math.max(0.4f, Math.min(3f, forca));
+      int[] alphas = { 105, 75, 50, 32 };
+      android.graphics.Matrix mx = new android.graphics.Matrix();
+      float cx = w / 2f, cy = h / 2f;
+      for (int i = 0; i < alphas.length; i++) {
+        float sc = 1f + passo * (i + 1);
+        mx.reset();
+        mx.postTranslate(-cx, -cy);
+        mx.postScale(sc, sc);
+        mx.postTranslate(cx, cy);
+        p.setAlpha(alphas[i]);
+        c.drawBitmap(src, mx, p);
+      }
+      return radialBmp;
+    } catch (Throwable t) { return src; }
+  }
+
   /** O veu some acompanhando o zoom; se o alinhamento chegar, ele desliza ate a correcao em 50 ms. */
   private static void sumir() {
     if (sumico != null) sumico.cancel();
     if (veu == null) return;
     final int g = rodada;
     alvoK = 1f; alvoU = 0f; alvoV = 0f; alvoDesde = 0;
+    final float radForca = Fx.prop("debug.clone.desfoqueradial", 1f);
+    if (radForca > 0f && foto != null) {
+      Bitmap rad = desfoqueRadial(foto, radForca);
+      if (rad != null) veu.setImageBitmap(rad);
+    }
     sumico = ValueAnimator.ofFloat(0f, 1f);
     sumico.setDuration(dura);
     sumico.setInterpolator(new android.view.animation.LinearInterpolator());
@@ -249,6 +284,10 @@ public final class Cruzar {
         float t = (Float) a.getAnimatedValue();
         float c = alvoDesde == 0 ? 0f : Math.min(1f, (SystemClock.uptimeMillis() - alvoDesde) / 50f);
         aplicar(ampliacao() * (1f + (alvoK - 1f) * c), alvoU * c, alvoV * c, 1f - t * t);   // opaco no comeco, some no fim
+        if (radForca > 0f && android.os.Build.VERSION.SDK_INT >= 31 && veu != null) {
+          float r = (float) (Math.sin(t * Math.PI) * 5.0 * Math.max(0.4f, Math.min(3f, radForca)));
+          veu.setRenderEffect(r > 0.5f ? android.graphics.RenderEffect.createBlurEffect(r, r, android.graphics.Shader.TileMode.CLAMP) : null);
+        }
       }
     });
     sumico.addListener(new AnimatorListenerAdapter() {
@@ -257,7 +296,7 @@ public final class Cruzar {
       @Override public void onAnimationEnd(Animator a) {
         if (cancelado) return;
         if (g == rodada) esconder();
-        else if (!naTela) { veu.setVisibility(View.GONE); veu.setImageBitmap(null); foto = null; }   // janela nova ainda sem imagem
+        else if (!naTela) { veu.setVisibility(View.GONE); veu.setImageBitmap(null); if (android.os.Build.VERSION.SDK_INT >= 31) veu.setRenderEffect(null); foto = null; }   // janela nova ainda sem imagem
       }
     });
     veu.setVisibility(View.VISIBLE);
@@ -266,7 +305,11 @@ public final class Cruzar {
 
   private static void esconder() {
     janela = false; casando = false; naTela = false;
-    if (veu != null) { veu.setVisibility(View.GONE); veu.setImageBitmap(null); }
+    if (veu != null) {
+      if (android.os.Build.VERSION.SDK_INT >= 31) veu.setRenderEffect(null);
+      veu.setVisibility(View.GONE);
+      veu.setImageBitmap(null);
+    }
     foto = null;
   }
 

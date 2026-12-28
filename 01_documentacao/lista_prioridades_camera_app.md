@@ -18,9 +18,56 @@ Versões anteriores: `lista_prioridades_camera_app.antes_consolidada.md` e `list
 
 ## 0. Em andamento
 
+- [ ] **Pendências dos testes do Ique (28/12, testes de 27→28/12 na fix213) — organizadas por modo:**
+  - **Gravação Simultânea:**
+    - [ ] Seletor de lentes: evitar cartões congelados/sem imagem. Ideia do Ique: manter as 3 traseiras atualizando mais rápido e intercalar a frontal entre os quadros. *(Nota técnica: o limite de 3 fluxos do ISP/HAL é por sessão aberta, não por quadro, então intercalar 3 traseiras + frontal quadro a quadro não funciona sem reabrir sessão; avaliar alternativa dentro dos 3 fluxos simultâneos — ex.: 2 traseiras [0,6× cobrindo recortes de 1×/3×/5× + outra] + frontal, ou abrir a frontal no 3º slot enquanto só 2 traseiras estiverem ativas.)*
+    - [~] *(fix215, compilada)* Seletor de lentes: quando nenhuma lente está selecionada, o texto ainda pede para escolher "2 lentes" (corrigido para "Escolha 2 ou 3 lentes"; falta conferir no aparelho).
+    - [~] *(fix215, compilada)* Cópia em pé ⇄ deitada ("cópia da esquerda"): reforçar a máscara/grade guia de enquadramento em cima da lente que será cortada (`Guias.java`, máscara preta ~80%, `debug.clone.vhmascara`; falta conferir no aparelho).
+    - [x] *(fix217, conferido no aparelho 28/12)* Padronizar o menu **Formato** da Simultânea igual ao do Vídeo (`noFormato` + `FormatoBotao` + `CAMCORDER_DUAL_RECORDING_RESOLUTION`; toggle HDR/SDR/LOG removido da barra superior, `Cor` dentro do painel).
+    - [x] *(fix217/224, conferido no aparelho 28/12)* Ao ativar **LOG** na Simultânea antes de abrir o seletor de lentes, as **3 lentes** continuam disponíveis e selecionáveis (`formato: cor LOG hdr=true log=true` + seletor mostrando `0,6x + 5x + 1x`, `1ª/2ª/3ª`, 0 quedas; na fix213 o bloqueio ocorria na Captura Dupla do Vídeo ou com Frontal ativa).
+  - **Modo Macro:**
+    - [x] *(fix221, conferido no aparelho 28/12)* Botões de zoom `2.5x`/`3x` ocultos no Macro e substituídos pela régua contínua `− [===o===] +` de `2,0×` a `4,0×` (valor amarelo só enquanto arrasta; `Macro.java`, `debug.clone.macroregua=0` volta; junta com aviso 49).
+    - [x] *(fix219/220/221, conferido no aparelho 28/12)* Legenda do modo na barra inferior corrigida para `< MACRO` (em amarelo, aviso 57; `o9/n.smali` + `Fx.modoTituloCmd`) e botão `<` (`Voltar`) saindo limpo para `FOTO` (`o9/h.smali` + `Fx.voltarMacro`).
+    - [x] *(fix215/216, conferido no aparelho 28/12)* Ocultar/desabilitar o botão de virar para a câmera frontal dentro do modo Macro (`Macro.java`, `debug.clone.macrofrente`; oculto no Macro e restaurado ao sair).
+    - [x] *(fix215/216, conferido no aparelho 28/12)* Estando na câmera frontal (Foto ou Vídeo), ao abrir o `MAIS`, o modo `MACRO` continua visível e abre direto na traseira (`cam=2`, `foco=20.0`, `zoom 2500`).
+    - [x] *(fix215/216, conferido no aparelho 28/12)* Removida a mensagem toast desnecessária ao entrar/rolar para o modo Macro (`Fx.java`).
+  - **Modo Vídeo:**
+    - [x] *(fix215/216, conferido no aparelho 28/12)* Ao entrar no Vídeo, `EXPOSURE_VALUE_MENU` removido na lista e na barra em `modo 1` (`Fx.java`, sem `±` de EV na barra superior).
+    - [~] *(fix224, crash corrigido no aparelho 28/12)* Na barra Pro do Vídeo, velocidades de obturador mais lentas que `1/30` (até `1/2 s`, `debug.clone.slowshutter=0` volta) liberadas **apenas em modo manual** (`Fx.proVideoLista`, `je/e.smali`, `ProSliderContainerView.smali`, 0 quedas no índice 20 `1/30`; falta só testar arrastar até `1/8–1/2 s` e gravar).
+    - [x] *(fix217/223, conferido no aparelho 28/12)* Na traseira, o botão **TOM** (`Tom da cor`) liberado em `semDim` contra HDR/resolução (`debug.clone.videotomdim=0` volta; conferido abrindo painel `Matiz` na traseira em 4K HDR sem queda).
+    - [x] *(fix217, conferido no aparelho 28/12)* Captura dupla (`DUAL_RECORDING_IN_VIDEO_MODE_MENU`) removida da barra superior do Vídeo (`debug.clone.videodupla=1` volta; fica só na Gravação Simultânea dedicada, eliminando também o retorno do toggle HDR/SDR/LOG na barra).
+    - [x] *(fix217/224, conferido no aparelho 28/12)* Ao ativar **LOG**, o menu **LUT** (`PREVIEW_LUT_MENU`) sai da barra superior e aparece na linha `Cor` dentro do menu Formato (`debug.clone.lutformato=0` volta; conferido no S25 Ultra: `LOG=[963,855][1171,975]`, `LUT=[1179,855][1387,975]`).
+    - [x] *(fix215/224, conferido no aparelho 28/12)* **Pico de foco** no foco manual do Vídeo liberado igual ao Foto (`Fx.picoPossivel`/`pico` em `appMode == 1`; confirmado `monitor: na tela, previa 2560x1440` ao mover foco manual).
+    - [ ] Terminar de mover os controles restantes do **Vídeo Pro** para o modo **Vídeo**.
+  - **Modo Foto:**
+    - [x] *(fix215/216/219, conferido no aparelho 28/12)* Ao sair do Vídeo em `23 mm` e voltar ao Foto, distância focal traseira restaurada (`ZOOM_VALUE=1500`) e botão `1x` com Fusion Cam sincronizado (`zoom_button_text='1.5'`; `Fx.java`, `debug.clone.focalsep`).
+    - [x] *(fix218/220, conferido no aparelho 28/12)* Exposições longas no Foto: timer flutuante (`TimerExp.java`, `Expondo X,X s / Y s` + barra amarela, `debug.clone.timerexp`; confirmado `timerexp: iniciado 30000 ms` no logcat).
+    - [x] *(fix223, EXIF real conferido no aparelho 28/12)* Exposições longas no Foto **sem RAW**: ao passar de `1 s` na traseira, reabre em sessão padrão (`Caps.plain = true`, `Caps.halPro = 0`), prévia fluida (`66 ms`) sem espera ZSL e retorno automático à sessão normal em `≤ 1 s`/Auto (`Fx.java`, `Caps.smali`, `debug.clone.longasemraw=0` volta). **Medido em `20261228_HORA.heic` (sem RAW): `EXIF ExposureTime = 800/100 (8,0000 s)`, `ISO = 14`, `timerexp: iniciado 8000 ms`, 0 quedas.**
+    - [~] *(fix220, conferido no aparelho 28/12)* **ISO manual** no Foto: seletor liberado até `8000` com e sem RAW (`IsoDial.java`, `iso: teto 8000`, `debug.clone.iso8000=0` volta). **Limite do HAL medido:** `CONTROL_POST_RAW_SENSITIVITY_BOOST_RANGE` é `[100, 100]` na câmera `0`, mantendo o EXIF real em manual AE no teto do sensor (`6400` sem RAW / `3200` com RAW).
+    - [x] *(fix219, conferido no aparelho 28/12)* Menu **TOM** do modo Pro portado para o modo Foto (`BACK/FRONT_PHOTO_MANUAL_COLOR_TUNE_MENU`, `vc/j.smali` + `Fx.java`, `debug.clone.fototom=0` volta; painel Contraste/Realces/Sombras/Saturação conferido aberto sem queda).
+  - **Modo Noturno:**
+    - [~] *(fix220/221, instalado)* Câmera frontal liberada para opção `Máximo` nos desvios de `qd/f.smali` (`Fx.noiteMaxFrente`, `debug.clone.noitemaxfrente=0` volta; falta confirmar visualmente em cena escura na frontal).
+    - [~] *(fix220/221, instalado)* Criado seletor próprio `NoiteSeletor.java` (pílula segmentada de 1 toque `[ Auto | Máx ]` em vidro escuro + amarelo, `NightSelectTimeIndicator.smali`, `debug.clone.noitesel=0` volta; falta confirmar clique no escuro).
+    - [x] *(fix218, conferido no aparelho 28/12)* Barra inferior removida e tudo movido para a barra superior (`Fx.semBarraBaixo` em modo 18, `debug.clone.semrodape=0` volta).
+  - **Modo Timelapse:**
+    - [x] *(fix219, conferido no aparelho 28/12)* Menu de **Formato e resolução** padronizado igual ao modo Vídeo (`tlMenuPainel` + `painelSimul` + `noFormato` + `FormatoBotao`, `debug.clone.tlformato=0` volta; painel `Formato do vídeo` com `Tamanho` + `Cor` `SDR/HDR/LOG` conferido).
+    - [x] *(fix219, conferido no aparelho 28/12)* **Seletor de lentes** padronizado igual ao modo Vídeo (`cd/a.smali` + `Fx.zoomCategoria` `HYPER_LAPSE → LEVEL` + Fusion Cam, `debug.clone.zoompadrao=0` volta; botões `.6 / 1 / 2 / 3 / 5` conferidos).
+  - **Modo Panorâmica:**
+    - [~] *(fix221/222, medido no aparelho 28/12)* Estabilização da captura (`Fx.panoStabCaps` / `panoFrontAe`, `debug.clone.panoeis=0` volta): `PREVIEW_STABILIZATION` (`eis=2`) aplicado na traseira (`cam=0/2`); na frontal (`cam=1`) Camera2 reporta `eis=0 ois=0` — investigar EIS por software na frontal.
+    - [~] *(fix218, compilado/instalado)* Exposição automática contínua liberada durante a captura (`Fx.panoFrontAe` libera `CONTROL_AE_LOCK` quando o usuário não travou manualmente; `debug.clone.panoae=0` volta; falta testar varredura real).
+    - [x] *(fix219, conferido no aparelho 28/12)* **Seletor de lentes** padronizado igual ao do modo Vídeo (`cd/a.smali` + `Fx.zoomCategoria` `LENS → LENS_AND_LEVEL`, `ZoomLensListView: initializeButtonListBackground` + 5 lentes conferidas).
+    - [x] *(fix218, conferido no aparelho 28/12)* Barra inferior removida e tudo movido para a barra superior (`Fx.semBarraBaixo` em modo 5).
+    - [x] *(fix218, conferido no aparelho 28/12)* Guias de enquadramento e botão de guias (`CLONE_GRADE_MENU`) removidos da Panorâmica (`Guias.java` + `Fx.java`, `debug.clone.panograde=1` volta; grade nativa restaurada ao sair).
+    - [x] *(fix218, conferido no aparelho 28/12)* Opção de **lanterna** (`BACK_TORCH_MENU`) adicionada na barra superior com estado independente `pano_lanterna` (`Fx.java`).
+
+- [~] **Animações — anotações do Ique (27/12 à noite).**
+  - [~] *(fix225, instalada; falta conferir no aparelho)* **A1. Engasgo na câmera ao passar pelos traços brancos grossos da roda de zoom**, em todos os níveis (`y9/g.d(int)` fazia interpolação linear por trechos entre nós do `SparseIntArray`, gerando degrau de velocidade em cada traço grosso; trocado para interpolação geométrica `ZoomCalc.trilho` / `Fx.rodaTrilho`, `debug.clone.zoomgeo=0` volta ao linear; `ZoomCalcTest` `19/19 ok`).
+
 - [~] **56 (engasgo 0,6x -> 5x), medido na fix202:** pular direto não traz a 5x antes (~1,45 s do toque nos dois; o HAL passa pela 1x
   de qualquer jeito, é o sensor ligando). Paradas <= 83 ms. Resta só esconder a troca (crossfade já existe; o passo 0,6x->1x às vezes sai "sem casar").
-- [ ] **Zoom (avisos 68, 69 e dono na frente, 27/12 ~20h):** barra sem os atalhos 30x/100x ao lado da 5x; roda (semicírculo) sem "X", sem fundo, fechando ao soltar; sem os "níveis" (números) durante a roda — falta o dono dizer em que momento aparecem. Arquivos `Fx.java`, `ZoomView.smali`, `ZoomLensListView.smali`; chaves `debug.clone.rodafundo`, `rodafecha`, `barraextra`. Em andamento (fix211).
+- [x] **Aviso 70 (fix214/216, conferida no aparelho em 28/12):** uma tela só de ajustes: "Mais ajustes" unido às Configurações nativas (`sc/p1`) por tema, sem linha separada (`umatela: pronta (88 itens, 59 chaves do provider)`, `Mais ajustes` ausente, 0 quedas). Arquivos: `UmaTela.java`, `Ajustes.java`, `sc/p1.smali`, stubs `androidx/preference/*`; backups `.antes_fix214`; chave de volta `debug.clone.umatela=0`. Antes de desinstalar o Assistant ainda falta conferir no aparelho a fix165 ("Indicadores na barra" e "Predefinições do Pro").
+- [x] **Aviso 71 (fix222, conferido no aparelho 28/12):** leve desfoque radial (4 passos concêntricos + `RenderEffect` leve em ~110 ms) na transição entre lentes em `Cruzar.java` (`debug.clone.desfoqueradial=0` volta); trocas `0,6x → 1x → 3x → 5x → 1x` conferidas sem queda; o modo criativo Zoom Burst fica com baixa prioridade (§17).
+- [~] **Zoom (avisos 68, 69 e dono na frente, 27/12):** feito e conferido na fix213: barra sem 30x/100x ao lado da 5x; roda sem "X", sem fundo, fechando ao soltar (chaves `debug.clone.rodafundo`, `rodafecha`, `barraextra`). **Falta:** tirar os "níveis" (números) que o dono vê durante a roda — nos testes (arraste nos botões, Foto, traseira) não aparece número; perguntar em que momento aparecem.
 - [ ] Aviso 67 (complementa o 64): Noturno que se revela ao vivo durante a contagem; referência em vídeo enviada pelo dono (ver `aviso_app_67.txt`).
 - [x] **Vibrações (dono, 27/12 19h53, na frente):** botão geral para desligar todas as vibrações do app e um por tipo
   (troca de lente, roda de zoom, barras Pro, disparo/gravação, avisos e o que mais o app vibrar), em Mais ajustes. Chave `debug.clone.vibra` (fix207/208). Compilada; falta instalar a fix208 e conferir no aparelho (vibração em `dumpsys vibrator_manager`, seção em Mais ajustes).
@@ -32,16 +79,14 @@ Versões anteriores: `lista_prioridades_camera_app.antes_consolidada.md` e `list
   de baixo para os modos e controles Pro.
 - [ ] **Avisos 62 a 64 (dono, 27/12 19h34-19h36), não iniciados:**
   - [x] 62: lente ativa na barra de zoom um pouco maior, com animação (fix210, `debug.clone.lentemaior`, 1,12; a fix202 tinha mexido numa barra escondida). Conferido na tela 27/12.
-  - [ ] 63 (aprovados os cinco): vibração leve (CLOCK_TICK) em lentes/roda/barra Pro/nível; barra superior com gaveta recolhível;
-    quadrado de foco com pulso, sol que some em ~2 s, selo AE/AF; nível que encaixa em 0°; pulso no disparo e piscada da prévia.
-  - [ ] 64: noturno automático de volta no modo Foto (ícone de lua com os segundos, usando o motor empilhado).
+  - [~] *(em andamento fix225: `Pulso.java`, `Fx.java`, `debug.clone.pulso` / `debug.clone.haptica`)* 63 (aprovados os cinco): vibração leve (`CLOCK_TICK`) em lentes (fix210) e barra Pro (fix225); pulso no botão de disparo (~120 ms) + piscada rápida da prévia (~60 ms) ao fotografar (fix225); falta gaveta recolhível da barra superior, sol com auto-ocultar ~2 s / selo AE-AF, e encaixe do nível em 0°.
+  - [~] *(em andamento fix225: `Fx.java`, `UmaTela.java`, `Ajustes.java`, `debug.clone.lua` / `clone_lua`)* 64: noturno automático de volta no modo Foto (ícone de lua com os segundos, usando o motor empilhado; configurável em Fotos > Noturno automático no Foto, padrão ligado).
 - [ ] **Avisos 60 e 61 (dono, 27/12 19h27-19h28):**
   - [x] 60: seletor da Simultânea em LISTA ÚNICA (0,6×, 1×, 3×, 5×, Frontal) com selos 1/2/3 na ordem do toque, cartões subindo com
     animação, frontal some com duas traseiras, tocar de novo desmarca. `SimulSeletor.java`, chave `debug.clone.sellista` (fix200/201, conferido em pé; deitado falta ver).
   - [ ] 61: suavizar as animações da interface (painéis, cartões, menus rápidos), 150-250 ms.
 - [ ] **Avisos 57 a 59 (dono, 27/12 19h17-19h25):**
-  - [~] 57: destacar em amarelo (#FFD500) o modo ativo na barra de baixo (FOTO, VÍDEO, NOTURNO...). fix199 feita na barra FOTO/VÍDEO/MAIS; falta o título "< NOTURNO" dos modos:
-    `ShootingModeListView.smali`, `Fx.java`, chave `debug.clone.modoamarelo`.
+  - [x] 57: destacar em amarelo (#FFD500) o modo ativo na barra de baixo (FOTO, VÍDEO, MAIS na fix199; título `< NOTURNO` / `< MACRO` / submodos em `o9/n.smali` + `Fx.tituloModo` na fix219, chave `debug.clone.modoamarelo`).
   - [ ] 58: permitir pôr Vídeo à esquerda de Foto (Ícones e modos).
     - Olhado (27/12): a ordem dos modos não está nas preferências simples (`pref_*`); falta achar o gerenciador da lista de modos.
   - [x] 59: seletor da Simultânea esconde (não apaga) as lentes indisponíveis, com animação curta. `SimulSeletor.java`, chave
@@ -49,7 +94,7 @@ Versões anteriores: `lista_prioridades_camera_app.antes_consolidada.md` e `list
 - [ ] **Avisos 54 a 56 (dono, 27/12 19h13-19h17), não iniciados:**
   - [ ] 54: menus ilegíveis (grades na barra do Foto); "Mais ajustes" (`Ajustes.java`) com texto cinza que parece desativado (fix197); juntar tudo
     numa tela só de ajustes nas Configurações.
-  - [ ] 55: Macro com nitidez progressiva de 2,5× a 4× (prévia e foto); vídeo rápido no Macro (4:3 1080p) segurando o disparo, com trava.
+  - [~] *(em andamento fix225: `Fx.java`, `debug.clone.macronitidez`)* 55: Macro com nitidez progressiva de 2,5× a 4× na foto (`zoomReforco` em `Fx.java`, sem halo); falta vídeo rápido no Macro (4:3 1080p) segurando o disparo.
   - [ ] 56: ainda há engasgo grande de 0,6× direto para 5× pelo botão: medir no logcat toque, início do Cruzar e 1º quadro da física 7.
     Medido em 27/12 (gravação da tela, 2 rodadas): a prévia para ~120 ms na troca 0,6×→1× e a 5× só assume ~1 s depois (o botão
     faz uma rampa que passa pela 1×; log do Cruzar: "5->7 casado em 963 ms"). Ideia: no toque do botão, ir direto ao zoom final.

@@ -402,7 +402,7 @@ final class SimulSeletor {
             baixo.addView(cartao[i], lp);
           }
         }
-        sub.setText(sel.size() < 2 ? "Escolha duas lentes" : texto.toString());
+        sub.setText(sel.size() < 2 ? (tres ? "Escolha 2 ou 3 lentes" : "Escolha duas lentes") : texto.toString());
         rotulos[1].setText(baixo.getChildCount() > 0 ? "Toque para escolher" : "Toque numa em uso para tirá-la");
         pronto.setAlpha(sel.size() < 2 ? 0.35f : 1f);
         // cada cartao parte de onde estava (deslize); o que reaparece surge aos poucos

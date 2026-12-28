@@ -47,4 +47,13 @@ final class ZoomCalc {
     if (de <= 0 || para <= 0) return 250;
     return (int) Math.min(700.0, 250 + 200 * Math.abs(Math.log((double) para / de)));
   }
+
+  /** Interpolacao entre duas marcas grossas da roda de zoom: geometrica (sem degrau de velocidade ao cruzar cada traco)
+   *  quando geo=true, ou linear original quando geo=false. Crava exatamente z0 em pos=0 e z1 em pos=span. */
+  static int trilho(int pos, int span, int z0, int z1, boolean geo) {
+    if (span <= 0 || pos <= 0) return z0;
+    if (pos >= span) return z1;
+    if (geo && z0 > 0 && z1 > 0) return rampa((float) pos / (float) span, z0, z1);
+    return z0 + (int) ((long) pos * (z1 - z0) / span);
+  }
 }

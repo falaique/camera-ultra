@@ -9,10 +9,18 @@ import java.util.List;
 public final class IsoDial {
   private IsoDial() {}
 
-  /** Topo do ISO manual. sensor = teto que o sensor declara. Medido em 24/12: a foto SEM RAW na traseira aceita o
-   *  dobro (pedindo 12800 a foto sai 6400); com RAW, na frontal e nos outros modos vale o teto do sensor. */
+  /** Topo do ISO manual. sensor = teto que o sensor declara.
+   *  fix220: no Foto traseiro (com ou sem RAW), libera ate 8000 (acima do teto nativo usa POST_RAW_SENSITIVITY_BOOST).
+   *  Com debug.clone.iso8000=0 volta ao teto anterior (6400 sem RAW / 3200 com RAW). */
   public static int teto(int sensor, boolean foto, boolean frontal, boolean raw) {
-    return sensor == 3200 && foto && !frontal && !raw ? 6400 : sensor;
+    return teto(sensor, foto, frontal, raw, true);
+  }
+  public static int teto(int sensor, boolean foto, boolean frontal, boolean raw, boolean ate8000) {
+    if (foto && !frontal && sensor >= 3200) {
+      if (ate8000) return 8000;
+      if (sensor == 3200 && !raw) return 6400;
+    }
+    return sensor;
   }
 
   /** Codigo (posicao em iso_value + 1) do maior ISO que nao passa de iso; 0 se nenhum. */

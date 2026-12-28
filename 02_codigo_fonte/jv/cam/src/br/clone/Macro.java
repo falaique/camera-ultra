@@ -23,14 +23,15 @@ public final class Macro {
   private Macro() {}
   private static volatile float foco = -1f;             // dioptrias escolhidas; -1 = o mais perto que a lente faz
   private static volatile boolean lanterna;
-  private static boolean zoomPendente, ajustesPendentes;
+  private static boolean zoomPendente, ajustesPendentes, virandoTraseira, botaoVirarEscondido, barraZoomEscondida;
   private static int zoomAntes, voltarZoom;              // o FOTO recebe de volta o zoom que tinha
   private static View barra;
+  private static java.lang.ref.WeakReference<View> botaoVirarRef, barraZoomRef;
 
-  static void entrou() { zoomAntes = Fx.zoomAtual(); voltarZoom = 0; foco = -1f; lanterna = false; zoomPendente = true; ajustesPendentes = true; }
+  static void entrou() { zoomAntes = Fx.zoomAtual(); voltarZoom = 0; foco = -1f; lanterna = false; zoomPendente = true; ajustesPendentes = true; virandoTraseira = false; }
   static void saiu(int modo) {
     voltarZoom = modo == 0 ? (zoomAntes > 0 ? zoomAntes : 1000) : 0;   // nos outros modos o app ja repoe o zoom
-    lanterna = false; zoomPendente = false; ajustesPendentes = false;
+    lanterna = false; zoomPendente = false; ajustesPendentes = false; virandoTraseira = false;
   }
   static boolean lanterna() { return lanterna && Fx.macro && "0".equals(Fx.camBase()); }
   /** Distancia de foco do pedido, sem passar do limite da lente. */
@@ -79,8 +80,10 @@ public final class Macro {
       return temAtual ? fica : itens;
     } catch (Throwable t) { log("botoes " + t); return itens; }
   }
-  /** Adaptador do menu MAIS (lld/g.onBindViewHolder): o MACRO so aparece na traseira. */
+  /** Adaptador do menu MAIS (lld/g.onBindViewHolder): fix215 mantem o MACRO visivel mesmo na frontal
+   *  (ao entrar, vira automaticamente para a traseira). debug.clone.macrofrente=0 volta a esconder na frontal. */
   public static void item(Object adaptador, Object dono, int pos) {
+    if (Fx.prop("debug.clone.macrofrente", 1f) != 0f) return;
     try {
       Object id = ((java.util.List<?>) adaptador.getClass().getField("d").get(adaptador)).get(pos);
       final View v = (View) dono.getClass().getField("itemView").get(dono);
@@ -96,14 +99,99 @@ public final class Macro {
   /** hd/d.O1: o desfoque em circulo do modo antigo fica desligado. */
   public static boolean semDesfoque() { return Fx.prop("debug.clone.macroblur", 0f) == 0f; }
 
+  /** Esconde o botao de virar camera dentro do Macro e devolve ao sair. */
+  private static void botaoVirar(Activity a, boolean esconder) {
+    if (Fx.prop("debug.clone.macrofrente", 1f) == 0f) return;
+    try {
+      View v = null;
+      if (a != null) {
+        int id = a.getResources().getIdentifier("switch_camera_button", "id", a.getPackageName());
+        if (id != 0) v = a.findViewById(id);
+      }
+      if (v == null && botaoVirarRef != null) v = botaoVirarRef.get();
+      if (v == null) return;
+      if (esconder) {
+        botaoVirarRef = new java.lang.ref.WeakReference<View>(v);
+        if (v.getVisibility() != View.INVISIBLE || v.isEnabled()) {
+          v.setVisibility(View.INVISIBLE);
+          v.setEnabled(false);
+        }
+        botaoVirarEscondido = true;
+      } else if (botaoVirarEscondido) {
+        final View fv = v;
+        fv.post(new Runnable() { public void run() { fv.setVisibility(View.VISIBLE); fv.setEnabled(true); } });
+        botaoVirarEscondido = false;
+      }
+    } catch (Throwable t) { log("virar " + t); }
+  }
+
+  /** Esconde a barra numerica de zoom (2.5x / 3x) dentro do Macro para usar a regua visual (aviso 49 / fix221).
+   *  debug.clone.macroregua=0 devolve os botoes numericos. */
+  private static View acharZoomList(View v) {
+    if (v == null) return null;
+    if ("com.sec.android.app.camera.layer.keyscreen.zoom.lenslist.ZoomLensListView".equals(v.getClass().getName())) return v;
+    if (v instanceof ViewGroup) {
+      ViewGroup g = (ViewGroup) v;
+      for (int i = 0; i < g.getChildCount(); i++) {
+        View r = acharZoomList(g.getChildAt(i));
+        if (r != null) return r;
+      }
+    }
+    return null;
+  }
+  private static void barraZoom(Activity a, boolean esconder) {
+    if (Fx.prop("debug.clone.macroregua", 1f) == 0f) return;
+    try {
+      View v = a != null ? acharZoomList(a.getWindow().getDecorView()) : null;
+      if (v == null && barraZoomRef != null) v = barraZoomRef.get();
+      if (v == null) return;
+      if (esconder) {
+        barraZoomRef = new java.lang.ref.WeakReference<View>(v);
+        if (v.getVisibility() != View.INVISIBLE) v.setVisibility(View.INVISIBLE);
+        barraZoomEscondida = true;
+      } else if (barraZoomEscondida) {
+        final View fv = v;
+        fv.post(new Runnable() { public void run() { fv.setVisibility(View.VISIBLE); } });
+        barraZoomEscondida = false;
+      }
+    } catch (Throwable t) { log("zoomlist " + t); }
+  }
+
   /** Junto com o histograma, a cada pedido de previa remontado (thread principal). */
-  static void conferir(Activity a) {
+  static void conferir(final Activity a) {
     if (!Fx.macro) {
       tirar();
+      botaoVirar(a, false);
+      barraZoom(a, false);
+      virandoTraseira = false;
       if (voltarZoom > 0) { int z = voltarZoom; voltarZoom = 0; voltar(a, z, 10); }
       return;
     }
-    if (!"0".equals(Fx.camBase())) { lanterna = false; tirar(); return; }   // a frontal nao tem macro
+    if (!"0".equals(Fx.camBase())) {
+      lanterna = false;
+      tirar();
+      if (Fx.prop("debug.clone.macrofrente", 1f) != 0f && !virandoTraseira) {
+        virandoTraseira = true;
+        a.getWindow().getDecorView().post(new Runnable() { public void run() {
+          try {
+            if (!Fx.macro || "0".equals(Fx.camBase())) return;
+            int id = a.getResources().getIdentifier("switch_camera_button", "id", a.getPackageName());
+            View v = id == 0 ? null : a.findViewById(id);
+            if (v != null && v.isShown()) {
+              v.setEnabled(true);
+              v.performClick();
+              log("frontal -> virando para traseira");
+            } else {
+              virandoTraseira = false;
+            }
+          } catch (Throwable t) { virandoTraseira = false; log("virar traseira " + t); }
+        } });
+      }
+      return;
+    }
+    virandoTraseira = false;
+    botaoVirar(a, true);
+    barraZoom(a, true);
     pendentes(a);
     if (Fx.prop("debug.clone.macrobarra", 1f) == 0f) { tirar(); return; }
     if (barra == null || barra.getContext() != a || !barra.isAttachedToWindow()) por(a);
@@ -125,6 +213,7 @@ public final class Macro {
     View v = barra;
     barra = null;
     if (v != null && v.getParent() instanceof ViewGroup) ((ViewGroup) v.getParent()).removeView(v);
+    if (!Fx.macro) { botaoVirar(null, false); barraZoom(null, false); }
   }
 
   private static void icone(Activity a, ImageButton b) {
@@ -148,13 +237,17 @@ public final class Macro {
     try {
       final float d = a.getResources().getDisplayMetrics().density;
       final LinearLayout l = new LinearLayout(a);
-      l.setOrientation(LinearLayout.HORIZONTAL);
-      l.setGravity(Gravity.CENTER_VERTICAL);
+      l.setOrientation(LinearLayout.VERTICAL);
+      l.setGravity(Gravity.CENTER_HORIZONTAL);
       GradientDrawable fundo = new GradientDrawable();
-      fundo.setColor(0x99000000);
-      fundo.setCornerRadius(24 * d);
+      fundo.setColor(0xB3101012);
+      fundo.setCornerRadius(22 * d);
       l.setBackground(fundo);
-      l.setPadding((int) (4 * d), (int) (2 * d), (int) (14 * d), (int) (2 * d));
+      l.setPadding((int) (8 * d), (int) (4 * d), (int) (14 * d), (int) (4 * d));
+
+      LinearLayout linhaFoco = new LinearLayout(a);
+      linhaFoco.setOrientation(LinearLayout.HORIZONTAL);
+      linhaFoco.setGravity(Gravity.CENTER_VERTICAL);
       final ImageButton b = new ImageButton(a);
       b.setBackground(null);
       b.setPadding(0, 0, 0, 0);                 // o estilo do ImageButton deixava o desenho minusculo
@@ -166,10 +259,10 @@ public final class Macro {
         log("lanterna=" + lanterna);
         Fx.macroRefaz(a, false);
       } });
-      l.addView(b, new LinearLayout.LayoutParams((int) (40 * d), (int) (40 * d)));
+      linhaFoco.addView(b, new LinearLayout.LayoutParams((int) (40 * d), (int) (40 * d)));
       TextView perto = rotulo(a, "Foco perto");
       perto.setPadding((int) (6 * d), 0, 0, 0);
-      l.addView(perto);
+      linhaFoco.addView(perto);
       SeekBar s = new SeekBar(a);
       s.setMax(1000);
       s.setProgress(foco < 0f ? 0 : Math.round(1000f - 1000f * Math.min(1f, foco / Fx.minFoco())));
@@ -186,8 +279,61 @@ public final class Macro {
         public void onStartTrackingTouch(SeekBar x) { }
         public void onStopTrackingTouch(SeekBar x) { log("foco=" + foco + " dioptrias"); }
       });
-      l.addView(s, new LinearLayout.LayoutParams((int) (170 * d), LinearLayout.LayoutParams.WRAP_CONTENT));
-      l.addView(rotulo(a, "∞"));
+      linhaFoco.addView(s, new LinearLayout.LayoutParams((int) (170 * d), LinearLayout.LayoutParams.WRAP_CONTENT));
+      linhaFoco.addView(rotulo(a, "\u221E"));
+      l.addView(linhaFoco);
+
+      // Aviso 49 + 28/12 (fix221): regua continua de zoom do Macro (- [===o===] + de 2x a 4x, valor so enquanto arrasta)
+      if (Fx.prop("debug.clone.macroregua", 1f) != 0f) {
+        LinearLayout linhaZoom = new LinearLayout(a);
+        linhaZoom.setOrientation(LinearLayout.HORIZONTAL);
+        linhaZoom.setGravity(Gravity.CENTER_VERTICAL);
+        linhaZoom.setPadding((int) (6 * d), (int) (2 * d), 0, (int) (2 * d));
+        TextView menos = rotulo(a, "\u2212");
+        menos.setTextSize(18f);
+        menos.setPadding((int) (6 * d), 0, (int) (6 * d), 0);
+        linhaZoom.addView(menos);
+        final int zMin = Math.round(Fx.prop("debug.clone.macromin", 2f) * 1000);
+        final int zMax = 4000;
+        int zIni = Math.max(zMin, Math.min(zMax, Math.round(Fx.prop("debug.clone.macrozoom", 2.5f) * 1000)));
+        final TextView badge = rotulo(a, "");
+        badge.setTextColor(0xFFFFD500);
+        badge.setTextSize(12.5f);
+        badge.setVisibility(View.INVISIBLE);
+        badge.setMinWidth((int) (36 * d));
+        badge.setGravity(Gravity.CENTER);
+        SeekBar sz = new SeekBar(a);
+        sz.setMax(Math.max(100, zMax - zMin));
+        sz.setProgress(zIni - zMin);
+        sz.setProgressTintList(ColorStateList.valueOf(0xFFFFD500));
+        sz.setThumbTintList(ColorStateList.valueOf(0xFFFFD500));
+        sz.setProgressBackgroundTintList(ColorStateList.valueOf(0x55FFFFFF));
+        sz.setContentDescription("Zoom Macro");
+        sz.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+          public void onProgressChanged(SeekBar x, int passo, boolean pessoa) {
+            if (!pessoa) return;
+            int z = zMin + passo;
+            badge.setText(String.format(java.util.Locale.forLanguageTag("pt-BR"), "%.1f\u00D7", z / 1000f));
+            Fx.zoomPara(a, z);
+          }
+          public void onStartTrackingTouch(SeekBar x) {
+            int z = zMin + x.getProgress();
+            badge.setText(String.format(java.util.Locale.forLanguageTag("pt-BR"), "%.1f\u00D7", z / 1000f));
+            badge.setVisibility(View.VISIBLE);
+          }
+          public void onStopTrackingTouch(SeekBar x) {
+            badge.setVisibility(View.INVISIBLE);
+            log("zoom regua=" + (zMin + x.getProgress()));
+          }
+        });
+        linhaZoom.addView(sz, new LinearLayout.LayoutParams((int) (185 * d), LinearLayout.LayoutParams.WRAP_CONTENT));
+        TextView mais = rotulo(a, "+");
+        mais.setTextSize(17f);
+        mais.setPadding((int) (6 * d), 0, (int) (4 * d), 0);
+        linhaZoom.addView(mais);
+        linhaZoom.addView(badge);
+        l.addView(linhaZoom);
+      }
       FrameLayout.LayoutParams p = new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT,
           FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
       boolean deitado = a.getResources().getConfiguration().orientation == 2;
@@ -201,6 +347,8 @@ public final class Macro {
       l.postDelayed(new Runnable() { public void run() {
         if (barra != l) return;
         if (!Fx.macro || !"0".equals(Fx.camBase())) { conferir(a); return; }
+        botaoVirar(a, true);
+        barraZoom(a, true);
         pendentes(a);
         View ref = app == 0 ? null : a.findViewById(app);            // some junto com os botoes do app (no disparo)
         l.setVisibility(ref == null || ref.isShown() ? View.VISIBLE : View.INVISIBLE);

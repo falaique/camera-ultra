@@ -6,7 +6,140 @@
 
 ---
 
-## v0.13-fix211 (27/12/2026) — Roda de zoom sem fundo e sem "X", fechando ao soltar; barra sem 30x/100x (compilando)
+## v0.13-fix225 (28/12/2026) — Roda de zoom: interpolação geométrica entre traços grossos (compilada e instalada; aguardando teste tátil)
+
+`camera_ultra_atual_instalado.apk` = `camera_ultra_v013_fix225.apk` (74.864.518 bytes).
+
+- **Roda de zoom contínua nos traços brancos grossos (item A1 / `y9/g.smali`, `ZoomCalc.java`, `Fx.java`, `ZoomCalcTest.java`):** `y9/g.d(int)` antes fazia interpolação linear reta entre cada par de nós do `SparseIntArray`, mudando a inclinação de zoom/pixel bruscamente ao cruzar cada traço grosso. Substituído por `Fx.rodaTrilho(pos, span, z0, z1)` → `ZoomCalc.trilho(..., geo=true)` usando curva geométrica (`ZoomCalc.rampa`) dentro de cada segmento (cravando exatamente os mesmos valores nos nós sem degrau de velocidade; `debug.clone.zoomgeo=0` volta ao linear).
+- **Testes:** `ZoomCalcTest` `19/19 ok` no PC; `build_agy.ps1` `488 smali` sem erros. Falta conferir o arraste contínuo e a sensação tátil nos traços grossos no S25 Ultra.
+- **Backups:** `02_codigo_fonte/smali_patches/{y9_g.smali.antes_fix225.smali,ZoomCalc.java.antes_fix225,Fx.java.antes_fix225}` e `y9_g.smali`.
+
+## v0.13-fix224 (28/12/2026) — Vídeo: fix crash do slow shutter na barra Pro + pico de foco/LUT/TOM conferidos; Panorâmica frontal com `swVideoStabilization` (instalada e conferida)
+
+`camera_ultra_atual_instalado.apk` = `camera_ultra_v013_fix224.apk` (sha256 `a6bde08aa7a32a00…`), 0 quedas.
+
+- **Vídeo — correção do crash no seletor de velocidade com slow shutter (`Fx.java`, `je/e.smali`, `ProSliderContainerView.smali`):** encontrado no teste real da `fix223` um `IndexOutOfBoundsException: Index 20 out of bounds for length 20` em `je.e.i()` ao abrir o slider no Vídeo com `slowshutter=1` (porque `n2.j()` e `ProSliderContainerView.t` passavam `true`, usando a lista `PRO_VIDEO` de 20 itens enquanto o slider usava `PRO` de 39 itens). Corrigido `Fx.proVideoLista(boolean)` (`Caps.appMode == 1 ? !slowShutterAtivo() : proVideo`) e adicionados hooks em `je/e.smali:i()` e `ProSliderContainerView.smali`. **Conferido no aparelho:** abertura de `SPEED` no Vídeo passando pelo índice 20 (`obturador 20 = 1/30`), 0 quedas.
+- **Vídeo — conferências no S25 Ultra:**
+  - **Pico de foco** no foco manual do Vídeo: confirmado ao vivo (`manual: foco=2376`, `monitor: na tela, previa 2560x1440 em FrameLayout`).
+  - **TOM** na traseira do Vídeo em 4K HDR: confirmado abrindo painel (`Tom da cor` → `dialer_title = Matiz`), 0 quedas.
+  - **LUT dentro do painel Formato** com `LOG` ativo: confirmado ao vivo (`LOG=[963,855][1171,975]`, `formato: cor -> LOG no modo 1`, `LUT=[1179,855][1387,975]`), 0 quedas.
+- **Panorâmica frontal — estabilização via `swVideoStabilization` (`Fx.java`):** quando `panoStabCaps` retorna `eis=0` (caso da frontal `cam=1`), `panoFrontAe` envia `SemCaptureRequest.t0` (`samsung.android.control.swVideoStabilization = 1`) protegido por `try/catch` (`debug.clone.panoeis=0` desliga).
+- **Backups:** `02_codigo_fonte/smali_patches/{Fx.java,je_e.smali,ProSliderContainerView.smali}.antes_fix224`.
+
+## v0.13-fix223 (28/12/2026) — Foto: longa exposição > 1 s sem RAW funcionando de verdade (EXIF 8,0 s verificado) e ícone Formato estável na Simultânea (instalada e conferida)
+
+`camera_ultra_atual_instalado.apk` = `camera_ultra_v013_fix223.apk` (sha256 `d34ab6ef51f012b7…`), 0 quedas.
+
+- **Foto — longa exposição `> 1 s` sem RAW liberada de verdade (`Fx.java`, `Caps.smali`):** descoberta a causa-raiz do teto de `1 s` medido na `fix222` — na sessão `HAL mode 1` (Foto Samsung HDR/MFNR), o HAL ignora `SENSOR_EXPOSURE_TIME > 1 s` e devolve um quadro da prévia/ZSL. Agora, ao escolher obturador `> 1 s` no Foto traseiro sem RAW (`Fx.longaSemRaw()`, debounce `450 ms`), a câmera reabre a sessão em modo Camera2 padrão (`Caps.halPro(1) → 0`, `Caps.plain = true`), `rawPhysZero` também limpa `dynamicshot` em `fotoLonga()`, `previaMax()` e `antesDoPedido()` mantêm a prévia fluida (`66 ms`) sem espera ZSL de 8 s, e ao voltar para `≤ 1 s` / `AUTO` reabre de volta para a sessão Foto normal (`debug.clone.longasemraw=0` desliga). **Conferido no S25 Ultra com foto real sem RAW (`20261228_HORA.heic`):** `longa sem raw: sessao -> padrao (>1s)`, `manual: foto 8000.0 ms iso 13`, `timerexp: iniciado 8000 ms`, **EXIF medido `ExposureTime = 800/100 (8,0000 s)` e `ISO = 14`**, retorno ao `AUTO` (`longa sem raw: sessao -> normal`), 0 quedas.
+- **Simultânea — botão Formato sem piscar (`Fx.java`):** `simulFormato` não sobrescreve mais o ícone com `simulRotulo` quando `FormatoBotao` (`debug.clone.formatobotao`) está ativo, mantendo `"4K 30 / HDR|LOG"` estável na barra superior.
+- **Backups:** `02_codigo_fonte/smali_patches/{Fx.java,Caps.smali}.antes_fix223`.
+
+## v0.13-fix222 (28/12/2026) — Aviso 71 (desfoque radial na troca de lentes), EIS na Panorâmica traseira e resiliência da 3ª lente (instalada e conferida)
+
+`camera_ultra_atual_instalado.apk` = `camera_ultra_v013_fix222.apk` (sha256 `a0f43e6d9c565317…`), 0 quedas.
+
+- **Aviso 71 — leve desfoque radial na troca de lentes (`Cruzar.java`):** durante o sumiço do crossfade (~110 ms), aplica um desfoque radial concêntrico de 4 passos (`desfoqueRadial`) combinado com leve `RenderEffect.createBlurEffect` na GPU pulsando em `sin(π·t)` para disfarçar o engasgo/salto entre lentes (`debug.clone.desfoqueradial=0` desliga; padrão `1`). **Conferido no aparelho:** trocas `0,6x → 1x → 3x → 5x → 1x` (`crossfade 2->5`, `5->6`, `6->7`, `7->5`), 0 quedas.
+- **Panorâmica — estabilização traseira (`Fx.java`):** `panoFrontAe` agora aplica `CONTROL_VIDEO_STABILIZATION_MODE = cap[0]` (`2 = PREVIEW_STABILIZATION`) também na traseira (`cam=0`/`cam=2`, onde medimos `eis=2 ois=0`) além de OIS quando suportado (`debug.clone.panoeis=0` volta). *(Na frontal `cam=1`, Camera2 reporta `eis=0 ois=0`; falta investigar estabilização por software na frontal.)*
+- **Simultânea — 3ª lente resiliente (`Simul3.java`):** `prevRecusada` é zerado ao sair do modo 42, evitando que uma recusa transitória bloqueie a prévia da 3ª lente até reiniciar o app.
+- **Medição real no S25 Ultra — longa exposição 4 s sem RAW (`20261228_HORA.heic`):** `stillApply` enviou `4000 ms`, `DS_CONDITION=0`, `DS_EXTRA_INFO=0`, `CONTROL_ENABLE_ZSL=FALSE`, `SENSOR_FRAME_DURATION=4033 ms` e `timerexp: iniciado 4000 ms`, porém o arquivo gravado saiu com `EXIF ExposureTime = 2499/2500 (0.9996 s)` e `ISO = 100` — comprovando que o HAL da Samsung trava `SENSOR_EXPOSURE_TIME <= 1 s` enquanto a sessão está em `shootingMode=0` (Photo normal) sem RAW (precisa investigar troca de `shootingMode` / modo Pro para >1 s sem RAW).
+- **Backups:** `02_codigo_fonte/smali_patches/{Fx,Cruzar,Simul3}.java.antes_fix222`.
+
+## v0.13-fix221 (28/12/2026) — Macro com régua contínua de zoom (2×–4×), pílula Auto/Máx imediata no Noturno e estabilização na Panorâmica (instalada e conferida)
+
+`camera_ultra_atual_instalado.apk` = `camera_ultra_v013_fix221.apk` (sha256 `0df2726d51c73da5…`), 0 quedas.
+
+- **Macro — régua contínua de zoom (`Macro.java`, Aviso 49 + 28/12):** os botões numéricos `2.5x`/`3x` do `ZoomLensListView` são ocultados dentro do Macro (`barraZoom`, restaurados ao sair; `debug.clone.macroregua=0` volta) e substituídos por uma régua contínua `− [===o===] +` de `2,0×` a `4,0×` (iniciando em `2,5×`), com rótulo amarelo (`2,5×`, `3,2×`…) visível somente enquanto arrasta. **Conferido no aparelho:** `Macro zoom_lens_text_button_main count = 0`, régua `− | Zoom Macro | +`, `Foco manual`, `Lanterna desligada`, `< MACRO`; ao tocar em `Voltar`, retorna ao `FOTO` com os botões de zoom de volta (`zoom 1500`) e barra de modos centralizada em `FOTO`.
+- **Noturno — pílula própria Auto/Máx imediata (`NoiteSeletor.java`, `NightSelectTimeIndicator.smali`, `qd/f.smali`):** adicionado hook em `NightSelectTimeIndicator.g()` (`NoiteSeletor.garantir`) para exibir a pílula própria logo na entrada do Noturno, e `Fx.noiteMaxFrente` em `qd/f.smali` linha 2973 para preservar a escolha `Máx` também na câmera frontal.
+- **Panorâmica — estabilização (`Fx.java`):** adicionado `panoStabCaps` / `panoFrontAe` (`debug.clone.panoeis=0` volta). **Medido no aparelho (S25 Ultra):** `cam=0` (traseira) e `cam=2` (UW) suportam `eis=2` (`PREVIEW_STABILIZATION`, `ois=0` na lógica), enquanto `cam=1` (frontal) reporta `eis=0 ois=0` na API Camera2 padrão (na próxima versão aplicar `eis=2` na traseira e investigar `samsung.android.control.swVideoStabilization` na frontal).
+- **Backups:** `02_codigo_fonte/smali_patches/{Fx,Macro,NoiteSeletor}.java.antes_fix221`, `{qd_f,NightSelectTimeIndicator}.smali.antes_fix221`.
+
+## v0.13-fix220 (28/12/2026) — Saída do Macro pelo `<`, Noturno Máximo na frontal + seletor próprio Auto/Máx, ISO manual até 8000 e longa exposição >1 s sem RAW (instalada e conferida)
+
+`camera_ultra_atual_instalado.apk` = `camera_ultra_v013_fix220.apk` (sha256 `012943c4e5cf1e44…`), 0 quedas.
+
+- **Macro — botão `<` (`Voltar`) saindo para o Foto (`o9/h.smali`, `Fx.voltarMacro`):** corrige o botão Voltar da barra inferior do Macro (que não saía porque `o9/h.g()` via `MODE=0`), fechando o Macro, restaurando a barra de modos e reabrindo o Foto normal. **Conferido no aparelho:** `macro: saiu pelo botao Voltar -> Foto`, `macro: zoom 1500`.
+- **Noturno — opção `Máximo` na câmera frontal + seletor próprio (`NoiteSeletor.java` novo, `qd/f.smali`, `NightSelectTimeIndicator.smali`):** `Fx.noiteMaxFrente` libera `NightSelectTimeIndicator` nos dois desvios de câmera frontal de `qd/f.smali` (`debug.clone.noitemaxfrente=0` volta); `NoiteSeletor` substitui o seletor nativo por uma pílula segmentada de 1 toque `[ Auto | Máx ]` em vidro escuro com destaque amarelo (`debug.clone.noitesel=0` volta).
+- **Foto — ISO manual até 8000 (`IsoDial.java`, `Fx.java`):** `IsoDial.teto` libera o seletor manual até `8000` na traseira do Foto com e sem RAW (`debug.clone.iso8000=0` volta); `aplicarIso` complementa com `CONTROL_POST_RAW_SENSITIVITY_BOOST`. **Conferido no aparelho:** `iso: teto 8000 (camera 0 modo 0)` e `iso: faixa refeita (..., teto 8000)`; **medição real no S25 Ultra:** `CONTROL_POST_RAW_SENSITIVITY_BOOST_RANGE` é `[100, 100]` na câmera `0`, então em manual AE o EXIF de saída segue limitado pelo HAL em `6400` sem RAW (e `3200` com RAW) quando `CONTROL_AE_MODE=OFF` — acima disso o modo Automático usa ganho digital no pipeline MFNR proprietário.
+- **Foto — longa exposição `> 1 s` sem RAW (`Fx.stillApply`):** ao disparar `> 1 s` sem RAW no modo Foto, zera `semKey("y")` (`DS_CONDITION`) e `semKey("x")` (`DS_EXTRA_INFO`) e envia `SENSOR_FRAME_DURATION = n + 33 ms` (`debug.clone.longasemraw=0` volta). **Conferido no aparelho (logcat):** `raw: captura simples`, `manual: foto 30000.0 ms iso 12`, `timerexp: iniciado 30000 ms` (a captura não cortou em 1 s; falta apenas concluir uma foto curta de 2–4 s para confirmar `EXIF ExposureTime > 1 s`).
+- **Backups:** `02_codigo_fonte/smali_patches/{Fx,IsoDial}.java.antes_fix220`, `{o9_h,qd_f,NightSelectTimeIndicator}.smali.antes_fix220`.
+
+## v0.13-fix219 (28/12/2026) — Menu TOM no Foto, legenda `< MACRO` (+ título amarelo), Timelapse com Formato e lentes padronizados, Panorâmica com seletor de lentes do Vídeo e rótulo `35 mm` na volta Vídeo→Foto (instalada e conferida)
+
+`camera_ultra_atual_instalado.apk` = `camera_ultra_v013_fix219.apk` (sha256 `44324dbcd9f87706…`), 0 quedas.
+
+- **Foto — menu `TOM` portado do Pro (`Fx.java`, `vc/j.smali`):** `Fx.tomFoto()`, `modoTomFoto` em `vc/j.p()`, `modoTom`, `tomMotor`, `qsForceShow`, `semDim` e `qsFilter` adicionam `BACK_PHOTO_MANUAL_COLOR_TUNE_MENU` / `FRONT_PHOTO_MANUAL_COLOR_TUNE_MENU` na barra superior do Foto (`debug.clone.fototom=0` volta). **Conferido no aparelho:** ícone `Tom da cor` visível na barra do Foto; toque abre o painel completo (`Contraste`, `Realces`, `Sombras`, `Saturação`, `dialer_title='Contraste'`, `description='Tom'`), 0 quedas.
+- **Macro — legenda `< MACRO` + Aviso 57 título em amarelo (`Fx.java`, `o9/n.smali`):** `modoTituloCmd` devolve `SHOOTING_MODE_FOOD` em `o9/n.smali` quando `Fx.macro` está ativo, e `Fx.tituloModo` pinta `instant_mode_title` em `#FFD500` (`debug.clone.macrotitulo=0` / `debug.clone.modoamarelo=0`). **Conferido no aparelho:** `instant_mode_title='MACRO'` e `instant_mode_back_button` visível (em vez de `MAIS`).
+- **Timelapse — menu Formato padronizado (`Fx.java`, `FormatoBotao.java`):** `tlMenuPainel` liga `BACK/FRONT_HYPER_LAPSE_RESOLUTION_MENU` ao painel *Formato do vídeo* (`ha/h0`, `FHD`/`UHD` + linha `Cor` `SDR/HDR/LOG` + `LUT`), `noFormato` remove o toggle separado da barra e `FormatoBotao` inclui modo `12` (`debug.clone.tlformato=0` volta). **Conferido no aparelho:** `timelapse: botao de tamanho abre o painel Formato = true`, painel abre com `Formato do vídeo`, `Tamanho`, `Cor` (`SDR`, `HDR`, `LOG`).
+- **Timelapse e Panorâmica — seletor de lentes padronizado igual ao Vídeo (`Fx.java`, `cd/a.smali`):** `zoomCategoria` em `cd/a.j()` converte `HYPER_LAPSE → LEVEL` (modo 12, com Fusion Cam) e `LENS → LENS_AND_LEVEL` (modo 5), ativando a pílula de fundo e `ZoomLensTextButton` (`debug.clone.zoompadrao=0` volta). **Conferido no aparelho:** Timelapse com botões `.6 / 1 (23 mm) / 2 / 3 / 5` (`ZoomLensTextButton`) e Panorâmica com `ZoomLensListView: initializeButtonListBackground` + `5` lentes (`ZoomLensTextButton`).
+- **Foto — rótulo `1.5` (`35 mm`) com Fusion Cam ao voltar do Vídeo (`Fx.java`):** `sincronizarBotaoZoom` reexecutado em `+300 ms` e `+700 ms` verificando também o grupo da focal. **Conferido no aparelho:** após `Foto → Vídeo → Foto`, botão selecionado exibe `zoom_button_text='1.5'`.
+- **Backups:** `02_codigo_fonte/smali_patches/{Fx,FormatoBotao}.java.antes_fix219`, `{vc_j,o9_n,cd_a}.smali.antes_fix219`.
+
+## v0.13-fix218 (28/12/2026) — Panorâmica (sem barra inferior/guias, com lanterna e AE contínuo), Noturno sem barra inferior, timer de longa exposição no Foto e slow shutter manual no Vídeo (instalada e conferida)
+
+`camera_ultra_atual_instalado.apk` = `camera_ultra_v013_fix218.apk` (sha256 `e1fe5b1e0c2abc60…`), 0 quedas.
+
+- **Panorâmica (`Fx.java`, `Guias.java`):**
+  - Barra inferior removida (`semBarraBaixo` inclui modo `5`; `debug.clone.semrodape=0` volta).
+  - Guias de enquadramento e botão `CLONE_GRADE_MENU` removidos na Panorâmica, desligando a grade nativa só enquanto no modo sem perder a escolha salva do usuário (`panoDesligouGrade` em `Guias.java`; `debug.clone.panograde=1` volta).
+  - Lanterna (`BACK_TORCH_MENU`) adicionada na barra superior (traseira), com estado próprio `pano_lanterna` sem interferir na lanterna do Vídeo (`torchVideo` preservado e devolvido ao sair). Conferido no aparelho: barra da Panorâmica com `BACK_TORCH_MENU CLONE_BRILHO_MENU`, sem botão de guias.
+  - Exposição automática contínua: em `panoFrontAe`, libera `CONTROL_AE_LOCK=false` durante a captura se o usuário não tiver tocado para travar (`debug.clone.panoae=0` volta). *(Falta conferir numa captura real girando a câmera.)*
+- **Noturno (`Fx.java`):** barra inferior removida (`semBarraBaixo` inclui modo `18`; `debug.clone.semrodape=0` volta). Conferido no aparelho: barra superior com `BACK_TORCH_MENU BACK_TIMER_MENU CLONE_BRILHO_MENU CLONE_GRADE_MENU`, 0 quedas.
+- **Foto — timer de exposições longas (`TimerExp.java` novo, `Fx.stillApply`):** quando `exposureNs > 1 s` no modo Foto, exibe pílula flutuante `"Expondo X,X s / Y s"` com barra de progresso amarela até concluir (`debug.clone.timerexp=0` desliga). *(Compilado e instalado; falta conferir visualmente numa foto > 1 s.)*
+- **Vídeo — slow shutter manual `< 1/30` (`Fx.java`):** `proVideoLista` e `tabelaObturador` usam a tabela `PRO` no Vídeo (`debug.clone.slowshutter=0` volta); em `manualApply`, **apenas** quando `manualNs > quadroNs()` (modo manual), libera exposição e `SENSOR_FRAME_DURATION` até `500 ms` (`1/2 s`, ajustável em `debug.clone.slowmaxms`), ampliando o piso de `CONTROL_AE_TARGET_FPS_RANGE`. *(Compilado e instalado; falta testar gravação real em 1/15–1/4 s.)*
+- **Backups:** `02_codigo_fonte/smali_patches/{Fx,Guias}.java.antes_fix218`.
+
+## v0.13-fix217 (28/12/2026) — Formato unificado na Simultânea, LUT dentro do Formato, sem Captura Dupla no Vídeo e TOM traseiro (instalada e conferida)
+
+`camera_ultra_atual_instalado.apk` = `camera_ultra_v013_fix217.apk` (sha256 `219976448a5bd3dc…`), 0 quedas.
+
+- **Simultânea — menu Formato padronizado (`Fx.java`, `FormatoBotao.java`):** `noFormato` agora reconhece `DUAL_RECORDING_V2_RESOLUTION_MENU`, removendo o toggle separado de `HDR/SDR/LOG` da barra superior e colocando a linha `Cor` dentro do painel *Formato do vídeo*; `visorFormato`, `proporcaoVideo` e `FormatoBotao` passaram a ler `CAMCORDER_DUAL_RECORDING_RESOLUTION` no modo 42. Conferido no aparelho: barra da Simultânea sem `HLG_INDICATOR_MENU`/`LOG_VIDEO_INDICATOR_MENU`, `simul: botao de tamanho abre o painel = true`.
+- **Vídeo — remoção da Captura Dupla da barra superior (`Fx.java`):** `DUAL_RECORDING_IN_VIDEO_MODE_MENU` removido da barra do Vídeo (fica só no modo dedicado Gravação Simultânea; `debug.clone.videodupla=1` devolve). Conferido no aparelho: removido em `tirados:` da lista e da barra em `modo 1`.
+- **Vídeo/Simultânea — `LUT` dentro do menu Formato (`Fx.java`):** `PREVIEW_LUT_MENU` removido da barra superior e exibido como pílula `LUT` na linha `Cor` do painel *Formato do vídeo* quando `LOG` está ativo (`debug.clone.lutformato=0` volta).
+- **Vídeo — botão `TOM` na traseira (`Fx.java`):** `semDim` libera `BACK_NORMAL_VIDEO_MANUAL_COLOR_TUNE` para não apagar por HDR/resolução (só `LOG` segue desligando; `debug.clone.videotomdim=0` volta). Conferido presente na barra do Vídeo traseiro (`BACK_VIDEO_MANUAL_COLOR_TUNE_MENU`); falta testar abertura do controle de cor em 4K HDR.
+- **Foto — sincronização do rótulo do botão `1×` (`Fx.java`):** `sincronizarBotaoZoom` adicionado após `zoomAbrirAplicar`. *(Ainda não resolveu o rótulo `23 mm` no botão `1×` com Fusion Cam ao voltar do Vídeo, embora `ZOOM_VALUE` seja `1500`; ver causa no `ZoomLensTextButton`.)*
+- **Backups:** `02_codigo_fonte/smali_patches/{Fx,FormatoBotao}.java.antes_fix217`.
+
+## v0.13-fix216 (28/12/2026) — Tempo da restauração de focal Foto ⇄ Vídeo e despertar imediato do pico de foco (instalada e conferida)
+
+Inclui fix214 e fix215. `camera_ultra_atual_instalado.apk` = `camera_ultra_v013_fix216.apk` (sha256 `126e27be03f0e695…`).
+
+- **Ajustes (`Fx.java`, backup `Fx.java.antes_fix216`):** adicionado `zoomAbrirDesde` (atraso de 700 ms na reaplicação via `ZoomView` ao trocar de modo, evitando disparar antes de a transição terminar) e `Monitor.acordar()` ao mover `manualFocus`.
+- **Conferido no aparelho (S25 Ultra, 0 quedas / 0 `FATAL` / 0 `VerifyError`):**
+  - **Uma tela só de ajustes (fix214):** `umatela: pronta (88 itens, 59 chaves do provider)`, `Mais ajustes` removido (`False`), todas as seções nativas e integradas conferidas até o fim da tela.
+  - **Vídeo — sem `±` de EV na barra superior (fix215):** `EXPOSURE_VALUE_MENU` removido na lista e na barra em `modo 1`.
+  - **Macro (fix215):** `MACRO` visível no `MAIS` mesmo na frontal; ao tocar abre direto na traseira (`cam=2`, `foco=20.0`, `zoom 2500`) sem toast; `switch_camera_button` oculto no Macro e restaurado ao sair.
+  - **Foto ⇄ Vídeo — focal separada (fix215/216):** voltando do Vídeo para o Foto, `SettingValue`, `ZoomPresenter` (`defaultValue=[1500, -1]`) e `PhotoPresenter` recebem `ZOOM_VALUE=1500` (35 mm). *(Observação visual: com Fusion Cam, o rótulo do botão `1x` pode manter `23 mm` até o próximo toque, mesmo com a lente em 35 mm.)*
+- **Não conferidos visualmente ainda** (compilados nesta build): máscara escura da cópia em pé ⇄ deitada na Simultânea (`Guias.java`), texto `"Escolha 2 ou 3 lentes"` com 0 lentes marcadas (`SimulSeletor.java`) e contorno do pico de foco em foco manual no Vídeo.
+
+## v0.13-fix215 (28/12/2026) — 7 correções da lista de 28/12 (Simultânea, Macro, Vídeo e Foto; ver fix216)
+
+Inclui a fix214 (uma tela só de ajustes). Correções cirúrgicas apenas em Java (sem novos ganchos smali):
+1. **Simultânea — seletor de lentes:** com 3ª lente disponível, texto sem seleção passa de "Escolha duas lentes" para "Escolha 2 ou 3 lentes" (`SimulSeletor.java`).
+2. **Simultânea — cópia em pé ⇄ deitada:** área cortada da lente agora recebe máscara preta semitransparente forte (~80% de opacidade) além das linhas de corte (`Guias.java`; `debug.clone.vhmascara=0` volta só às linhas, `0..255` ajusta opacidade).
+3. **Macro — sem toast ao rolar modos:** removido `toastMain("Macro")` ao entrar no modo (`Fx.java`).
+4. **Macro — visível no MAIS na frontal + sem botão de virar câmera:** o modo Macro não some mais no `MAIS` quando na frontal; ao entrar vindo da frontal, aciona automaticamente a troca para a traseira, e o botão `switch_camera_button` fica oculto e desabilitado dentro do Macro (restaurado ao sair) (`Macro.java`; `debug.clone.macrofrente=0` volta ao anterior).
+5. **Vídeo — sem ícone `±` de EV piscando na barra superior:** `EXPOSURE_VALUE_MENU` ocultado também no Vídeo (`Caps.appMode == 1`), já que o EV está na barra Pro (`Fx.java`; `debug.clone.evwbcima=1` volta).
+6. **Vídeo — pico de foco no foco manual:** `Fx.picoPossivel` e `Fx.pico` liberados para `Caps.appMode == 1` usando `manualFocus` como no Foto (`Fx.java`; `debug.clone.pico=0` desliga).
+7. **Foto/Vídeo — distância focal separada ao trocar de modo:** ao sair do Foto para o Vídeo e voltar ao Foto (traseira), a focal do Foto é salva e restaurada em vez de herdar a do Vídeo (`Fx.java`; `debug.clone.focalsep=0` volta).
+
+- **Arquivos:** `SimulSeletor.java`, `Guias.java`, `Macro.java`, `Fx.java`.
+- **Backups:** `02_codigo_fonte/smali_patches/{SimulSeletor,Guias,Macro,Fx}.java.antes_fix215`.
+- **APK:** `04_apks_e_chave/camera_ultra_v013_fix215.apk` (sha256 `7f56d31ef0f589c4…`, 74.782.598 bytes).
+- **Verificação:** compilação Java + `apktool b` + `zipalign -P 16` + assinatura `clone.jks` verificada; `diferentes da arvore 0 duplicadas 0`. **Ainda não instalada nem testada no aparelho.**
+
+## v0.13-fix214 (28/12/2026) — Uma tela só de ajustes (compilada, ainda não testada no aparelho)
+
+Aviso 70: todos os itens de "Mais ajustes" passaram a aparecer diretamente na tela nativa de Configurações da câmera (`sc/p1`), organizados por tema (Fotos e Vídeos integrados nas categorias nativas; Durante a gravação, Zoom e lentes, Atalhos de zoom, Foco, Disparo, Câmera frontal, Foto em movimento, Filtros e LUTs, Modos, Tela, Vibração, Autor e direitos, Acessórios de lente; Geral integrado à categoria nativa; Cópia e restauração; Camera Ultra Assistant quando instalado). A linha separada "Mais ajustes" (`dep_camera_assistant`) é ocultada. `Autor` e `Direitos autorais` abrem diálogo com o valor atual no subtítulo; `Exportar ajustes` e `Importar ajustes` usam a própria `Ajustes` (`so=exportar`/`restaurar`) sem mexer no `AndroidManifest.xml`.
+
+- **Arquivos:** `UmaTela.java` (novo), `Ajustes.java`, `sc/p1.smali` (gancho `UmaTela.aplicar` nos dois retornos normais de `onResume`), stubs de compilação em `jv/cam/stubs/androidx/{fragment,preference}/`.
+- **Backups:** `02_codigo_fonte/smali_patches/sc_p1.smali.antes_fix214`, `Ajustes.java.antes_fix214` (e cópia alterada `sc_p1.smali`).
+- **Chave de desligamento:** `debug.clone.umatela=0` volta à linha "Mais ajustes" separada.
+- **APK:** `04_apks_e_chave/camera_ultra_v013_fix214.apk` (sha256 `c89f595afbe6cde1…`, 74.831.750 bytes).
+- **Verificação:** compilação Java + `apktool b` + `zipalign -P 16` + assinatura `clone.jks` verificada; `diferentes da arvore 0 duplicadas 0`; `38/38` chamadas AndroidX em `UmaTela*.smali` conferidas contra os `.smali` da árvore (0 ausentes). **Não instalada nem testada no aparelho** (depuração USB ainda pendente de autorização nesta máquina).
+
+## v0.13-fix213 (27/12/2026) — Roda de zoom sem fundo e sem "X", fechando ao soltar; barra sem 30x/100x
+
+Inclui fix211 e fix212 (a primeira filtrava a lista errada; a segunda lia o tipo errado). Conferido no aparelho: roda só com os tracinhos, sem fundo nem "X"; fecha ao soltar (log `roda: fechou ao soltar`); na 5x a barra mostra só as cinco lentes (log `barra: sem 30x 100x`); sem queda. O 100x volta se o interruptor "100x" de Atalhos de zoom for ligado.
 
 Avisos 68 e 69 e pedido na frente (fundo da roda). `Fx.rodaLimpa/rodaToque/semExtrasDeZoom`, `ZoomView.smali` (o2, q2 e a lista de atalhos ao lado da 5x). Chaves `debug.clone.rodafundo=1`, `debug.clone.rodafecha=0`, `debug.clone.barraextra=1` voltam ao anterior. Backups `.antes_fix211`.
 

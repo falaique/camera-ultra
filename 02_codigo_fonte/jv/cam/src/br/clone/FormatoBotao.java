@@ -35,8 +35,8 @@ final class FormatoBotao {
 
   private static void aplicar(Activity a) {
     if (Fx.prop("debug.clone.formatobotao", 1f) == 0f) return;
-    // so no Video e no Video Pro: os outros modos usam o mesmo nome de botao para outro ajuste de resolucao
-    if (Caps.appMode != 1 && Caps.appMode != 36) return;
+    // Video, Video Pro, Timelapse e Gravacao Simultanea (fix217/219): usam o mesmo painel Formato do video
+    if (Caps.appMode != 1 && Caps.appMode != 12 && Caps.appMode != 36 && Caps.appMode != 42) return;
     Resources r = a.getResources();
     String pk = a.getPackageName();
     int nome = r.getIdentifier("Title_VideoSize", "string", pk);
