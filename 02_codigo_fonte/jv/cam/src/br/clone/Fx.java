@@ -806,7 +806,7 @@ public final class Fx {
     final float target = (Caps.appMode == 0 && zoom > 15.0f) ? (zoom / 15.0f) : 1.0f;
     if (Math.abs(target - lastPreviewZoom) < 0.005f) return;
     lastPreviewZoom = target;
-    simulBlurH.post(new Runnable() { public void run() {
+    Runnable r = new Runnable() { public void run() {
       try {
         android.app.Activity act = (lastCam instanceof android.app.Activity) ? (android.app.Activity) lastCam : null;
         if (act == null) return;
@@ -836,7 +836,9 @@ public final class Fx {
           sv.setClipBounds(null);
         }
       } catch (Throwable ignored) {}
-    }});
+    }};
+    if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) r.run();
+    else simulBlurH.post(r);
   }
 
   private static void probe() {
@@ -9185,17 +9187,25 @@ for (int row = 0; row < 2; row++) {
     if (s.isAttachedToWindow()) s.getViewTreeObserver().addOnPreDrawListener(arco);
   }
   /** Roda sem fundo e sem o "X" (avisos 69 e 70); ela fecha sozinha ao soltar. debug.clone.rodafundo = 1 devolve os dois. */
-  private static java.lang.ref.WeakReference<android.view.View> rodaCaixa;
+  private static java.lang.ref.WeakReference<android.view.View> rodaCaixa, rodaBotao;
   private static void rodaLimpa(android.view.View controle) {
     try {
-      android.view.ViewParent p = controle.getParent();
-      while (p instanceof android.view.View && !p.getClass().getName().endsWith("FloatingContainerWidget")) p = p.getParent();
-      if (!(p instanceof android.view.View)) return;
-      android.view.View caixa = (android.view.View) p;
-      if (rodaCaixa == null || rodaCaixa.get() != caixa) rodaCaixa = new java.lang.ref.WeakReference<android.view.View>(caixa);
+      android.view.View caixa = rodaCaixa == null ? null : rodaCaixa.get();
+      if (caixa == null || !caixa.isAttachedToWindow()) {
+        android.view.ViewParent p = controle.getParent();
+        while (p instanceof android.view.View && !p.getClass().getName().endsWith("FloatingContainerWidget")) p = p.getParent();
+        if (!(p instanceof android.view.View)) return;
+        caixa = (android.view.View) p;
+        rodaCaixa = new java.lang.ref.WeakReference<android.view.View>(caixa);
+        rodaBotao = null;
+      }
       if (prop("debug.clone.rodafundo", 0f) != 0f) return;
       if (caixa.getBackground() != null) caixa.setBackground(null);
-      android.view.View x = botaoDaRoda(caixa);
+      android.view.View x = rodaBotao == null ? null : rodaBotao.get();
+      if (x == null) {
+        x = botaoDaRoda(caixa);
+        if (x != null) rodaBotao = new java.lang.ref.WeakReference<android.view.View>(x);
+      }
       if (x != null && x.getVisibility() == android.view.View.VISIBLE) x.setVisibility(android.view.View.INVISIBLE);
     } catch (Throwable t) { log("roda limpa " + t); }
   }

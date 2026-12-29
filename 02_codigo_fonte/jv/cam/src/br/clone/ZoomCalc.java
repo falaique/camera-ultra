@@ -4,12 +4,12 @@ package br.clone;
 final class ZoomCalc {
   private ZoomCalc() {}
 
-  /** Quantas vezes o arraste vale mais: a medida do trilho cabe em 35% da tela; entre 1 e 7. Assim uma passada
-   *  curta de dedo (~1/3 da tela) percorre de 0,6x a 100x. forcado > 0 fixa o valor (debug.clone.rodaganho). */
+  /** Quantas vezes o arraste vale mais: a medida do trilho cabe em 27% da tela; entre 1 e 9. Assim uma passada
+   *  curta de dedo (~1/4 da tela) percorre de 0,6x a 100x. forcado > 0 fixa o valor (debug.clone.rodaganho). */
   static float ganho(int trilho, int tela, float forcado) {
     if (forcado > 0f) return Math.min(10f, forcado);
     if (trilho <= 0 || tela <= 0) return 1f;
-    return Math.max(1f, Math.min(7f, trilho / (0.35f * tela)));
+    return Math.max(1f, Math.min(9f, trilho / (0.27f * tela)));
   }
 
   /** Arraste do dedo -> deslocamento do trilho. */

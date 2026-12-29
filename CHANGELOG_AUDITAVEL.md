@@ -6,6 +6,16 @@
 
 ---
 
+## v0.13-fix228 (28/12/2026) — Roda de zoom mais rápida: `previewZoom` síncrono > 15x, `rodaLimpa` em cache e passada `0,27×` (compilada e instalada)
+
+`camera_ultra_atual_instalado.apk` = `camera_ultra_v013_fix228.apk` (74.864.518 bytes).
+
+- **Redução de latência na imagem acima de 15x (`Fx.previewZoom`):** quando já na thread principal (caso da roda de zoom), escala e recorta a `SurfaceView` imediatamente no mesmo frame em vez de enfileirar via `simulBlurH.post(...)`.
+- **Remoção de reflexão por frame (`Fx.rodaLimpa`):** `rodaCaixa` e `rodaBotao` ficam em cache (`WeakReference`), evitando percorrer a árvore de views e chamar `getMethod("getRightButton")` a cada `onPreDraw`.
+- **Passada ainda mais curta (`ZoomCalc.ganho`, `ZoomCalcTest.java`):** reduzido de `0,35×` para `0,27×` da largura da tela (teto `9×`), para cobrir de `0,6x` a `100x` com menos movimento de dedo.
+- **Testes:** `ZoomCalcTest` `19/19 ok` no PC; `build_agy.ps1` `488 smali` sem erros. Falta conferir no S25 Ultra.
+- **Backups:** `02_codigo_fonte/smali_patches/{ZoomCalc.java,Fx.java}.antes_fix228`.
+
 ## v0.13-fix227 (28/12/2026) — Roda de zoom: passada única curta (0,35× da tela) + `crossfade=0` e `zoomrampa=0` por padrão (compilada e instalada)
 
 `camera_ultra_atual_instalado.apk` = `camera_ultra_v013_fix227.apk` (74.864.518 bytes).

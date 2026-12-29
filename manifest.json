@@ -1,6 +1,6 @@
 {
-    "generatedAt":  "2026-12-28T21:25:59-03:00",
-    "latestVersion":  "v0.13-fix227",
+    "generatedAt":  "2026-12-28T21:57:19-03:00",
+    "latestVersion":  "v0.13-fix228",
     "repoOwner":  "falaique",
     "repoName":  "camera-ultra",
     "repoUrl":  "https://github.com/falaique/camera-ultra",
@@ -12,7 +12,7 @@
                           "size":  "71,40 MB",
                           "bytes":  74864518,
                           "url":  "https://github.com/falaique/camera-ultra/releases/latest/download/camera_ultra_atual.apk",
-                          "description":  "Build principal mais recente (v0.13-fix227), para o Galaxy S25 Ultra. Novidades no CHANGELOG."
+                          "description":  "Build principal mais recente (v0.13-fix228), para o Galaxy S25 Ultra. Novidades no CHANGELOG."
                       },
                       {
                           "name":  "assistente_ultra.apk",
@@ -39,9 +39,9 @@
                      "path":  "./CHANGELOG_AUDITAVEL.md",
                      "icon":  "📝",
                      "category":  "Raiz / Histórico",
-                     "tag":  "v0.13-fix227",
+                     "tag":  "v0.13-fix228",
                      "tagColor":  "amber",
-                     "size":  "353,3 KB",
+                     "size":  "354,4 KB",
                      "description":  "Histórico cronológico versionado com arquivos tocados, chaves debug.clone.* e evidências reais no S25 Ultra."
                  },
                  {
@@ -350,8 +350,8 @@
                                           "path":  "./01_documentacao/lista_prioridades_camera_app.md",
                                           "icon":  "📄",
                                           "category":  "Documentação",
-                                          "size":  "192,5 KB",
-                                          "description":  "Documentação — lista_prioridades_camera_app.md (192,5 KB)"
+                                          "size":  "193,2 KB",
+                                          "description":  "Documentação — lista_prioridades_camera_app.md (193,2 KB)"
                                       },
                                       {
                                           "name":  "lista_unica_consolidada_camera_app.md",
@@ -418,12 +418,28 @@
                                           "description":  "Documentação — S25U_Lentes_SuperBinning.md (25,7 KB)"
                                       },
                                       {
+                                          "name":  "super_resolu_o_multiframe_no_s25_ultra.md",
+                                          "path":  "./01_documentacao/super_resolu_o_multiframe_no_s25_ultra.md",
+                                          "icon":  "📄",
+                                          "category":  "Documentação",
+                                          "size":  "5,6 KB",
+                                          "description":  "Documentação — super_resolu_o_multiframe_no_s25_ultra.md (5,6 KB)"
+                                      },
+                                      {
                                           "name":  "transi_o_e_alinhamento_das_lentes_no_iphone.md",
                                           "path":  "./01_documentacao/transi_o_e_alinhamento_das_lentes_no_iphone.md",
                                           "icon":  "📄",
                                           "category":  "Documentação",
                                           "size":  "4,8 KB",
                                           "description":  "Documentação — transi_o_e_alinhamento_das_lentes_no_iphone.md (4,8 KB)"
+                                      },
+                                      {
+                                          "name":  "zoom_org_nico_no_s25_ultra.md",
+                                          "path":  "./01_documentacao/zoom_org_nico_no_s25_ultra.md",
+                                          "icon":  "📄",
+                                          "category":  "Documentação",
+                                          "size":  "3,5 KB",
+                                          "description":  "Documentação — zoom_org_nico_no_s25_ultra.md (3,5 KB)"
                                       }
                                   ]
                  },
@@ -641,8 +657,8 @@
                                           "path":  "./02_codigo_fonte/jv/cam/src/br/clone/Fx.java",
                                           "icon":  "⚡",
                                           "category":  "Código Java",
-                                          "size":  "552,7 KB",
-                                          "description":  "Código Java — cam/src/br/clone/Fx.java (552,7 KB)"
+                                          "size":  "553,1 KB",
+                                          "description":  "Código Java — cam/src/br/clone/Fx.java (553,1 KB)"
                                       },
                                       {
                                           "name":  "cam/src/br/clone/Gesto.java",
