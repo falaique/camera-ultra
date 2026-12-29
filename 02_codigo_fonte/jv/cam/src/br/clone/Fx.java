@@ -9293,7 +9293,7 @@ for (int row = 0; row < 2; row++) {
     } catch (Throwable t) { rodaParar(); log("roda zoom " + t); }
   }
   private static void rodaDar(int de) throws Exception {
-    float max = prop("debug.clone.zoomrampa", 140f) / 100f;
+    float max = prop("debug.clone.zoomrampa", 0f) / 100f;
     long agora = android.os.SystemClock.uptimeMillis();
     float dt = Math.max(1f, Math.min(33f, agora - rodaQuando));
     int v = max <= 1f ? rodaAlvo : ZoomCalc.passo(de, rodaAlvo, (float) Math.pow(max, dt / 33f));

@@ -6,6 +6,15 @@
 
 ---
 
+## v0.13-fix227 (28/12/2026) — Roda de zoom: passada única curta (0,35× da tela) + `crossfade=0` e `zoomrampa=0` por padrão (compilada e instalada)
+
+`camera_ultra_atual_instalado.apk` = `camera_ultra_v013_fix227.apk` (74.864.518 bytes).
+
+- **Arraste mais curto de 0,6x a 100x (`ZoomCalc.java`, `ZoomCalcTest.java`):** `ZoomCalc.ganho()` reduzido de `0,53×` para `0,35×` da largura da tela (teto `7×`), fazendo o ganho subir de `~1,45×` para `~2,20×` na tela de `1440 px` para ir de `0,6x` a `100x` numa única passada curta de dedo.
+- **Padrões de fluidez validados no aparelho (`Cruzar.java`, `Fx.java`):** `debug.clone.crossfade` alterado para padrão `0` (removendo o véu de `PixelCopy` que congelava a prévia por `500–983 ms` nos logs) e `debug.clone.zoomrampa` alterado para padrão `0` (1:1 direto no dedo), mantendo `debug.clone.zoomgeo=1` da `fix225`.
+- **Testes:** `ZoomCalcTest` `19/19 ok` no PC; `build_agy.ps1` `488 smali` sem erros. Falta conferir o arraste curto de `0,6x → 100x` no S25 Ultra.
+- **Backups:** `02_codigo_fonte/smali_patches/{ZoomCalc.java,Cruzar.java,Fx.java}.antes_fix227`.
+
 ## v0.13-fix226 (28/12/2026) — Crossfade do zoom sem travar a thread da UI (`Cruzar.java`) (compilada e instalada; aguardando teste no aparelho)
 
 `camera_ultra_atual_instalado.apk` = `camera_ultra_v013_fix226.apk` (74.864.518 bytes).

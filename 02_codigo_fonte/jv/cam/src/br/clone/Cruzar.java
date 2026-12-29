@@ -93,7 +93,7 @@ public final class Cruzar {
 
   /** Comeca a acompanhar a previa ate a lente trocar. */
   private static void abrir(boolean entrando) {
-    final int ms = (int) Fx.prop("debug.clone.crossfade", 110f);
+    final int ms = (int) Fx.prop("debug.clone.crossfade", 0f);
     Activity a = Fx.atividade();
     if (ms <= 0 || a == null || !Fx.traseira() || !a.hasWindowFocus() || zef <= 0f || lente == null) return;
     // so na Foto e no Noturno: no Video o efeito nao entra no arquivo e a copia a cada quadro pesa na gravacao

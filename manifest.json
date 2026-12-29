@@ -1,6 +1,6 @@
 {
-    "generatedAt":  "2026-12-28T20:07:24-03:00",
-    "latestVersion":  "v0.13-fix226",
+    "generatedAt":  "2026-12-28T21:03:09-03:00",
+    "latestVersion":  "v0.13-fix227",
     "repoOwner":  "falaique",
     "repoName":  "camera-ultra",
     "repoUrl":  "https://github.com/falaique/camera-ultra",
@@ -12,7 +12,7 @@
                           "size":  "71,40 MB",
                           "bytes":  74864518,
                           "url":  "https://github.com/falaique/camera-ultra/releases/latest/download/camera_ultra_atual.apk",
-                          "description":  "Build principal mais recente (v0.13-fix226), para o Galaxy S25 Ultra. Novidades no CHANGELOG."
+                          "description":  "Build principal mais recente (v0.13-fix227), para o Galaxy S25 Ultra. Novidades no CHANGELOG."
                       },
                       {
                           "name":  "assistente_ultra.apk",
@@ -39,9 +39,9 @@
                      "path":  "./CHANGELOG_AUDITAVEL.md",
                      "icon":  "📝",
                      "category":  "Raiz / Histórico",
-                     "tag":  "v0.13-fix226",
+                     "tag":  "v0.13-fix227",
                      "tagColor":  "amber",
-                     "size":  "352,2 KB",
+                     "size":  "353,3 KB",
                      "description":  "Histórico cronológico versionado com arquivos tocados, chaves debug.clone.* e evidências reais no S25 Ultra."
                  },
                  {
@@ -1057,8 +1057,8 @@
                                           "path":  "./02_codigo_fonte/jv/cam/src/br/clone/ZoomCalc.java",
                                           "icon":  "⚡",
                                           "category":  "Código Java",
-                                          "size":  "3,0 KB",
-                                          "description":  "Código Java — cam/src/br/clone/ZoomCalc.java (3,0 KB)"
+                                          "size":  "2,9 KB",
+                                          "description":  "Código Java — cam/src/br/clone/ZoomCalc.java (2,9 KB)"
                                       },
                                       {
                                           "name":  "cam/src/br/clone/ZoomForte.java",
