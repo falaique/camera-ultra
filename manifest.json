@@ -1,5 +1,5 @@
 {
-    "generatedAt":  "2026-12-28T21:03:09-03:00",
+    "generatedAt":  "2026-12-28T21:25:59-03:00",
     "latestVersion":  "v0.13-fix227",
     "repoOwner":  "falaique",
     "repoName":  "camera-ultra",
@@ -168,6 +168,14 @@
                                           "category":  "Documentação",
                                           "size":  "7,9 KB",
                                           "description":  "Documentação — ESTUDO_CONTENTCAM_2026-12-26.md (7,9 KB)"
+                                      },
+                                      {
+                                          "name":  "estudo_de_viabilidade_ptica_virtual_no_galaxy_s25_ultra.md",
+                                          "path":  "./01_documentacao/estudo_de_viabilidade_ptica_virtual_no_galaxy_s25_ultra.md",
+                                          "icon":  "📄",
+                                          "category":  "Documentação",
+                                          "size":  "8,8 KB",
+                                          "description":  "Documentação — estudo_de_viabilidade_ptica_virtual_no_galaxy_s25_ultra.md (8,8 KB)"
                                       },
                                       {
                                           "name":  "ESTUDO_DENOSOFT_2026-12-26.md",
@@ -342,8 +350,8 @@
                                           "path":  "./01_documentacao/lista_prioridades_camera_app.md",
                                           "icon":  "📄",
                                           "category":  "Documentação",
-                                          "size":  "191,8 KB",
-                                          "description":  "Documentação — lista_prioridades_camera_app.md (191,8 KB)"
+                                          "size":  "192,5 KB",
+                                          "description":  "Documentação — lista_prioridades_camera_app.md (192,5 KB)"
                                       },
                                       {
                                           "name":  "lista_unica_consolidada_camera_app.md",

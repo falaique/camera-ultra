@@ -1419,3 +1419,7 @@ pedido da foto (disparo de um quadro, `ENABLE_ZSL`, chaves `dynamicshot` zeradas
 - [ ] **Pad interativo de Estilos (estilo *Photographic Styles* do iPhone 16/17 Pro) + "Preservar ajustes":** controle 2D (Tom × Temperatura) + intensidade sobre os perfis/LUTs, e travas explícitas do último modo, filtro, EV, foto em movimento e RAW entre aberturas.
 - [ ] **Canon UI (baixa prioridade):** avançar Fases A/B de `DIRETRIZES_UI_CANON.md` usando o pacote já pronto em `apks\Canon\canon-samsung-skin\` (76 ícones + 12 telas + tokens XML) e `01_documentacao\mockups\canon_ui\`.
 - [ ] **Modo criativo "Zoom Burst / Push Zoom" (longa exposição):** capturar 10–15 quadros em `0,5–1,5 s` com rampa automática de zoom (`1x → 2,5x` ou `2x → 0,6x`) e empilhamento radial mantendo o centro nítido (ou *zoom blur* radial computacional).
+- [ ] **Óptica Virtual 23 mm → 46 mm (futuro / pós-`UltraRAW`):**
+  - **Fase 1 (barata, Foto e Vídeo):** shader GPU de *de-warping* 2D calibrado + vinheta e *character* (PSF leve) no recorte 2x.
+  - **Fase 2 (Foto, médio/alto):** bokeh físico em espaço Linear FP16 pré-*tone mapping* (luzes especulares > 1.0) com mapa de profundidade monocular INT8 na NPU (Dual Pixel não é exposto no Camera2 público da Samsung; estéreo multi-lente limita recursos na sessão lógica; 4K60 estável fica inviável sem *Optical Flow* pesado).
+  - **Fase 3 (junto ao `UltraRAW` Linear DNG 1.7):** embutir mapa de profundidade no formato padrão (`DynamicDepth` / *Matte* em `SubIFD`) para ajuste reversível de abertura virtual.
