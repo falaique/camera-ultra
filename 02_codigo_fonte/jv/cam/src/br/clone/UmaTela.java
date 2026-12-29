@@ -128,12 +128,12 @@ public final class UmaTela {
     Ajustes.rotuloZoomAntigo();
     listaLocal(zoom, "clone_zoom_rotulo", "Rótulos da barra de zoom", new int[] { 1, 2, 3 },
         new String[] { "X (0,6x, 1x, 3x)", "Milímetros (13, 23, 69 mm)", "Híbrido (X; mm ao tocar)" });
-    int[] focais = { 0, 600, 1000, 1200, 1500, 2000, 3000, 5000, 10000 };
+    int[] focais = { 0, 600, 1000, 1220, 1500, 2000, 3000, 5000, 10000 };
     String[] rotFocais = { "Como ficou", "13 mm (0,6x)", "23 mm (1x)", "28 mm (1,2x)", "35 mm (1,5x)", "46 mm (2x)", "69 mm (3x)", "115 mm (5x)", "230 mm (10x)" };
     listaLocal(zoom, Fx.CHAVE_ZOOM_ABRIR, "Distância focal padrão (Foto)", focais, rotFocais);
     listaLocal(zoom, Fx.CHAVE_ZOOM_ABRIR_VIDEO, "Distância focal padrão (Vídeo)", focais, rotFocais);
     listaLocal(zoom, Fx.CHAVE_ZOOM_ABRIR_FRENTE, "Distância focal padrão (Frontal)",
-        new int[] { 0, 1000, 1200, 1400 },
+        new int[] { 0, 1000, 1220, 1400 },
         new String[] { "Como ficou", "25 mm (1x)", "30 mm (1,2x)", "35 mm (1,4x)" });
     swLocal(zoom, "clone_fusion_cam", "Fusion Cam",
         "Um botão para várias focais: tocar de novo no escolhido alterna 23, 28 e 35 mm (13/16/18, 115/230 e, na frontal, 25/30/35)", false, false);
@@ -173,6 +173,7 @@ public final class UmaTela {
 
     // ---- Disparo ----
     PreferenceCategory disp = novaCategoria("ut_cat_disparo", "Disparo", 550);
+    swLocal(disp, "clone_mudo", "Disparo silencioso", "Cala som do obturador, início/fim de vídeo e avisos da foto em movimento", false, false);
     sw(disp, "capture_when_pressed", "Fotografar ao encostar no botão", null, false);
     sw(disp, "quick_take", "Gravar vídeo no modo Foto (segurar)", null, false);
     lista(disp, "swipe_shutter_button_to", "Arrastar o botão até a borda", new String[] { "1", "2" }, new String[] { "Fotos contínuas", "Criar GIF" });

@@ -63,8 +63,8 @@ public final class Fx {
 
   /** "Zoom ao abrir (Foto)" em Mais ajustes: zoom x1000 guardado como texto; 0 = como a camera ficou. */
   // ---------- Fusion Cam (Mais ajustes > Zoom e lentes): um botao so para varias focais da mesma lente ----------
-  private static final int[][] FUSAO = { {600, 700, 800}, {1000, 1200, 1500}, {5000, 10000} };   // 13/16/18, 23/28/35, 115/230 mm
-  private static final int[] FUSAO_FRENTE = {1000, 1200, 1400};   // 25/30/35 mm
+  private static final int[][] FUSAO = { {600, 700, 800}, {1000, 1220, 1500}, {5000, 10000} };   // 13/16/18, 23/28/35, 115/230 mm
+  private static final int[] FUSAO_FRENTE = {1000, 1220, 1400};   // 25/30/35 mm
   private static boolean frente() { return "1".equals(camBase()); }
   static boolean fusaoLigada() {
     android.content.SharedPreferences p = prefs();
@@ -533,8 +533,11 @@ public final class Fx {
     return Integer.valueOf(n);
   }
 
-  /** Disparo silencioso: cala obturador, inicio e fim de video e os avisos da foto em movimento. debug.clone.mudo=1 liga. */
-  public static boolean mudo() { return prop("debug.clone.mudo", 0f) != 0f; }
+  /** Disparo silencioso: cala obturador, inicio e fim de video e os avisos da foto em movimento. Chave local ou debug.clone.mudo=1. */
+  public static boolean mudo() {
+    if (prop("debug.clone.mudo", 0f) != 0f) return true;
+    try { return Pref.ligado(prefs(), "clone_mudo", false); } catch (Throwable t) { return false; }
+  }
 
   /** Flash frontal: aumenta o circulo preto em volta da camera para a luz da tela nao vazar na lente.
    *  debug.clone.flashfuro = multiplicador (1 = como era). */

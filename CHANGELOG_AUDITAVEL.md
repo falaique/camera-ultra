@@ -6,6 +6,14 @@
 
 ---
 
+## v0.13-fix229 (28/12/2026) — Restauração dos smali `fix214–fix224` (`UmaTela` tudo numa página), `Disparo silencioso` e `28 mm / 30 mm` (`1,22×`) (compilada e instalada)
+
+`camera_ultra_atual_instalado.apk` = `camera_ultra_v013_fix229.apk` (74.864.518 bytes).
+
+- **Restauração completa na árvore `ultra_src`:** reintegrados os 10 `.smali` das `fix214–fix224` que estavam desatualizados na árvore (`sc_p1.smali` com `UmaTela.aplicar`, `vc_j.smali`, `o9_h.smali`, `o9_n.smali`, `cd_a.smali`, `qd_f.smali`, `NightSelectTimeIndicator.smali`, `Caps.smali`, `je_e.smali`, `ProSliderContainerView.smali`), devolvendo a tela única de Configurações (`UmaTela`), `Não perturbe`, `Reforço no zoom`, `TOM` no Foto/Vídeo, `slow shutter`, `Macro` régua, `Noturno Máx` e longa exposição `> 1 s`.
+- **Disparo silencioso nas Configurações (`Fx.mudo`, `UmaTela.java`):** adicionada a chave `clone_mudo` ("Disparo silencioso") na seção *Disparo* da `UmaTela`, ligada ao gancho `a8/v.smali`.
+- **Ajuste de `28 mm` traseira e `30 mm` frontal (`Fx.java`, `UmaTela.java`, `Ajustes.java`):** passo `1,2x` ajustado de `1200` para `1220` (`1,22×`, `FUSAO` + `FUSAO_FRENTE` + seletores de focal padrão) para fechar em `28 mm` (traseira) e `30 mm` (frontal) no `LenteInfo` e EXIF.
+
 ## v0.13-fix228 (28/12/2026) — Roda de zoom mais rápida: `previewZoom` síncrono > 15x, `rodaLimpa` em cache e passada `0,27×` (compilada e instalada)
 
 `camera_ultra_atual_instalado.apk` = `camera_ultra_v013_fix228.apk` (74.864.518 bytes).
