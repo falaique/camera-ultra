@@ -91,7 +91,9 @@ Get-ChildItem -Path (Join-Path $srcRoot "03_scripts_build") -File -Filter "*.ps1
 }
 
 # 6. 05_testes_e_evidencias (somente arquivos tecnicos da raiz, sem subpastas pessoais)
-Get-ChildItem -Path (Join-Path $srcRoot "05_testes_e_evidencias") -File | ForEach-Object {
+#    Nunca foto, video ou DNG do aparelho (guia, regra 5): so texto e tabelas.
+$extMidia = @(".dng", ".jpg", ".jpeg", ".heic", ".png", ".tif", ".tiff", ".mp4", ".mov", ".webp", ".gif", ".zip")
+Get-ChildItem -Path (Join-Path $srcRoot "05_testes_e_evidencias") -File | Where-Object { $_.Extension -notin $extMidia } | ForEach-Object {
   $rel = $_.FullName.Substring($srcRoot.Length + 1)
   Copy-Rel $rel
 }
@@ -126,7 +128,7 @@ Get-ChildItem -Path $dstRoot -Recurse -File | Where-Object {
 # 7. Trava anti-vazamento
 $forbiddenFiles = Get-ChildItem -Path $dstRoot -Recurse -File | Where-Object {
   $_.FullName -notlike "$dstRoot\.git\*" -and (
-    $_.Extension -in @(".apk", ".jks", ".keystore") -or $_.Name -like "*chave*"
+    $_.Extension -in @(".apk", ".jks", ".keystore", ".dng", ".heic", ".mp4", ".mov") -or $_.Name -like "*chave*"
   )
 }
 if ($forbiddenFiles) {

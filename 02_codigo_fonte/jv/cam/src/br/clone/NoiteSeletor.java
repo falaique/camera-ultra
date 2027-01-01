@@ -7,6 +7,7 @@ import android.util.Log;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.RelativeLayout;
 import android.widget.TextView;
@@ -46,6 +47,7 @@ public final class NoiteSeletor {
           host.removeView(existente);
           for (int i = 0; i < host.getChildCount(); i++) host.getChildAt(i).setVisibility(View.VISIBLE);
         }
+        if (host.getTranslationY() != 0f) host.setTranslationY(0f);
         return false;
       }
 
@@ -94,17 +96,16 @@ public final class NoiteSeletor {
               ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
           rlp.addRule(RelativeLayout.CENTER_IN_PARENT);
           lp = rlp;
+        } else if (host instanceof FrameLayout) {
+          FrameLayout.LayoutParams flp = new FrameLayout.LayoutParams(
+              ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER);
+          lp = flp;
         } else {
           lp = new ViewGroup.LayoutParams(
               ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         }
         host.addView(pilula, lp);
-        // Garante que o host abrace a pilula inteira
-        ViewGroup.LayoutParams hlp = host.getLayoutParams();
-        if (hlp != null && hlp.width > 0) {
-          hlp.width = ViewGroup.LayoutParams.WRAP_CONTENT;
-          host.setLayoutParams(hlp);
-        }
+        Anim.painel(pilula);
       }
 
       String suf = tempoSeg > 0 ? " " + tempoSeg + "s" : "";
@@ -117,10 +118,69 @@ public final class NoiteSeletor {
       estilizar(btnAuto, d, isAuto);
       estilizar(btnMax, d, !isAuto);
       pilula.setVisibility(View.VISIBLE);
+      posicionar(host);
+      host.post(new Runnable() {
+        public void run() { posicionar(host); }
+      });
       return true;
     } catch (Throwable t) {
       Log.i("CloneFix", "noitesel: erro " + t);
       return false;
+    }
+  }
+
+  /** Desloca o seletor Auto/Max para logo acima da fileira de lentes (dentro da borda inferior da previa),
+   *  evitando a sobreposicao com zoom_button_list_layout em retrato. */
+  private static void posicionar(ViewGroup host) {
+    try {
+      if (host == null || !host.isAttachedToWindow()) return;
+      View root = host.getRootView();
+      if (root == null || root.getWidth() >= root.getHeight()) {
+        if (host.getTranslationY() != 0f) host.setTranslationY(0f);
+        return;
+      }
+      int h = host.getHeight();
+      if (h <= 0) return;
+      float d = host.getResources().getDisplayMetrics().density;
+      int[] hLoc = new int[2];
+      host.getLocationOnScreen(hLoc);
+      int rawBottom = Math.round(hLoc[1] - host.getTranslationY()) + h;
+
+      int limite = Integer.MAX_VALUE;
+      int idZoom = host.getResources().getIdentifier("zoom_button_list_layout", "id", host.getContext().getPackageName());
+      if (idZoom != 0) {
+        View zv = root.findViewById(idZoom);
+        if (zv != null && zv.getHeight() > 0) {
+          int[] zLoc = new int[2];
+          zv.getLocationOnScreen(zLoc);
+          int zTop = Math.round(zLoc[1] - zv.getTranslationY());
+          if (zTop > 0) limite = Math.min(limite, zTop);
+        }
+      }
+      int idPrev = host.getResources().getIdentifier("camera_preview", "id", host.getContext().getPackageName());
+      if (idPrev != 0) {
+        View pv = root.findViewById(idPrev);
+        if (pv != null && pv.getHeight() > 0) {
+          int[] pLoc = new int[2];
+          pv.getLocationOnScreen(pLoc);
+          int pBot = pLoc[1] + pv.getHeight();
+          if (pBot > 0) limite = Math.min(limite, pBot);
+        }
+      }
+      if (limite == Integer.MAX_VALUE) return;
+      int targetBottom = limite - Math.round(10f * d);
+      int shift = rawBottom - targetBottom;
+      if (shift > 0 && shift <= Math.round(200f * d)) {
+        float ty = -shift;
+        if (Math.abs(host.getTranslationY() - ty) > 1f) {
+          host.setTranslationY(ty);
+          Log.i("CloneFix", "noitesel: pos ty=" + ty + " limite=" + limite + " rawBot=" + rawBottom);
+        }
+      } else if (host.getTranslationY() != 0f) {
+        host.setTranslationY(0f);
+      }
+    } catch (Throwable t) {
+      Log.i("CloneFix", "noitesel: pos erro " + t);
     }
   }
 

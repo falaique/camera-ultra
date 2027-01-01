@@ -10,7 +10,7 @@ import android.view.ViewGroup;
  *  debug.clone.vibra=0 deixa o app vibrar como antes. */
 public final class Vibra {
   public static final String GERAL = "clone_vibra";
-  static final int DISPARO = 0, GRAVACAO = 1, ZOOM = 2, BARRAS = 3, NIVEL = 4, BOTOES = 5, LEITURA = 6;
+  static final int DISPARO = 0, GRAVACAO = 1, ZOOM = 2, BARRAS = 3, NIVEL = 4, BOTOES = 5, LEITURA = 6, ESTILINGUE = 7;
   static final String[][] GRUPOS = {
     { "clone_vibra_disparo", "Disparo da foto" },
     { "clone_vibra_gravacao", "Início e fim da gravação" },
@@ -19,6 +19,7 @@ public final class Vibra {
     { "clone_vibra_nivel", "Nível, quando fica reto" },
     { "clone_vibra_botoes", "Botões, listas e menus" },
     { "clone_vibra_leitura", "Leitura de QR e documentos" },
+    { "clone_vibra_estilingue", "Camera UltraFusion (lentes e milimetragens)" },
   };
 
   /** Tipos do app (l9/o) para o grupo. */

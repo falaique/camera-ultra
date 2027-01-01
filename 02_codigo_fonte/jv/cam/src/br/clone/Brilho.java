@@ -68,6 +68,7 @@ public final class Brilho {
       camada.addView(v, lp);
       Desvia.registra(a, v);
       botao = v;
+      v.post(new Runnable() { public void run() { Topo.conferir(dona); } });
     } catch (Throwable t) { log("conferir " + t); }
   }
 

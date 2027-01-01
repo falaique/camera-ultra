@@ -1,6 +1,6 @@
 {
-    "generatedAt":  "2026-12-28T22:50:36-03:00",
-    "latestVersion":  "v0.13-fix229",
+    "generatedAt":  "2027-01-01T12:07:53-03:00",
+    "latestVersion":  "v0.13-fix368",
     "repoOwner":  "falaique",
     "repoName":  "camera-ultra",
     "repoUrl":  "https://github.com/falaique/camera-ultra",
@@ -9,10 +9,10 @@
                       {
                           "name":  "camera_ultra_atual.apk",
                           "label":  "Câmera Ultra (Atual)",
-                          "size":  "71,40 MB",
-                          "bytes":  74864518,
+                          "size":  "71,65 MB",
+                          "bytes":  75126662,
                           "url":  "https://github.com/falaique/camera-ultra/releases/latest/download/camera_ultra_atual.apk",
-                          "description":  "Build principal mais recente (v0.13-fix229), para o Galaxy S25 Ultra. Novidades no CHANGELOG."
+                          "description":  "Build principal mais recente (v0.13-fix368), para o Galaxy S25 Ultra. Novidades no CHANGELOG."
                       },
                       {
                           "name":  "assistente_ultra.apk",
@@ -39,9 +39,9 @@
                      "path":  "./CHANGELOG_AUDITAVEL.md",
                      "icon":  "📝",
                      "category":  "Raiz / Histórico",
-                     "tag":  "v0.13-fix229",
+                     "tag":  "v0.13-fix368",
                      "tagColor":  "amber",
-                     "size":  "355,6 KB",
+                     "size":  "488,4 KB",
                      "description":  "Histórico cronológico versionado com arquivos tocados, chaves debug.clone.* e evidências reais no S25 Ultra."
                  },
                  {
@@ -266,6 +266,14 @@
                                           "description":  "Documentação — ESTUDO_SNAPSEED_2026-12-26.md (6,3 KB)"
                                       },
                                       {
+                                          "name":  "ESTUDO_ULTRARAW_PRORAW_MOTIONCAM_2026-12-29.md",
+                                          "path":  "./01_documentacao/ESTUDO_ULTRARAW_PRORAW_MOTIONCAM_2026-12-29.md",
+                                          "icon":  "📄",
+                                          "category":  "Documentação",
+                                          "size":  "5,8 KB",
+                                          "description":  "Documentação — ESTUDO_ULTRARAW_PRORAW_MOTIONCAM_2026-12-29.md (5,8 KB)"
+                                      },
+                                      {
                                           "name":  "Estudos Modo noturno alternativo.md",
                                           "path":  "./01_documentacao/Estudos Modo noturno alternativo.md",
                                           "icon":  "📄",
@@ -280,6 +288,14 @@
                                           "category":  "Documentação",
                                           "size":  "9,6 KB",
                                           "description":  "Documentação — Estudos smarthdr.md (9,6 KB)"
+                                      },
+                                      {
+                                          "name":  "guia_completo_de_fus_o_raw_hdr_e_dng_para_mobile.md",
+                                          "path":  "./01_documentacao/guia_completo_de_fus_o_raw_hdr_e_dng_para_mobile.md",
+                                          "icon":  "📄",
+                                          "category":  "Documentação",
+                                          "size":  "11,2 KB",
+                                          "description":  "Documentação — guia_completo_de_fus_o_raw_hdr_e_dng_para_mobile.md (11,2 KB)"
                                       },
                                       {
                                           "name":  "guias_tecnicos/ROTEIRO_PERFIS_DE_COR.md",
@@ -350,8 +366,8 @@
                                           "path":  "./01_documentacao/lista_prioridades_camera_app.md",
                                           "icon":  "📄",
                                           "category":  "Documentação",
-                                          "size":  "193,2 KB",
-                                          "description":  "Documentação — lista_prioridades_camera_app.md (193,2 KB)"
+                                          "size":  "232,7 KB",
+                                          "description":  "Documentação — lista_prioridades_camera_app.md (232,7 KB)"
                                       },
                                       {
                                           "name":  "lista_unica_consolidada_camera_app.md",
@@ -398,8 +414,24 @@
                                           "path":  "./01_documentacao/PASSAGEM_DE_BASTAO.md",
                                           "icon":  "📄",
                                           "category":  "Documentação",
-                                          "size":  "36,6 KB",
-                                          "description":  "Documentação — PASSAGEM_DE_BASTAO.md (36,6 KB)"
+                                          "size":  "74,5 KB",
+                                          "description":  "Documentação — PASSAGEM_DE_BASTAO.md (74,5 KB)"
+                                      },
+                                      {
+                                          "name":  "PLANO_NOTURNO_2026-12-29.md",
+                                          "path":  "./01_documentacao/PLANO_NOTURNO_2026-12-29.md",
+                                          "icon":  "📄",
+                                          "category":  "Documentação",
+                                          "size":  "5,9 KB",
+                                          "description":  "Documentação — PLANO_NOTURNO_2026-12-29.md (5,9 KB)"
+                                      },
+                                      {
+                                          "name":  "PLANOS_ITENS_RESTANTES_31-12.md",
+                                          "path":  "./01_documentacao/PLANOS_ITENS_RESTANTES_31-12.md",
+                                          "icon":  "📄",
+                                          "category":  "Documentação",
+                                          "size":  "12,0 KB",
+                                          "description":  "Documentação — PLANOS_ITENS_RESTANTES_31-12.md (12,0 KB)"
                                       },
                                       {
                                           "name":  "PUBLICAR_NO_GITHUB.md",
@@ -497,8 +529,8 @@
                                           "path":  "./02_codigo_fonte/jv/cam/src/br/clone/Ajustes.java",
                                           "icon":  "⚡",
                                           "category":  "Código Java",
-                                          "size":  "54,0 KB",
-                                          "description":  "Código Java — cam/src/br/clone/Ajustes.java (54,0 KB)"
+                                          "size":  "55,1 KB",
+                                          "description":  "Código Java — cam/src/br/clone/Ajustes.java (55,1 KB)"
                                       },
                                       {
                                           "name":  "cam/src/br/clone/AjustesArquivo.java",
@@ -517,28 +549,68 @@
                                           "description":  "Código Java — cam/src/br/clone/Alinhar.java (2,4 KB)"
                                       },
                                       {
+                                          "name":  "cam/src/br/clone/Anim.java",
+                                          "path":  "./02_codigo_fonte/jv/cam/src/br/clone/Anim.java",
+                                          "icon":  "⚡",
+                                          "category":  "Código Java",
+                                          "size":  "1,7 KB",
+                                          "description":  "Código Java — cam/src/br/clone/Anim.java (1,7 KB)"
+                                      },
+                                      {
+                                          "name":  "cam/src/br/clone/ArrastaFoco.java",
+                                          "path":  "./02_codigo_fonte/jv/cam/src/br/clone/ArrastaFoco.java",
+                                          "icon":  "⚡",
+                                          "category":  "Código Java",
+                                          "size":  "6,1 KB",
+                                          "description":  "Código Java — cam/src/br/clone/ArrastaFoco.java (6,1 KB)"
+                                      },
+                                      {
                                           "name":  "cam/src/br/clone/Autor.java",
                                           "path":  "./02_codigo_fonte/jv/cam/src/br/clone/Autor.java",
                                           "icon":  "⚡",
                                           "category":  "Código Java",
-                                          "size":  "16,3 KB",
-                                          "description":  "Código Java — cam/src/br/clone/Autor.java (16,3 KB)"
+                                          "size":  "16,5 KB",
+                                          "description":  "Código Java — cam/src/br/clone/Autor.java (16,5 KB)"
+                                      },
+                                      {
+                                          "name":  "cam/src/br/clone/BarraCalc.java",
+                                          "path":  "./02_codigo_fonte/jv/cam/src/br/clone/BarraCalc.java",
+                                          "icon":  "⚡",
+                                          "category":  "Código Java",
+                                          "size":  "5,2 KB",
+                                          "description":  "Código Java — cam/src/br/clone/BarraCalc.java (5,2 KB)"
+                                      },
+                                      {
+                                          "name":  "cam/src/br/clone/BarraTopo.java",
+                                          "path":  "./02_codigo_fonte/jv/cam/src/br/clone/BarraTopo.java",
+                                          "icon":  "⚡",
+                                          "category":  "Código Java",
+                                          "size":  "21,7 KB",
+                                          "description":  "Código Java — cam/src/br/clone/BarraTopo.java (21,7 KB)"
                                       },
                                       {
                                           "name":  "cam/src/br/clone/Bkt.java",
                                           "path":  "./02_codigo_fonte/jv/cam/src/br/clone/Bkt.java",
                                           "icon":  "⚡",
                                           "category":  "Código Java",
-                                          "size":  "33,9 KB",
-                                          "description":  "Código Java — cam/src/br/clone/Bkt.java (33,9 KB)"
+                                          "size":  "61,5 KB",
+                                          "description":  "Código Java — cam/src/br/clone/Bkt.java (61,5 KB)"
                                       },
                                       {
                                           "name":  "cam/src/br/clone/BktCalc.java",
                                           "path":  "./02_codigo_fonte/jv/cam/src/br/clone/BktCalc.java",
                                           "icon":  "⚡",
                                           "category":  "Código Java",
-                                          "size":  "5,5 KB",
-                                          "description":  "Código Java — cam/src/br/clone/BktCalc.java (5,5 KB)"
+                                          "size":  "11,6 KB",
+                                          "description":  "Código Java — cam/src/br/clone/BktCalc.java (11,6 KB)"
+                                      },
+                                      {
+                                          "name":  "cam/src/br/clone/BktFila.java",
+                                          "path":  "./02_codigo_fonte/jv/cam/src/br/clone/BktFila.java",
+                                          "icon":  "⚡",
+                                          "category":  "Código Java",
+                                          "size":  "2,7 KB",
+                                          "description":  "Código Java — cam/src/br/clone/BktFila.java (2,7 KB)"
                                       },
                                       {
                                           "name":  "cam/src/br/clone/Brilho.java",
@@ -555,6 +627,14 @@
                                           "category":  "Código Java",
                                           "size":  "801 B",
                                           "description":  "Código Java — cam/src/br/clone/BuildersVelhos.java (801 B)"
+                                      },
+                                      {
+                                          "name":  "cam/src/br/clone/Chips50.java",
+                                          "path":  "./02_codigo_fonte/jv/cam/src/br/clone/Chips50.java",
+                                          "icon":  "⚡",
+                                          "category":  "Código Java",
+                                          "size":  "1,1 KB",
+                                          "description":  "Código Java — cam/src/br/clone/Chips50.java (1,1 KB)"
                                       },
                                       {
                                           "name":  "cam/src/br/clone/Cruzar.java",
@@ -601,24 +681,24 @@
                                           "path":  "./02_codigo_fonte/jv/cam/src/br/clone/DngFocal.java",
                                           "icon":  "⚡",
                                           "category":  "Código Java",
-                                          "size":  "1,6 KB",
-                                          "description":  "Código Java — cam/src/br/clone/DngFocal.java (1,6 KB)"
+                                          "size":  "4,0 KB",
+                                          "description":  "Código Java — cam/src/br/clone/DngFocal.java (4,0 KB)"
                                       },
                                       {
                                           "name":  "cam/src/br/clone/DngFocalCalc.java",
                                           "path":  "./02_codigo_fonte/jv/cam/src/br/clone/DngFocalCalc.java",
                                           "icon":  "⚡",
                                           "category":  "Código Java",
-                                          "size":  "911 B",
-                                          "description":  "Código Java — cam/src/br/clone/DngFocalCalc.java (911 B)"
+                                          "size":  "2,5 KB",
+                                          "description":  "Código Java — cam/src/br/clone/DngFocalCalc.java (2,5 KB)"
                                       },
                                       {
                                           "name":  "cam/src/br/clone/DngPos.java",
                                           "path":  "./02_codigo_fonte/jv/cam/src/br/clone/DngPos.java",
                                           "icon":  "⚡",
                                           "category":  "Código Java",
-                                          "size":  "16,1 KB",
-                                          "description":  "Código Java — cam/src/br/clone/DngPos.java (16,1 KB)"
+                                          "size":  "18,3 KB",
+                                          "description":  "Código Java — cam/src/br/clone/DngPos.java (18,3 KB)"
                                       },
                                       {
                                           "name":  "cam/src/br/clone/Esconde.java",
@@ -627,6 +707,46 @@
                                           "category":  "Código Java",
                                           "size":  "9,4 KB",
                                           "description":  "Código Java — cam/src/br/clone/Esconde.java (9,4 KB)"
+                                      },
+                                      {
+                                          "name":  "cam/src/br/clone/Espelho.java",
+                                          "path":  "./02_codigo_fonte/jv/cam/src/br/clone/Espelho.java",
+                                          "icon":  "⚡",
+                                          "category":  "Código Java",
+                                          "size":  "1,2 KB",
+                                          "description":  "Código Java — cam/src/br/clone/Espelho.java (1,2 KB)"
+                                      },
+                                      {
+                                          "name":  "cam/src/br/clone/EspelhoPlano.java",
+                                          "path":  "./02_codigo_fonte/jv/cam/src/br/clone/EspelhoPlano.java",
+                                          "icon":  "⚡",
+                                          "category":  "Código Java",
+                                          "size":  "536 B",
+                                          "description":  "Código Java — cam/src/br/clone/EspelhoPlano.java (536 B)"
+                                      },
+                                      {
+                                          "name":  "cam/src/br/clone/EstabAbre.java",
+                                          "path":  "./02_codigo_fonte/jv/cam/src/br/clone/EstabAbre.java",
+                                          "icon":  "⚡",
+                                          "category":  "Código Java",
+                                          "size":  "380 B",
+                                          "description":  "Código Java — cam/src/br/clone/EstabAbre.java (380 B)"
+                                      },
+                                      {
+                                          "name":  "cam/src/br/clone/Estilingue.java",
+                                          "path":  "./02_codigo_fonte/jv/cam/src/br/clone/Estilingue.java",
+                                          "icon":  "⚡",
+                                          "category":  "Código Java",
+                                          "size":  "44,0 KB",
+                                          "description":  "Código Java — cam/src/br/clone/Estilingue.java (44,0 KB)"
+                                      },
+                                      {
+                                          "name":  "cam/src/br/clone/EstilingueCalc.java",
+                                          "path":  "./02_codigo_fonte/jv/cam/src/br/clone/EstilingueCalc.java",
+                                          "icon":  "⚡",
+                                          "category":  "Código Java",
+                                          "size":  "20,5 KB",
+                                          "description":  "Código Java — cam/src/br/clone/EstilingueCalc.java (20,5 KB)"
                                       },
                                       {
                                           "name":  "cam/src/br/clone/EvNegativo.java",
@@ -645,6 +765,14 @@
                                           "description":  "Código Java — cam/src/br/clone/FaixaLut.java (22,2 KB)"
                                       },
                                       {
+                                          "name":  "cam/src/br/clone/Focais.java",
+                                          "path":  "./02_codigo_fonte/jv/cam/src/br/clone/Focais.java",
+                                          "icon":  "⚡",
+                                          "category":  "Código Java",
+                                          "size":  "5,6 KB",
+                                          "description":  "Código Java — cam/src/br/clone/Focais.java (5,6 KB)"
+                                      },
+                                      {
                                           "name":  "cam/src/br/clone/FormatoBotao.java",
                                           "path":  "./02_codigo_fonte/jv/cam/src/br/clone/FormatoBotao.java",
                                           "icon":  "⚡",
@@ -653,20 +781,92 @@
                                           "description":  "Código Java — cam/src/br/clone/FormatoBotao.java (4,6 KB)"
                                       },
                                       {
+                                          "name":  "cam/src/br/clone/Fusao50.java",
+                                          "path":  "./02_codigo_fonte/jv/cam/src/br/clone/Fusao50.java",
+                                          "icon":  "⚡",
+                                          "category":  "Código Java",
+                                          "size":  "12,8 KB",
+                                          "description":  "Código Java — cam/src/br/clone/Fusao50.java (12,8 KB)"
+                                      },
+                                      {
+                                          "name":  "cam/src/br/clone/FusaoAlinha.java",
+                                          "path":  "./02_codigo_fonte/jv/cam/src/br/clone/FusaoAlinha.java",
+                                          "icon":  "⚡",
+                                          "category":  "Código Java",
+                                          "size":  "13,9 KB",
+                                          "description":  "Código Java — cam/src/br/clone/FusaoAlinha.java (13,9 KB)"
+                                      },
+                                      {
+                                          "name":  "cam/src/br/clone/FusaoCalc.java",
+                                          "path":  "./02_codigo_fonte/jv/cam/src/br/clone/FusaoCalc.java",
+                                          "icon":  "⚡",
+                                          "category":  "Código Java",
+                                          "size":  "39,0 KB",
+                                          "description":  "Código Java — cam/src/br/clone/FusaoCalc.java (39,0 KB)"
+                                      },
+                                      {
+                                          "name":  "cam/src/br/clone/FusaoDng.java",
+                                          "path":  "./02_codigo_fonte/jv/cam/src/br/clone/FusaoDng.java",
+                                          "icon":  "⚡",
+                                          "category":  "Código Java",
+                                          "size":  "27,3 KB",
+                                          "description":  "Código Java — cam/src/br/clone/FusaoDng.java (27,3 KB)"
+                                      },
+                                      {
+                                          "name":  "cam/src/br/clone/FusaoJpg.java",
+                                          "path":  "./02_codigo_fonte/jv/cam/src/br/clone/FusaoJpg.java",
+                                          "icon":  "⚡",
+                                          "category":  "Código Java",
+                                          "size":  "9,7 KB",
+                                          "description":  "Código Java — cam/src/br/clone/FusaoJpg.java (9,7 KB)"
+                                      },
+                                      {
+                                          "name":  "cam/src/br/clone/FusaoMapa.java",
+                                          "path":  "./02_codigo_fonte/jv/cam/src/br/clone/FusaoMapa.java",
+                                          "icon":  "⚡",
+                                          "category":  "Código Java",
+                                          "size":  "1,6 KB",
+                                          "description":  "Código Java — cam/src/br/clone/FusaoMapa.java (1,6 KB)"
+                                      },
+                                      {
+                                          "name":  "cam/src/br/clone/FusaoPrevia.java",
+                                          "path":  "./02_codigo_fonte/jv/cam/src/br/clone/FusaoPrevia.java",
+                                          "icon":  "⚡",
+                                          "category":  "Código Java",
+                                          "size":  "14,4 KB",
+                                          "description":  "Código Java — cam/src/br/clone/FusaoPrevia.java (14,4 KB)"
+                                      },
+                                      {
+                                          "name":  "cam/src/br/clone/FusaoSuave.java",
+                                          "path":  "./02_codigo_fonte/jv/cam/src/br/clone/FusaoSuave.java",
+                                          "icon":  "⚡",
+                                          "category":  "Código Java",
+                                          "size":  "7,1 KB",
+                                          "description":  "Código Java — cam/src/br/clone/FusaoSuave.java (7,1 KB)"
+                                      },
+                                      {
+                                          "name":  "cam/src/br/clone/FusaoXmp.java",
+                                          "path":  "./02_codigo_fonte/jv/cam/src/br/clone/FusaoXmp.java",
+                                          "icon":  "⚡",
+                                          "category":  "Código Java",
+                                          "size":  "920 B",
+                                          "description":  "Código Java — cam/src/br/clone/FusaoXmp.java (920 B)"
+                                      },
+                                      {
                                           "name":  "cam/src/br/clone/Fx.java",
                                           "path":  "./02_codigo_fonte/jv/cam/src/br/clone/Fx.java",
                                           "icon":  "⚡",
                                           "category":  "Código Java",
-                                          "size":  "553,2 KB",
-                                          "description":  "Código Java — cam/src/br/clone/Fx.java (553,2 KB)"
+                                          "size":  "607,4 KB",
+                                          "description":  "Código Java — cam/src/br/clone/Fx.java (607,4 KB)"
                                       },
                                       {
                                           "name":  "cam/src/br/clone/Gesto.java",
                                           "path":  "./02_codigo_fonte/jv/cam/src/br/clone/Gesto.java",
                                           "icon":  "⚡",
                                           "category":  "Código Java",
-                                          "size":  "13,3 KB",
-                                          "description":  "Código Java — cam/src/br/clone/Gesto.java (13,3 KB)"
+                                          "size":  "14,0 KB",
+                                          "description":  "Código Java — cam/src/br/clone/Gesto.java (14,0 KB)"
                                       },
                                       {
                                           "name":  "cam/src/br/clone/Giro.java",
@@ -681,8 +881,8 @@
                                           "path":  "./02_codigo_fonte/jv/cam/src/br/clone/Gravando.java",
                                           "icon":  "⚡",
                                           "category":  "Código Java",
-                                          "size":  "6,5 KB",
-                                          "description":  "Código Java — cam/src/br/clone/Gravando.java (6,5 KB)"
+                                          "size":  "6,6 KB",
+                                          "description":  "Código Java — cam/src/br/clone/Gravando.java (6,6 KB)"
                                       },
                                       {
                                           "name":  "cam/src/br/clone/Guias.java",
@@ -699,6 +899,14 @@
                                           "category":  "Código Java",
                                           "size":  "3,3 KB",
                                           "description":  "Código Java — cam/src/br/clone/GuiasCalc.java (3,3 KB)"
+                                      },
+                                      {
+                                          "name":  "cam/src/br/clone/Hdr50Calc.java",
+                                          "path":  "./02_codigo_fonte/jv/cam/src/br/clone/Hdr50Calc.java",
+                                          "icon":  "⚡",
+                                          "category":  "Código Java",
+                                          "size":  "5,3 KB",
+                                          "description":  "Código Java — cam/src/br/clone/Hdr50Calc.java (5,3 KB)"
                                       },
                                       {
                                           "name":  "cam/src/br/clone/Hfr.java",
@@ -721,8 +929,8 @@
                                           "path":  "./02_codigo_fonte/jv/cam/src/br/clone/Histo.java",
                                           "icon":  "⚡",
                                           "category":  "Código Java",
-                                          "size":  "15,8 KB",
-                                          "description":  "Código Java — cam/src/br/clone/Histo.java (15,8 KB)"
+                                          "size":  "17,5 KB",
+                                          "description":  "Código Java — cam/src/br/clone/Histo.java (17,5 KB)"
                                       },
                                       {
                                           "name":  "cam/src/br/clone/HistoCalc.java",
@@ -761,16 +969,16 @@
                                           "path":  "./02_codigo_fonte/jv/cam/src/br/clone/LenteInfo.java",
                                           "icon":  "⚡",
                                           "category":  "Código Java",
-                                          "size":  "12,8 KB",
-                                          "description":  "Código Java — cam/src/br/clone/LenteInfo.java (12,8 KB)"
+                                          "size":  "15,1 KB",
+                                          "description":  "Código Java — cam/src/br/clone/LenteInfo.java (15,1 KB)"
                                       },
                                       {
                                           "name":  "cam/src/br/clone/Limites.java",
                                           "path":  "./02_codigo_fonte/jv/cam/src/br/clone/Limites.java",
                                           "icon":  "⚡",
                                           "category":  "Código Java",
-                                          "size":  "6,5 KB",
-                                          "description":  "Código Java — cam/src/br/clone/Limites.java (6,5 KB)"
+                                          "size":  "6,8 KB",
+                                          "description":  "Código Java — cam/src/br/clone/Limites.java (6,8 KB)"
                                       },
                                       {
                                           "name":  "cam/src/br/clone/Ljpeg.java",
@@ -801,16 +1009,16 @@
                                           "path":  "./02_codigo_fonte/jv/cam/src/br/clone/Macro.java",
                                           "icon":  "⚡",
                                           "category":  "Código Java",
-                                          "size":  "17,6 KB",
-                                          "description":  "Código Java — cam/src/br/clone/Macro.java (17,6 KB)"
+                                          "size":  "18,5 KB",
+                                          "description":  "Código Java — cam/src/br/clone/Macro.java (18,5 KB)"
                                       },
                                       {
                                           "name":  "cam/src/br/clone/MeusLuts.java",
                                           "path":  "./02_codigo_fonte/jv/cam/src/br/clone/MeusLuts.java",
                                           "icon":  "⚡",
                                           "category":  "Código Java",
-                                          "size":  "8,5 KB",
-                                          "description":  "Código Java — cam/src/br/clone/MeusLuts.java (8,5 KB)"
+                                          "size":  "8,9 KB",
+                                          "description":  "Código Java — cam/src/br/clone/MeusLuts.java (8,9 KB)"
                                       },
                                       {
                                           "name":  "cam/src/br/clone/ModoInicial.java",
@@ -857,8 +1065,8 @@
                                           "path":  "./02_codigo_fonte/jv/cam/src/br/clone/NoiteSeletor.java",
                                           "icon":  "⚡",
                                           "category":  "Código Java",
-                                          "size":  "6,2 KB",
-                                          "description":  "Código Java — cam/src/br/clone/NoiteSeletor.java (6,2 KB)"
+                                          "size":  "8,7 KB",
+                                          "description":  "Código Java — cam/src/br/clone/NoiteSeletor.java (8,7 KB)"
                                       },
                                       {
                                           "name":  "cam/src/br/clone/Ocultos.java",
@@ -917,12 +1125,28 @@
                                           "description":  "Código Java — cam/src/br/clone/Pref.java (1,5 KB)"
                                       },
                                       {
+                                          "name":  "cam/src/br/clone/PreviaCalc.java",
+                                          "path":  "./02_codigo_fonte/jv/cam/src/br/clone/PreviaCalc.java",
+                                          "icon":  "⚡",
+                                          "category":  "Código Java",
+                                          "size":  "379 B",
+                                          "description":  "Código Java — cam/src/br/clone/PreviaCalc.java (379 B)"
+                                      },
+                                      {
                                           "name":  "cam/src/br/clone/PreviaTeto.java",
                                           "path":  "./02_codigo_fonte/jv/cam/src/br/clone/PreviaTeto.java",
                                           "icon":  "⚡",
                                           "category":  "Código Java",
                                           "size":  "2,0 KB",
                                           "description":  "Código Java — cam/src/br/clone/PreviaTeto.java (2,0 KB)"
+                                      },
+                                      {
+                                          "name":  "cam/src/br/clone/PropCache.java",
+                                          "path":  "./02_codigo_fonte/jv/cam/src/br/clone/PropCache.java",
+                                          "icon":  "⚡",
+                                          "category":  "Código Java",
+                                          "size":  "731 B",
+                                          "description":  "Código Java — cam/src/br/clone/PropCache.java (731 B)"
                                       },
                                       {
                                           "name":  "cam/src/br/clone/Pulso.java",
@@ -949,12 +1173,28 @@
                                           "description":  "Código Java — cam/src/br/clone/Recorte.java (21,1 KB)"
                                       },
                                       {
+                                          "name":  "cam/src/br/clone/Revela.java",
+                                          "path":  "./02_codigo_fonte/jv/cam/src/br/clone/Revela.java",
+                                          "icon":  "⚡",
+                                          "category":  "Código Java",
+                                          "size":  "20,1 KB",
+                                          "description":  "Código Java — cam/src/br/clone/Revela.java (20,1 KB)"
+                                      },
+                                      {
+                                          "name":  "cam/src/br/clone/RevelaCalc.java",
+                                          "path":  "./02_codigo_fonte/jv/cam/src/br/clone/RevelaCalc.java",
+                                          "icon":  "⚡",
+                                          "category":  "Código Java",
+                                          "size":  "5,9 KB",
+                                          "description":  "Código Java — cam/src/br/clone/RevelaCalc.java (5,9 KB)"
+                                      },
+                                      {
                                           "name":  "cam/src/br/clone/Simul3.java",
                                           "path":  "./02_codigo_fonte/jv/cam/src/br/clone/Simul3.java",
                                           "icon":  "⚡",
                                           "category":  "Código Java",
-                                          "size":  "32,5 KB",
-                                          "description":  "Código Java — cam/src/br/clone/Simul3.java (32,5 KB)"
+                                          "size":  "32,6 KB",
+                                          "description":  "Código Java — cam/src/br/clone/Simul3.java (32,6 KB)"
                                       },
                                       {
                                           "name":  "cam/src/br/clone/SimulCalc.java",
@@ -969,8 +1209,8 @@
                                           "path":  "./02_codigo_fonte/jv/cam/src/br/clone/SimulSeletor.java",
                                           "icon":  "⚡",
                                           "category":  "Código Java",
-                                          "size":  "28,4 KB",
-                                          "description":  "Código Java — cam/src/br/clone/SimulSeletor.java (28,4 KB)"
+                                          "size":  "29,0 KB",
+                                          "description":  "Código Java — cam/src/br/clone/SimulSeletor.java (29,0 KB)"
                                       },
                                       {
                                           "name":  "cam/src/br/clone/TabelaDng.java",
@@ -979,6 +1219,14 @@
                                           "category":  "Código Java",
                                           "size":  "5,5 KB",
                                           "description":  "Código Java — cam/src/br/clone/TabelaDng.java (5,5 KB)"
+                                      },
+                                      {
+                                          "name":  "cam/src/br/clone/Tele50.java",
+                                          "path":  "./02_codigo_fonte/jv/cam/src/br/clone/Tele50.java",
+                                          "icon":  "⚡",
+                                          "category":  "Código Java",
+                                          "size":  "531 B",
+                                          "description":  "Código Java — cam/src/br/clone/Tele50.java (531 B)"
                                       },
                                       {
                                           "name":  "cam/src/br/clone/TempoCalc.java",
@@ -1005,6 +1253,14 @@
                                           "description":  "Código Java — cam/src/br/clone/Tom.java (4,1 KB)"
                                       },
                                       {
+                                          "name":  "cam/src/br/clone/Topo.java",
+                                          "path":  "./02_codigo_fonte/jv/cam/src/br/clone/Topo.java",
+                                          "icon":  "⚡",
+                                          "category":  "Código Java",
+                                          "size":  "16,5 KB",
+                                          "description":  "Código Java — cam/src/br/clone/Topo.java (16,5 KB)"
+                                      },
+                                      {
                                           "name":  "cam/src/br/clone/ToqueExpo.java",
                                           "path":  "./02_codigo_fonte/jv/cam/src/br/clone/ToqueExpo.java",
                                           "icon":  "⚡",
@@ -1013,20 +1269,28 @@
                                           "description":  "Código Java — cam/src/br/clone/ToqueExpo.java (10,5 KB)"
                                       },
                                       {
+                                          "name":  "cam/src/br/clone/UltraViva.java",
+                                          "path":  "./02_codigo_fonte/jv/cam/src/br/clone/UltraViva.java",
+                                          "icon":  "⚡",
+                                          "category":  "Código Java",
+                                          "size":  "14,5 KB",
+                                          "description":  "Código Java — cam/src/br/clone/UltraViva.java (14,5 KB)"
+                                      },
+                                      {
                                           "name":  "cam/src/br/clone/UmaTela.java",
                                           "path":  "./02_codigo_fonte/jv/cam/src/br/clone/UmaTela.java",
                                           "icon":  "⚡",
                                           "category":  "Código Java",
-                                          "size":  "40,5 KB",
-                                          "description":  "Código Java — cam/src/br/clone/UmaTela.java (40,5 KB)"
+                                          "size":  "42,9 KB",
+                                          "description":  "Código Java — cam/src/br/clone/UmaTela.java (42,9 KB)"
                                       },
                                       {
                                           "name":  "cam/src/br/clone/Vibra.java",
                                           "path":  "./02_codigo_fonte/jv/cam/src/br/clone/Vibra.java",
                                           "icon":  "⚡",
                                           "category":  "Código Java",
-                                          "size":  "3,3 KB",
-                                          "description":  "Código Java — cam/src/br/clone/Vibra.java (3,3 KB)"
+                                          "size":  "3,4 KB",
+                                          "description":  "Código Java — cam/src/br/clone/Vibra.java (3,4 KB)"
                                       },
                                       {
                                           "name":  "cam/src/br/clone/VisorAudio.java",
@@ -1041,8 +1305,8 @@
                                           "path":  "./02_codigo_fonte/jv/cam/src/br/clone/VisorCalc.java",
                                           "icon":  "⚡",
                                           "category":  "Código Java",
-                                          "size":  "2,9 KB",
-                                          "description":  "Código Java — cam/src/br/clone/VisorCalc.java (2,9 KB)"
+                                          "size":  "3,4 KB",
+                                          "description":  "Código Java — cam/src/br/clone/VisorCalc.java (3,4 KB)"
                                       },
                                       {
                                           "name":  "cam/src/br/clone/Voice.java",
@@ -1081,8 +1345,8 @@
                                           "path":  "./02_codigo_fonte/jv/cam/src/br/clone/ZoomCalc.java",
                                           "icon":  "⚡",
                                           "category":  "Código Java",
-                                          "size":  "2,9 KB",
-                                          "description":  "Código Java — cam/src/br/clone/ZoomCalc.java (2,9 KB)"
+                                          "size":  "3,3 KB",
+                                          "description":  "Código Java — cam/src/br/clone/ZoomCalc.java (3,3 KB)"
                                       },
                                       {
                                           "name":  "cam/src/br/clone/ZoomForte.java",
@@ -1169,8 +1433,8 @@
                                           "path":  "./02_codigo_fonte/jv/cam/stubs/br/clone/Caps.java",
                                           "icon":  "⚡",
                                           "category":  "Código Java",
-                                          "size":  "312 B",
-                                          "description":  "Código Java — cam/stubs/br/clone/Caps.java (312 B)"
+                                          "size":  "396 B",
+                                          "description":  "Código Java — cam/stubs/br/clone/Caps.java (396 B)"
                                       },
                                       {
                                           "name":  "cam/stubs/br/clone/Raw.java",
@@ -1839,8 +2103,8 @@
                                           "path":  "./03_scripts_build/publicar.ps1",
                                           "icon":  "⚙️",
                                           "category":  "Script Build",
-                                          "size":  "14,6 KB",
-                                          "description":  "Script Build — publicar.ps1 (14,6 KB)"
+                                          "size":  "14,9 KB",
+                                          "description":  "Script Build — publicar.ps1 (14,9 KB)"
                                       }
                                   ]
                  },
@@ -1853,14 +2117,6 @@
                      "summary":  "CSVs, logs e recortes comparativos de teste.",
                      "open":  false,
                      "children":  [
-                                      {
-                                          "name":  "crop_8k_vs_4k.png",
-                                          "path":  "./05_testes_e_evidencias/crop_8k_vs_4k.png",
-                                          "icon":  "🖼️",
-                                          "category":  "Evidência",
-                                          "size":  "1.017,4 KB",
-                                          "description":  "Evidência — crop_8k_vs_4k.png (1.017,4 KB)"
-                                      },
                                       {
                                           "name":  "probemax_20261220.csv",
                                           "path":  "./05_testes_e_evidencias/probemax_20261220.csv",

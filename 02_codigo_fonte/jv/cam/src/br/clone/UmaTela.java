@@ -22,6 +22,7 @@ import androidx.preference.PreferenceFragmentCompat;
 import androidx.preference.PreferenceScreen;
 import androidx.preference.SwitchPreference;
 
+import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.WeakHashMap;
 
@@ -34,7 +35,7 @@ import java.util.WeakHashMap;
  * mudanca, atualiza valores, visibilidade, cores de resumo e listeners (evitando sobrescrita).
  */
 public final class UmaTela {
-  private static final WeakHashMap<PreferenceScreen, UmaTela> INST = new WeakHashMap<PreferenceScreen, UmaTela>();
+  private static final WeakHashMap<PreferenceScreen, WeakReference<UmaTela>> INST = new WeakHashMap<PreferenceScreen, WeakReference<UmaTela>>();
 
   private final Activity act;
   private final PreferenceScreen screen;
@@ -56,10 +57,11 @@ public final class UmaTela {
       Activity a = pf.getActivity();
       PreferenceScreen sc = pf.getPreferenceScreen();
       if (a == null || sc == null) return;
-      UmaTela u = INST.get(sc);
+      WeakReference<UmaTela> ref = INST.get(sc);
+      UmaTela u = ref == null ? null : ref.get();
       if (u == null) {
         u = new UmaTela(a, sc);
-        INST.put(sc, u);
+        INST.put(sc, new WeakReference<UmaTela>(u));
         u.construir();
       }
       u.esconderMaisAjustes();
@@ -88,6 +90,9 @@ public final class UmaTela {
     // ---- Foto (unido a categoria nativa Fotos) ----
     swFotoHdr(fotos);
     swLocal(fotos, Fx.CHAVE_LUA, "Noturno automático no Foto", "Mostra o ícone de lua em pouca luz usando o empilhamento do Noturno", true, false);
+    listaLocal(fotos, Fx.CHAVE_NOITE_PERFIL, "Perfil do Noturno",
+        new int[] { 0, 1, 2, 3 },
+        new String[] { "Padrão", "Noite clara", "Contrastado", "Natural" });
     lista(fotos, "soften_picture_v2", "Suavização de fotos", new String[] { "0", "2", "1" }, new String[] { "Desativada", "Média", "Alta" });
     tela(fotos, "Ruído e nitidez das fotos", null, "br.clone.Tune", "foto");
     sw(fotos, "distortion_correction", "Correção de distorção", null, false);
@@ -128,7 +133,7 @@ public final class UmaTela {
     Ajustes.rotuloZoomAntigo();
     listaLocal(zoom, "clone_zoom_rotulo", "Rótulos da barra de zoom", new int[] { 1, 2, 3 },
         new String[] { "X (0,6x, 1x, 3x)", "Milímetros (13, 23, 69 mm)", "Híbrido (X; mm ao tocar)" });
-    int[] focais = { 0, 600, 1000, 1220, 1500, 2000, 3000, 5000, 10000 };
+    int[] focais = { 0, 600, 1000, 1220, 1530, 2000, 3000, 5000, 10000 };
     String[] rotFocais = { "Como ficou", "13 mm (0,6x)", "23 mm (1x)", "28 mm (1,2x)", "35 mm (1,5x)", "46 mm (2x)", "69 mm (3x)", "115 mm (5x)", "230 mm (10x)" };
     listaLocal(zoom, Fx.CHAVE_ZOOM_ABRIR, "Distância focal padrão (Foto)", focais, rotFocais);
     listaLocal(zoom, Fx.CHAVE_ZOOM_ABRIR_VIDEO, "Distância focal padrão (Vídeo)", focais, rotFocais);
@@ -137,6 +142,17 @@ public final class UmaTela {
         new String[] { "Como ficou", "25 mm (1x)", "30 mm (1,2x)", "35 mm (1,4x)" });
     swLocal(zoom, "clone_fusion_cam", "Fusion Cam",
         "Um botão para várias focais: tocar de novo no escolhido alterna 23, 28 e 35 mm (13/16/18, 115/230 e, na frontal, 25/30/35)", false, false);
+    swLocal(zoom, "clone_estilingue", "Camera UltraFusion", "Um botão de zoom no lugar da barra: arraste, veja a moldura e solte (sem RAW)", false, false);
+    {
+      Preference escolha = new Preference(act);
+      estiloBase(escolha, "clone_focais");
+      escolha.setTitle("Distâncias focais do UltraFusion");
+      escolha.setSummary("Ligar, desligar ou acrescentar milimetragens");
+      escolha.setOnPreferenceClickListener(new Preference.OnPreferenceClickListener() {
+        @Override public boolean onPreferenceClick(Preference x) { Focais.escolher(act); return true; }
+      });
+      zoom.addPreference(escolha);
+    }
     if (Fx.prop("debug.clone.menuzoom", 1f) != 0f) {
       tela(zoom, "Otimizar zoom digital", "Reforço do app e processamento da câmera", "br.clone.Ajustes", "zoom");
     } else {
@@ -210,8 +226,25 @@ public final class UmaTela {
     }
     sw(modos, "night_mode", "Noturno", null, false);
     sw(modos, "dual_recording_mode", "Gravação múltipla", null, false);
+    swLocal(modos, Fx.CHAVE_LENTES_DUAL, "Simultânea: lentes ao vivo no seletor (teste)",
+        "Usa a 0,6x e a frontal enquanto o seletor está aberto; a tela pisca ao abrir e fechar", false, false);
     sw(modos, "directors_view_mode", "Visão do diretor", null, false);
     sw(modos, "pro_mode_presets", "Mostrar predefinições no modo Pro", null, false);
+
+    // ---- Manter definicoes (chaves nativas Samsung de settings_to_keep.xml) ----
+    if (Fx.prop("debug.clone.manter", 1f) != 0f) {
+      PreferenceCategory manter = novaCategoria("ut_cat_manter", "Manter definições", 775);
+      sw(manter, "keep_camera_mode", "Modo da câmera", "Começar no último modo usado", false);
+      sw(manter, "keep_exposure_value", "Valor de exposição (EV)", "Manter o ajuste de brilho", false);
+      sw(manter, "keep_filters", "Filtros", "Manter o último filtro escolhido", false);
+      sw(manter, "keep_high_picture_resolution", "Alta resolução", "Manter 50/200 MP ao reabrir", false);
+      sw(manter, "keep_selfie_angle", "Ângulo da selfie", "Manter o enquadramento da frontal", false);
+      sw(manter, "keep_portrait_zoom", "Zoom do Retrato", "Manter a lente usada no Retrato", false);
+      sw(manter, "keep_super_steady", "Superestabilização", "Manter ativada no Vídeo", false);
+      swLocal(manter, Fx.CHAVE_MANTER_NOITE, "Perfil do Noturno", "Manter o perfil escolhido ao reabrir", true, false);
+      swLocal(manter, Fx.CHAVE_MANTER_RAW, "RAW", "Manter RAW ligado ao reabrir", true, false);
+      swLocal(manter, Fx.CHAVE_MANTER_MOVIMENTO, "Foto em movimento", "Manter ligada ao reabrir", true, false);
+    }
 
     // ---- Tela ----
     PreferenceCategory telaCat = novaCategoria("ut_cat_tela", "Tela", 800);

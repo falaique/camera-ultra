@@ -41,18 +41,26 @@ final class ZoomCalc {
     return (int) Math.round(de * Math.exp(t * Math.log((double) para / de)));
   }
 
-  /** Duracao em ms pela distancia do salto: 250 ms mais 200 por "vez e (2,7x)" de zoom, ate 700. */
+  /** Duracao em ms pela distancia do salto: 180 ms mais 90 por "vez e (2,7x)" de zoom, ate 380. */
   static int duracao(int de, int para) {
-    if (de <= 0 || para <= 0) return 250;
-    return (int) Math.min(700.0, 250 + 200 * Math.abs(Math.log((double) para / de)));
+    if (de <= 0 || para <= 0) return 180;
+    return (int) Math.min(380.0, 180 + 90 * Math.abs(Math.log((double) para / de)));
   }
 
-  /** Interpolacao entre duas marcas grossas da roda de zoom: geometrica (sem degrau de velocidade ao cruzar cada traco)
-   *  quando geo=true, ou linear original quando geo=false. Crava exatamente z0 em pos=0 e z1 em pos=span. */
-  static int trilho(int pos, int span, int z0, int z1, boolean geo) {
-    if (span <= 0 || pos <= 0) return z0;
-    if (pos >= span) return z1;
-    if (geo && z0 > 0 && z1 > 0) return rampa((float) pos / (float) span, z0, z1);
-    return z0 + (int) ((long) pos * (z1 - z0) / span);
+  /** Roda de zoom, entre duas marcas grossas: z0..z1 (zoom x1000) ocupam os pixels p0..p1 do trilho. Com geo=true cada
+   *  pixel multiplica o zoom pela mesma razao (antes: passos iguais de zoom, com degrau de velocidade em cada marca). */
+  static int posicao(int z, int z0, int z1, int p0, int p1, boolean geo) {
+    if (z1 == z0 || z <= z0) return p0;
+    if (z >= z1) return p1;
+    double t = geo && z0 > 0 && z1 > 0 ? Math.log((double) z / z0) / Math.log((double) z1 / z0) : (double) (z - z0) / (z1 - z0);
+    return p0 + (int) Math.round(t * (p1 - p0));
+  }
+
+  /** Inversa de posicao(): o zoom no pixel p. */
+  static int zoomNa(int p, int p0, int p1, int z0, int z1, boolean geo) {
+    if (p1 == p0 || p <= p0) return z0;
+    if (p >= p1) return z1;
+    float t = (float) (p - p0) / (float) (p1 - p0);
+    return geo && z0 > 0 && z1 > 0 ? rampa(t, z0, z1) : z0 + (int) Math.round((double) t * (z1 - z0));
   }
 }

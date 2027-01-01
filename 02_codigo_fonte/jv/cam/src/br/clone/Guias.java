@@ -193,6 +193,7 @@ public final class Guias {
     camada.addView(v, lp);
     Desvia.registra(a, v);
     botao = v;
+    v.post(new Runnable() { public void run() { Topo.conferir(a); } });
     if (Esconde.ligado()) Esconde.conferir(a);   // controles escondidos: o botao novo entra escondido
   }
 

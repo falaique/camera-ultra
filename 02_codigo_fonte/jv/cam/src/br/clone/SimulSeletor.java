@@ -47,6 +47,10 @@ final class SimulSeletor {
 
   static boolean aberto() { return aberto != null && aberto.isShowing(); }
 
+  static void fechar() {
+    try { if (aberto()) aberto.dismiss(); } catch (Throwable ignored) { }
+  }
+
   static void abrir(final Activity act, final String curA, final String curB, boolean traseiras, final Escolha escolha) {
     if (aberto()) return;
     final float d = act.getResources().getDisplayMetrics().density;
@@ -73,6 +77,8 @@ final class SimulSeletor {
     float r = px(d, vidro ? 28 : 26), rb = vidro ? r : 0;
     fundo.setCornerRadii(new float[] { r, r, r, r, rb, rb, rb, rb });
     raiz.setBackground(fundo);
+    Anim.layout(raiz);
+    Anim.painel(raiz);
 
     TextView titulo = texto(act, "Lentes da Simultânea", 0xFFFCFCFF, curta ? 16 : 19, true);
     titulo.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -243,10 +249,13 @@ final class SimulSeletor {
       public void onCancel(DialogInterface x) { confirma.run(); }
     });
     dlg.setOnDismissListener(new DialogInterface.OnDismissListener() {
-      public void onDismiss(DialogInterface x) { if (aberto == dlg) aberto = null; }
+      public void onDismiss(DialogInterface x) { if (aberto == dlg) aberto = null; Fx.provaFim(null, null, null); }
     });
     aberto = dlg;
     dlg.show();
+    // teste das lentes ao vivo: os cartoes passam a ser recortados da 0,6x e da frontal
+    final boolean aoVivo = lista && Fx.provaEntrar();
+    if (aoVivo) { quadro.a = "2"; quadro.b = "F"; }
 
     final Handler ui = new Handler(Looper.getMainLooper());
     ui.post(new Runnable() {
@@ -268,8 +277,9 @@ final class SimulSeletor {
               // PixelCopy entrega a previa em pe, mesmo com a tela deitada (ver Monitor): copia em pe e gira no desenho
               quadro.rot = decor.getDisplay() == null || Fx.prop("debug.clone.simulgiro", 1f) == 0f ? 0 : decor.getDisplay().getRotation();
               boolean deitada = quadro.rot % 2 != 0;
-              int h = Math.max(2, deitada ? 720 * s.getWidth() / s.getHeight() : 720 * s.getHeight() / s.getWidth());
-              if (copias[vez] == null || copias[vez].getHeight() != h) copias[vez] = Bitmap.createBitmap(720, h, Bitmap.Config.ARGB_8888);
+              int lw = aoVivo ? Math.max(720, Math.min(1440, s.getWidth())) : 720;   // recortes de 3x e 5x: copia maior
+              int h = Math.max(2, deitada ? lw * s.getWidth() / s.getHeight() : lw * s.getHeight() / s.getWidth());
+              if (copias[vez] == null || copias[vez].getHeight() != h) copias[vez] = Bitmap.createBitmap(lw, h, Bitmap.Config.ARGB_8888);
               final Bitmap copia = copias[vez];
               PixelCopy.request(s, copia, new PixelCopy.OnPixelCopyFinishedListener() {
                 public void onPixelCopyFinished(int res) {
@@ -441,7 +451,8 @@ final class SimulSeletor {
           if ("F".equals(v1)) { a = v2; b = v1; }               // a frontal e sempre a segunda da sessao
           else if ("F".equals(v2)) { a = v1; b = v2; }
           else { a = aPrimeiro ? v1 : v2; b = aPrimeiro ? v2 : v1; }
-          escolha.tudo(dlg, sub, a, b, sel.size() > 2 ? sel.get(2) : "");
+          if (Fx.provaAtiva()) Fx.provaFim(a, b, sel.size() > 2 ? sel.get(2) : "");
+          else escolha.tudo(dlg, sub, a, b, sel.size() > 2 ? sel.get(2) : "");
         }
         try { if (dlg.isShowing()) dlg.dismiss(); } catch (Throwable ignored) { }
       }
@@ -464,7 +475,7 @@ final class SimulSeletor {
 
   /** O ultimo quadro copiado da previa e os cartoes que desenham dele. */
   private static final class Quadro {
-    final String a, b;
+    String a, b;
     final java.util.ArrayList<View> minis = new java.util.ArrayList<View>();
     Bitmap imagem;
     int rot;                                                     // giro da tela, em quartos de volta

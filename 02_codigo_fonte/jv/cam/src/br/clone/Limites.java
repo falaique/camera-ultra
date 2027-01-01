@@ -116,4 +116,10 @@ public final class Limites {
   public static double totalComEv(double total, int evPedido, int evMedido) {
     return total * Math.pow(2, (evPedido - evMedido) / 10.0);
   }
+
+  /** ISO depois de cortar o tempo n para o teto do quadro: a luz que falta vai em ISO, menos no Video com ISO escolhido. */
+  public static int isoCortado(int iso, long n, long teto, int isoMax, boolean video, boolean isoManual) {
+    if (n <= teto || video && isoManual) return iso;
+    return (int) Math.min(isoMax, (double) iso * n / teto);
+  }
 }

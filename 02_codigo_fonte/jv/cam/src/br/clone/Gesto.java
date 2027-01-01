@@ -25,7 +25,7 @@ import java.lang.reflect.Method;
  */
 public final class Gesto {
   private static final String TAG = "CloneGesto";
-  public static final int NADA = 0, RAJADA = 1, VIDEO = 2;
+  public static final int NADA = 0, RAJADA = 1, VIDEO = 2, AEB = 3;   // AEB: abre o bracketing (so no Foto)
   public static final String CHAVE_DESLIZAR = "clone_gesto_deslizar"; // 0: esquerda rajada, direita video; 1: invertido
   public static final String CHAVE_SEGURAR = "clone_gesto_segurar";   // 0: nada; 1: video enquanto segura; 2: rajada
   // uma acao por lado (0 nada, 1 rajada, 2 video); sem valor gravado, sai do antigo clone_gesto_deslizar
@@ -95,7 +95,7 @@ public final class Gesto {
     if (Fx.prop("debug.clone.gesto", 1f) != 0f)
       a = acaoDe(s, opcao(c, CHAVE_ESQUERDA, acaoDe(-1, invertido)), opcao(c, CHAVE_DIREITA, acaoDe(1, invertido)), opcao(c, CHAVE_BAIXO, NADA));
     else if (s == PARA_BAIXO) return false;
-    if (a == NADA) return false;
+    if (a == NADA || (a == AEB && Caps.appMode != 0 && Caps.appMode != 3)) return false;
     sentido = s;
     acao = a;
     return true;
@@ -116,7 +116,7 @@ public final class Gesto {
       float tam = (Float) campo(botao, "a");
       float d = Math.max(0f, g);
       semCorte(icone, botao);   // o disco saia cortado pela borda do botao
-      if (acao == VIDEO) contador.setVisibility(View.INVISIBLE);   // o "0" da rajada aparecia no gesto de video
+      if (acao == VIDEO || acao == AEB) contador.setVisibility(View.INVISIBLE);   // o "0" da rajada aparecia no gesto
       else if (tam * 0.5f < d)
         contador.setVisibility(Boolean.TRUE.equals(campo(botao, "t")) ? View.VISIBLE : View.INVISIBLE);
       if (Boolean.TRUE.equals(campo(botao, "u"))) return;   // rajada em curso: o icone fica
@@ -154,6 +154,7 @@ public final class Gesto {
 
   /** Deslize completo: o video roda aqui; a rajada segue o caminho da Samsung (J0). */
   public static boolean completo(View botao) {
+    if (acao == AEB) return abreAeb(botao);
     if (acao != VIDEO) return false;
     try {
       sentido = 0;                  // o icone volta e nao segue mais o dedo
@@ -165,6 +166,20 @@ public final class Gesto {
       ui().post(GRAVAR);
       solta(botao);
     } catch (Throwable e) { Log.w(TAG, "video", e); }
+    return true;
+  }
+
+  private static boolean abreAeb(View botao) {
+    try {
+      sentido = 0;
+      setCampo(botao, "u", false);
+      Object presenter = presenter(botao);
+      presenter.getClass().getMethod("k1").invoke(presenter);   // cancela a foto preparada no toque
+      solta(botao);
+      Context c = botao.getContext();
+      while (!(c instanceof android.app.Activity) && c instanceof android.content.ContextWrapper) c = ((android.content.ContextWrapper) c).getBaseContext();
+      Fx.aebAbrir(c);
+    } catch (Throwable e) { Log.w(TAG, "aeb", e); }
     return true;
   }
 
@@ -200,7 +215,7 @@ public final class Gesto {
   /** Dedo solto depois do deslize: devolve o icone; true = video, sem o fim de rajada. */
   public static boolean fimDoDeslize(View botao) {
     solta(botao);
-    return acao == VIDEO;
+    return acao == VIDEO || acao == AEB;
   }
 
   // ------------------------------------------------ trava do video rapido

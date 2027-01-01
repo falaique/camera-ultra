@@ -181,14 +181,22 @@ public final class MeusLuts {
     return null;
   }
 
+  /** Nome que ainda nao existe em "pasta": um LUT guardado nunca apaga outro. */
+  static File livre(File pasta, String nome) {
+    File f = new File(pasta, nome);
+    int ponto = nome.lastIndexOf('.');
+    String base = ponto < 0 ? nome : nome.substring(0, ponto), ext = ponto < 0 ? "" : nome.substring(ponto);
+    for (int k = 2; f.exists(); k++) f = new File(pasta, base + " (" + k + ")" + ext);
+    return f;
+  }
+
   /** Tira um LUT da faixa (o numero dele fica reservado; o arquivo e guardado em luts/removidos). */
   static synchronized boolean remove(Context c, LutIndice.Item i) {
     File pasta = pasta(c);
     if (pasta == null) return false;
     File de = new File(pasta, i.arquivo), guarda = new File(pasta, "removidos");
     if (!guarda.isDirectory() && !guarda.mkdirs()) return false;
-    File para = new File(guarda, i.arquivo);
-    if (para.exists() && !para.delete()) return false;
+    File para = livre(guarda, i.arquivo);
     if (!de.renameTo(para)) return false;
     Perfis.esquece(Perfis.BASE_LUT + i.n);
     return true;

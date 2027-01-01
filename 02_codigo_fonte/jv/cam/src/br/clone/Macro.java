@@ -209,6 +209,17 @@ public final class Macro {
     } }, 400);
   }
 
+  /** A barra de foco/zoom do Macro sai da frente enquanto o painel TOM esta aberto. */
+  /** Pode haver mais de um painel com o mesmo id na arvore (um por modo visitado): vale qualquer um visivel. */
+  private static boolean algumVisivel(View v, int id) {
+    if (v.getId() == id && v.isShown()) return true;
+    if (v instanceof ViewGroup) {
+      ViewGroup g = (ViewGroup) v;
+      for (int i = 0; i < g.getChildCount(); i++) if (algumVisivel(g.getChildAt(i), id)) return true;
+    }
+    return false;
+  }
+
   private static void tirar() {
     View v = barra;
     barra = null;
@@ -351,7 +362,10 @@ public final class Macro {
         barraZoom(a, true);
         pendentes(a);
         View ref = app == 0 ? null : a.findViewById(app);            // some junto com os botoes do app (no disparo)
-        l.setVisibility(ref == null || ref.isShown() ? View.VISIBLE : View.INVISIBLE);
+        // some tambem com o painel TOM aberto (uma regra so: duas disputavam e a barra piscava)
+        int tom = a.getResources().getIdentifier("color_tune_panel", "id", a.getPackageName());
+        boolean coberto = tom != 0 && Fx.prop("debug.clone.tomesconde", 1f) != 0f && algumVisivel(a.getWindow().getDecorView(), tom);
+        l.setVisibility(!coberto && (ref == null || ref.isShown()) ? View.VISIBLE : View.INVISIBLE);
         View pv = embaixo ? Histo.previa(a.getWindow().getDecorView()) : null;
         if (pv != null && pv.getHeight() > 0 && l.getHeight() > 0) {
           int[] q = new int[2];
@@ -363,7 +377,7 @@ public final class Macro {
           int y = baixo - l.getHeight() - (int) (12 * d);
           if (Math.abs(lp.topMargin - y) > 2) { lp.topMargin = y; l.setLayoutParams(lp); }
         }
-        l.postDelayed(this, 300);
+        l.postDelayed(this, 250);
       } }, 300);
       log("controle no visor");
     } catch (Throwable t) { log("controle " + t); }

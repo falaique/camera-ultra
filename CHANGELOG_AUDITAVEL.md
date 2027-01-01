@@ -1,10 +1,1140 @@
 # Changelog Auditável — Projeto Câmera Ultra (`br.camera.ultra`)
 
+## v0.13-fix368 (31/12) — ultrawide ao vivo ligada por padrao, so abaixo de 2,5x
+
+- fix367: o alvo da UW so entra na previa com zoom do app e do pedido abaixo de `debug.clone.uvmax` (2,5). Teste: 20/20 fotos, 1 video, zoom repetido ate tele, sem erro de camera (uma sessao de teste).
+- fix368: ligada por padrao. `debug.clone.ultraviva=0` desliga; se a camera der erro com o fluxo ativo a protecao desliga sozinha (`debug.clone.uvlimpa=1` religa).
+
+## v0.13-fix366 (31/12) — ultrawide ao vivo continua desligada: erro de camera no zoom para a tele
+
+- fix365 (ligada por padrao) falhou no teste: erro 4 do CameraDevice 7 s depois da 3a foto, no zoom para a tele; a protecao desligou o fluxo. Provedor nao reiniciou.
+- fix366 volta o padrao para desligado (instalada). Mesmo roteiro sem o fluxo: 7 fotos (13/31/145/684/1342 mm, frontal 35 mm, 23 mm) e 1 video, sem erro.
+- Proxima ideia (nao feita): so pedir quadros da UW abaixo de ~3x, ou so durante o gesto.
+
+## v0.13-fix364 (31/12) — ultrawide ao vivo funcionou no aparelho (uvmodo=1)
+
+- Com `debug.clone.ultraviva=1` e `debug.clone.uvmodo=1`: sessao aceita (11 saidas, 640x480), primeiro quadro, 14 quadros ao vivo no arrasto, mais de 2 min com zooms repetidos, sem queda do provedor e sem id fisico invalido. Chaves seguem desligadas por padrao (somem ao reiniciar o aparelho). Ainda nao testado: fotos, video e outras cameras com a chave ligada.
+
+## v0.13-fix364 (31/12) — último quadro da ultrawide guardado e UW ao vivo sem chaves físicas
+
+- **Memória da UW, `debug.clone.uvmemoria` (padrão 1; 0 = como antes):** a cópia feita em 0,6x vai para um slot próprio (vale 5 min; em 0,6x copia a cada 1 s), que vistas mais fechadas não substituem. As vistas guardadas somem se o aparelho girar/inclinar mais de 12°, sofrer aceleração acima de 3,5 m/s² (andar) ou a sessão da câmera mudar (câmera, modo, volta do segundo plano); sem o sensor, nada é mostrado. Os limiares são chute inicial. `Estilingue`, `EstilingueCalc.angulo`.
+- **UW ao vivo, `debug.clone.uvmodo=1` com `debug.clone.ultraviva=1` (ambos padrão 0):** sem id/chave física nos pedidos, alvo só na prévia, zoom do fluxo fixo em 600, `isSessionConfigurationSupported` antes (se recusar, segue a sessão do app). `debug.clone.uvtam=LxA` (padrão 640x480, vale ao abrir o app). Não há prova de que evite a queda do provedor.
+- **Desistência persistida (modos 0 e 1):** se o app/provedor morrer ou a câmera der erro/desconexão com o fluxo ativo, fica desligada até `debug.clone.uvlimpa=1` (reabrir o app). Falso positivo possível: app morto pelo sistema ou câmera tomada por outro app. `UltraViva`, `Fx.camErro/camFechou` + 3 chamadas em `CamDeviceImpl$CameraDeviceStateCallbacks` (smali).
+- **Revisão (mesma fix364, APK refeito):** (1) trocar para vídeo/retrato deixava a marca `uv_ativa` presa e um fechamento brusco depois desligaria a UW à toa; (2) quadro sobrando da sessão anterior podia aparecer como ao vivo, agora é descartado; (3) o sensor ficava registrado em segundo plano, agora sai quando a câmera fecha (as vistas guardadas saem junto); (4) a primeira cópia após ligar o sensor era desperdiçada. Backups `*.antes_revfix364`.
+- **Backups:** `02_codigo_fonte\smali_patches\*.antes_fix364*` (smali alterado em `...depois_fix364.smali`).
+- **Testes no PC:** EstilingueCalc 150, 0 falhas. Sensor, sessão e proteção não têm teste no PC.
+- **APK:** `04_apks_e_chave\camera_ultra_v013_fix364.apk` (`java ok: 633 smali`). **Não instalada nem testada no aparelho.**
+
+## v0.13-fix363 (31/12) — arrastar o anel de foco e protótipo de um botão de focal na barra
+
+- **Anel de foco/exposição (fase 1), `debug.clone.arrastafoco` (padrão 1; 0 desliga):** arrastar o anel o move e, ao soltar, o app recebe um toque no ponto novo (foco, medição e EV refeitos por ele). Só vira arrasto após 180 ms (deslize rápido segue trocando de modo); com AE/AF travado não arrasta; 2º dedo cancela; toque simples e o cadeado não mudam. `ArrastaFoco.java` (novo) + gancho em `PreviewOverlayLayerView.C0` (smali; não mexe em `AeAfView`, diferente do plano, porque o anel em si não tem clique).
+- **Focal na barra (protótipo), `debug.clone.focalbarra` (padrão 0; N = mm, ex.: 85):** um botão a mais na barra nativa da traseira, com `zoomDeMm` (85 mm = 3,7x). Não entra a 1,5% de outro botão, no macro, acima do máximo do modo nem no RAW unificado. `Fx.comFocalExtra`, `EstilingueCalc.posFocal`.
+- **Revisão:** (1) com o botão extra, a barra por lente marca pela faixa de zoom, não pelo ID do comando (acendia junto com o 3x): `Fx.focalSel` + `x9/c.a`, `EstilingueCalc.marcaFocal`; (2) com a Fusion Cam ativa, o toque no extra vai ao valor dele (antes podia ir à focal lembrada do grupo): `Fx.fusaoTap`.
+- **Backups:** `02_codigo_fonte\smali_patches\*.antes_fix363`, `*.antes_revfix363`, `x9_c.antes_focalbarra.smali` e `PreviewOverlayLayerView.antes_arrastafoco.smali`.
+- **Testes no PC:** EstilingueCalc 141, 0 falhas. O arrasto não tem teste no PC.
+- **APK:** `04_apks_e_chave\camera_ultra_v013_fix363.apk` (`java ok: 631 smali`). **Não instalada nem testada no aparelho.**
+
+## v0.13-fix362 (31/12) — flash, timer, proporcao e resolucao de volta na barra
+
+- Segunda restauracao unica (`clone_barra_volta2`), inclusive nas listas por modo. Instalada; barra do Foto conferida na tela.
+
+## v0.13-fix361 (31/12) — 35/120/180 mm no EXIF, voo sem vai-e-volta, barra por modo, visor e fileira do Vídeo
+
+- **EXIF:** de 23 mm para cima o zoom é arredondado para cima em passos de 10 (180 = 7830, 120 = 5220, 35 = 1530); Fusion Cam, "focal padrão" (1500 guardado migra para 1530) e o botão 1,5x usam 1530.
+- **Voo do zoom:** sem quique (escala monótona); nenhum quadro PixelCopy entra durante o voo; sem imagem mais aberta a composição da soltura fica cheia e borrada (nunca encolhe no preto) e sai em crossfade.
+- **UltraFusion:** chave no diálogo de distâncias "Tocar no botão percorre todas as marcadas" (desligada); máximo de 15.
+- **Barra:** Configurações é fixo (menos gravando). Flash, temporizador e proporção: o seletor da fix354 gravava `customize_indicators_*=0`; religados uma vez (`clone_barra_ind1`) e o editor não grava mais desligado. Ocultar vale por modo (`clone_barra_ocultos_<modo>`, herda a lista geral); o editor lista só o do modo.
+- **Vídeo:** fileira do topo recolhida atrás de uma seta (recolhe em 5 s ou gravando; `debug.clone.toporecolhe=0` volta). Painel: toque cicla completo, "4K30"/"FHD60", desligado (ⓘ).
+- **Histograma:** toque cicla histograma, waveform, desligado. No Vídeo: o histograma vazio do Pro, só transparente, fica agora INVISIBLE (provável ladrão do toque) e a cópia usa a maior SurfaceView. Causa não confirmada no aparelho.
+- **Revisão (mesma fix361, APK refeito):** no Vídeo a seta agora existe mesmo com todos os ícones ocultos (antes sumiam seta e lápis, sem como religar), some gravando e pula botões do app quando deitado; no editor, item desligado só nas Configurações e não tocado não vira oculto do modo (`Topo`, `BarraTopo`).
+- **Arquivos:** `EstilingueCalc`, `Estilingue`, `Focais`, `Fx`, `Ajustes`, `UmaTela`, `BarraCalc`, `BarraTopo`, `Topo`, `Gravando`, `Histo`, `LenteInfo`, `VisorCalc` (.java) e testes; backups `*.antes_fix361` em `02_codigo_fonte\smali_patches\`.
+- **Testes no PC:** EstilingueCalc 131, BarraCalc 16, VisorCalc 79, BktCalc 117, 0 falhas. LenteCalcTest segue com 14 falhas (arquivo não alterado).
+- **APK:** `04_apks_e_chave\camera_ultra_v013_fix361.apk` (`java ok: 630 smali`). **Não instalada nem testada no aparelho.**
+
+## v0.13-fix359 (31/12) — UW ao vivo desligada por padrao: travou o provedor de camera
+
+- Com `debug.clone.ultraviva=1` na fix358, 36 s depois o `camera.provider` caiu (CamX, no MCTFENode) e o app mostrou "Erro na camera". Padrao volta a 0.
+
 **Dispositivo alvo:** Samsung Galaxy S25 Ultra (`SM-S938B`, Android 17 / API 37, sem root)  
 **Pacotes ativos:** `br.camera.ultra` + `br.camera.ultraassistant` (assinados com `clone.jks`)  
 **Regra de auditoria:** Cada versão registra data/hora, objetivo, arquivos Java/Smali alterados, backups criados, chave de desligamento (`debug.clone.*`), APK gerado e **status real de verificação no aparelho** (separando o que foi medido do que ainda não foi).
 
 ---
+
+## v0.13-fix358 (31/12) — Ultrawide ao vivo ligada, UltraFusion na horizontal, ímãs óticos mais fortes
+
+- **Ultrawide (causa):** os pedidos nascem do builder que cita a lente física "2"; abaixo de 1x (e em intents fora do filtro) o alvo do fluxo saía e a câmera recusava com `Invalid physical camera id`. Agora todo pedido de builder que cita a "2" leva o alvo. Abaixo de 1x o zoom físico acompanha a câmera (`zoom/0,6`; `debug.clone.uvbase` muda a base, 1 = valor do zoom lógico); de 1x para cima, 1,0. `debug.clone.ultraviva` vale 1 por padrão (0 desliga); falha ao montar a sessão reabre sem a lente.
+- **Horizontal:** o botão fica junto do obturador (direita no giro 90, esquerda no 270), mesma posição física de em pé, com área de toque em pé. A cópia da prévia (PixelCopy vem em pé, como no `Monitor`) agora é copiada com os lados trocados e girada no desenho (`debug.clone.estigiro=0` volta); se a camada da prévia vier girada, as views desfazem o giro.
+- **Ímãs óticos (meia largura em ln do zoom, antes → depois):** lento 1% → 4,5%, médio 6% → 11,5%, rápido 12% → 21,5%. Novo: presa na ótica, só solta com 6% / 17% / 34% (teto de 60% do caminho até a lente vizinha). Meias coladas numa ótica (120 mm) não roubam a trava quando o dedo anda rápido. Meias e 2x/10x inalteradas.
+- **Arquivos:** `UltraViva.java`, `Estilingue.java`, `EstilingueCalc.java`, `EstilingueCalcTest.java` (backups `*.antes_fix358` em `02_codigo_fonte\smali_patches\`).
+- **Testes no PC:** `EstilingueCalcTest` 124 ok, 0 falhas.
+- **APK:** `04_apks_e_chave\camera_ultra_v013_fix358.apk` (`java ok: 625 smali`). **Não instalada nem testada no aparelho.**
+
+## v0.13-fix357 (31/12) — Camera UltraFusion volta a ter voo ao vivo; horizontal sem sobreposição
+
+- **Causa do "0 quadros" e da falta de voo:** parado ou no arrasto, o quadro só era aceito se `LenteInfo.zoomReal` (CONTROL_ZOOM_RATIO, sempre 1,0 no S25) batesse com o zoom: fora de ~1x tudo era descartado. Agora usa a focal equivalente informada pela Samsung (`LenteInfo.mmReal`); no arrasto e na soltura o quadro vale com o zoom em que foi tirado. Logs novos: `estilingue: quadro descartado: <motivo>` (só quando o motivo muda) e `estilingue: sem voo ...`.
+- **Voo "agarrado" (aviso 144):** termina em até 200 ms depois de lente e zoom certos (a exposição segura no máximo mais 400 ms), sem piso de 80% da duração; `SOME_MS` 200 → 120.
+- **Horizontal:** `Topo` e `Estilingue` usam a matriz da tela (`Desvia.naTela`); deitado o botão UltraFusion vai na `decorView`; os ícones do topo e o lápis pulam os lugares ocupados por botões do app (lápis sobre `Controles Pro`) e cabem na altura.
+- `PICTURE_SIZE_TOGGLE` = "Resolução da foto".
+- **Arquivos:** `Estilingue.java`, `EstilingueCalc.java`, `LenteInfo.java`, `Topo.java`, `BarraCalc.java`, `EstilingueCalcTest.java` (backups `*.antes_fix357` em `02_codigo_fonte\smali_patches\`).
+- **Testes no PC:** `EstilingueCalcTest` 111 ok, 0 falhas; `BarraCalcTest` 11 ok. `LenteCalcTest` (arquivo não alterado) mostra 14 falhas, ao que parece de acentuação no console.
+- **APK:** `04_apks_e_chave\camera_ultra_v013_fix357.apk` (`java ok: 625 smali`). **Não instalada nem testada no aparelho.**
+
+## v0.13-fix356 (31/12/2026) — Diagnóstico em horizontal (`ROTATION_90`) e `BRILHO_BOTAO` em `Topo`
+
+- **Arquivos alterados:** `Brilho.java`, `Guias.java`, `BarraCalc.java`, `BarraTopo.java`, `Topo.java`, `Estilingue.java` (backups `*.antes_gemini_1638` em `02_codigo_fonte\smali_patches\`).
+- **O que mudou:**
+  - Adicionado `BRILHO_BOTAO` (`"Brilho máximo da tela"`) em `Topo.java`, `BarraCalc.java` e `BarraTopo.java`, e `v.post(Topo.conferir)` em `Brilho.java` e `Guias.java`.
+  - Adicionado fallback de `pai = decorView` em `Estilingue.java` quando `deitado()` e log diagnóstico `estilingue: oculto ...` (não disparou -> `sv != null` é verdadeiro).
+- **APK gerado:** `04_apks_e_chave\camera_ultra_v013_fix356.apk` (`75.11 MB`, `java ok: 625 smali`). Instalada e aberta no `<SERIAL>` sem `FATAL`.
+- **Causa raiz real encontrada (`Desvia.java:L16`):** na horizontal (`ROTATION_90`), `shooting_mode_layer` é a camada de retrato **girada**! Tanto `Topo.procurar()` quanto `Estilingue.acompanhar()` usam `getLocationInWindow()`, que não aplica a rotação da matriz do pai como `Desvia.naTela(v)` (`transformMatrixToGlobal`). Por isso `Brilho` e `Grades e guias` ficaram sobre a prévia (`[593,1267][728,1402]` e `[923,1267][1058,1402]`) e `Camera UltraFusion` saiu fora da tela.
+
+## v0.13-fix354 (31/12/2026) — Seletor animado da barra superior (8/fileira, máx. 16, sincronizado)
+
+- **Pedido do Ique:** ajustar o menu superior para no máximo **8 ícones por fileira**, limite de **16 selecionáveis**, com **seletor interativo animado** no estilo do seletor de lentes da Simultânea e **sincronização bidirecional** com as Configurações do app (`Configurações → Indicadores na barra`).
+- **Arquivos alterados:** `BarraCalc.java`, `Topo.java`, `BarraTopo.java` (backups `*.antes_gemini_1635` em `02_codigo_fonte\smali_patches\`), `02_codigo_fonte\testes\BarraCalcTest.java`.
+- **O que mudou:**
+  - `BarraCalc.java`: constantes `MAX_POR_FILEIRA = 8` e `MAX_TOTAL = 16`; helpers puros `podeAdicionar`, `fileira`, `coluna`, `quantasFileiras` e mapa `ajusteDe(...)` (`FLASH`, `BACK_VIDEO_FLASH`/`TORCH`, `TIMER`, `RATIO`, `FILTER`, `MOTION_PHOTO`, `FACE`, `RESOLUTION`, `EXPOSURE`, `AUTO_FRAMING` ↔ `customize_indicators_*`).
+  - `Topo.java`: posiciona até 8 ícones por fileira/coluna (incluindo o lápis `Editar ícones do topo`), com quebra automática para a 2ª fileira/coluna (máximo 16).
+  - `BarraTopo.java`: painel flutuante arredondado (`0xFC141416`, `28dp`) com `Anim.layout`/`Anim.painel`, seções **Na barra (toque para tirar)** (separando `Fileira 1 (até 8)` e `Fileira 2 (até 8)`) e **Disponíveis (toque para adicionar)**, badges numerados `1..16`, animação FLIP ao tocar (`PathInterpolator(0.4f, 0f, 0.2f, 1f)`, 220 ms) e resposta tátil de escala (`0.93f -> 1f`). Ao abrir, lê `CameraSettingProvider` (`Ajustes.AUT`, `"get"`); ao salvar em `Pronto`, grava de volta as chaves `customize_indicators_*` alteradas via `"set"`, além de `clone_barra_ocultos` e `clone_barra_ajustes`.
+- **Testes no PC:** `BarraCalcTest` **11 ok, 0 falharam**.
+- **APK gerado:** `04_apks_e_chave\camera_ultra_v013_fix354.apk` (`75.11 MB`, `java ok: 623 smali`).
+- **Verificação real no aparelho (`<SERIAL>`):**
+  - Instalada e aberta sem `FATAL`/`SIGSEGV`/`SIGABRT`.
+  - Toque em `Editar ícones do topo` (`[255,38][405,188]`) abriu o painel com `14 / 16 · 2 fileiras (até 8/fileira)`, `Fileira 1 (até 8)`, badges numerados, pontos `•` nas chaves sincronizadas, `Cancelar` e `Pronto`.
+  - **Não testado ainda:** gravar em `Pronto` alternando uma chave sincronizada e conferir em `Configurações → Indicadores na barra`; quebra real de 2ª fileira com 9–16 ícones ativos na câmera em pé e deitada.
+  - **Detalhe menor observado:** `PICTURE_SIZE_TOGGLE` apareceu como `"Camera picture size toggle"` (falta rótulo em português em `BarraCalc.NOMES`).
+
+## v0.13-fix353 (31/12/2026) — Camera UltraFusion: reduz retenção do borrão pós-troca
+
+- **Arquivos alterados:** `Estilingue.java` (backup `Estilingue.java.antes_gemini_1631` em `02_codigo_fonte\smali_patches\`).
+- **O que mudou:** `VOO_MS` `680 → 600`, `VOO_TROCA_MS` `1500 → 1100`, `SOME_MS` `460 → 200`, `ESPERA_MAX_MS` `3200 → 1400`; em `Voo.tempo()`, com `naLente` e `d > 380`, teto da espera de AE em `d > 750`; log diagnóstico `estilingue: pixelcopy res=...` em `fotografar()`.
+- **APK gerado:** `04_apks_e_chave\camera_ultra_v013_fix353.apk` (`75.09 MB`, `java ok: 617 smali`).
+- **Verificação real no aparelho (`<SERIAL>`, `ultraviva=0`):** 4 swipes (`1500->803`, `803->1746`, `1746->600`, `600->2756`, `2756->1043`, `1043->600`), **0 FATAL/SIGSEGV/SIGABRT**, `Total 1096 frames | Janky 22 (2.01%) | P50=6ms | P90=8ms | P99=42ms`. Nenhum erro `pixelcopy res=...` apareceu no logcat, mas `ao vivo no arrasto` seguiu `0 quadros`.
+
+## v0.13-fix352 (31/12/2026) — Camera UltraFusion (zoom estilingue) refinado e app mais fluido
+
+- Nome: o botão único de zoom passa a se chamar **Camera UltraFusion** (Configurações e lista de vibrações).
+- Quadro e botão em **milímetros**; marcas óticas em amarelo com trava forte; 46 e 230 mm (recorte ótico de 2×) com trava média; 16, 18, 28 e 35 mm com trava leve. Curso curto de 1× a 0,6×.
+- Cor por perda de qualidade: branco até 10×, amarelo, âmbar, laranja, vermelho perto de 100×, em transição contínua.
+- Ao abrir o zoom, a imagem atual encolhe ao vivo e em volta aparece a última vista aberta (memória, não é ao vivo), mais escura.
+- Soltura ao vivo com borrão de zoom (12 camadas) que espera a lente nova entregar quadros.
+- Vibração própria em Vibração → Camera UltraFusion.
+- Correção: acima de 15× o quadro saía deslocado da tela (o zoom de tela da prévia era somado à posição).
+- Fluidez do app: leitura das chaves com cache de 0,5 s (PropCache), rampa de zoom dos botões mais curta (gravando, fica como antes), painéis mais rápidos, conferências pós-troca de modo separadas em vários passos.
+- Arquivos: Estilingue.java, EstilingueCalc.java, PropCache.java (novo), Fx.java, ZoomCalc.java, Anim.java, FaixaLut.java, Histo.java, Vibra.java, LenteInfo.java, Ajustes.java, UmaTela.java; testes em 02_codigo_fonte/testes; cópias em smali_patches (*.antes_fluidez, *.antes_mm, *.antes_ultrafusion).
+- Testes no PC: EstilingueCalcTest 73 ok, ZoomCalcTest 23/23, PropCacheTest ok.
+- No aparelho (versões intermediárias do dia): foto nas 5 lentes, travas em 3× e 5×, 1×→0,6× em 230 px, engasgos 0,62% dos quadros no estilingue, sem FATAL.
+- Toque no botão alterna as focais da lente em uso; inércia (deslize curto passa uma lente, esticado chega ao fim); mola elástica; borrão proporcional ao salto.
+- Ímã depende da velocidade do dedo: devagar quase não gruda (escolher o mm), rápido gruda forte.
+- Ultrawide ao vivo (UltraViva.java): fluxo 640x480 da lente física "2" na sessão do Foto, com zoom próprio em 1x; abaixo de 23 mm ela é a imagem. Chave debug.clone.ultraviva=1 (padrão 0). Desliga sozinha após 3 aberturas sem quadro.
+- Borrão só sai com lente, zoom e exposição assentados (teto 3,2 s).
+- Segunda fileira no topo (Topo.java): grade, ocultar controles, ajustes do Pro e lápis para editar a barra (BarraTopo.java, BarraCalc.java), inclusive Configurações.
+- Configurações: "Distâncias focais do UltraFusion" (Focais.java, chave clone_focais; debug.clone.focais=0).
+- Testes no PC: EstilingueCalcTest 100 ok, BarraCalcTest 6 ok.
+- No aparelho: prévia e foto em 1x na última versão. 20 gravações de zoom (versão anterior) analisadas quadro a quadro. **Não confirmado na última versão:** foto após zoom, voo de saída, editor da barra, tela das distâncias, 5 câmeras.
+- Corrigido no caminho: se o app morresse no meio da abertura, o pedido de prévia citava a ultrawide sem a sessão tê-la e a tela ficava preta.
+- Falta: avaliação do Ique; 50M, Macro, gravação, paisagem; atalhos de focal fora do UltraFusion (barra Samsung).
+
+Segunda rodada (mesma versão; build no PC, **nada verificado no aparelho**):
+- Pisca-pisca 0,6×/recorte (causa provável): abaixo de 1× o fluxo extra da ultrawide não entra no pedido. UltraViva: Surface limpa a cada sessão e só no Foto, desistência vence em 10 min, sessão recusada reabre a câmera, bitmap reaproveitado, rotação deitada.
+- Horizontal: segunda fileira na faixa lateral; UltraFusion arrasta para a direita (aproxima) ou esquerda (abre); textos em mm dentro da tela.
+- Pinça com os mesmos quadros e voo do botão (debug.clone.pinca=0; original em smali_patches/m9_l.antes_pinca.smali).
+- "Ocultar interface" escondido por padrão (religa no lápis); engrenagem marcada no lápis aparece; escondidos liberam vaga na barra.
+- Voo cancelado ao trocar câmera/modo/zoom; saída antecipada se a lente não troca; quadro antigo não é guardado como zoom novo.
+- Vídeo com Pro: o histograma vazio do Pro fica invisível.
+- Testes no PC: EstilingueCalcTest 105 ok, BarraCalcTest 6 ok.
+
+## v0.13-fix351 (31/12/2026) — zoom estilingue
+
+- Ajuste "Zoom estilingue" (Zoom e lentes, desligado por padrão). Chave debug.clone.estilingue: 0 = nunca, 2 = forçar.
+- Um botão no lugar da barra de zoom. Arrastar para cima/baixo mostra só uma moldura com o zoom; a imagem não muda. Ao soltar, uma foto da prévia avança com borrão enquanto a câmera aplica o zoom (ZoomView.C1). Toque sem arrastar = 1x. Voltar o dedo ao início = desistir.
+- Vale em Foto e Vídeo sem RAW; com RAW ligado ou gravando, a barra normal fica.
+- Arquivos novos: Estilingue.java, EstilingueCalc.java, testes/EstilingueCalcTest.java (24 ok). Alterados: Fx.java, Histo.java, UmaTela.java, Ajustes.java. Originais em smali_patches (*.antes_estilingue, *.antes_revisao).
+- Revisão antes do fechamento corrigiu: desistir ia a 1x; moldura/animação cobriam os controles; frontal aceitava 0,6x; botão subia junto com a barra escondida.
+- No aparelho: Foto, Vídeo, frontal, desistir, toque = 1x, foto depois do zoom, RAW ligado (barra normal), painel MAIS (sem botão), ajuste ligado; animação conferida quadro a quadro; sem FATAL.
+- **Não testado:** 50M com o estilingue, Macro, gravando, paisagem, soltura partindo de mais de 15x.
+
+## v0.13-fix350 (31/12/2026) — AEB dentro de MAIS
+
+- A vaga do Expert RAW em MAIS vira o item "AEB", que abre a tela de bracketing. Chave: debug.clone.aebmais=0 (o rótulo "AEB" fica, pois é recurso).
+- Fora do Foto/Pro, ou sem RAW, o AEB abre na lente do zoom da tela.
+- Tela: "‹ AEB" amarelo ao lado do disparador no lugar do "✕" e do título; sem animação de troca.
+- Arquivos: Fx.java, Bkt.java, ld/l.smali, te/l0.smali, res/values*/strings.xml (SM_EXPERT_RAW). Originais em smali_patches (*.antes_aebmais*).
+- Passar pelos modos até MAIS zerava o zoom: o AEB agora usa o último zoom do Foto (BktCalc.zoomDaEntrada; 117 testes ok).
+- 50M: sombras mais fortes e nuvens preservadas (lift r^4, força automática até 4,5). Mesma cena: 50M média 88, 12M 89; antes 71 contra 92.
+- No aparelho: item AEB em MAIS abre a tela; um bracketing gravou 8 arquivos (HDR DNG+JPG); "‹ AEB" voltou; vindo do Foto em 3x abriu em 3x; foto em 0,6x, 1x, 3x, 5x e frontal; sem FATAL.
+- **Não verificado:** ruído das sombras ampliado, céu estourado de verdade, 4 quadros com HDR, DNG no Lightroom.
+- A tela do AEB continua sendo própria (não usa as barras da Samsung); virar modo com barras nativas exige levar a captura em rajada para a sessão da câmera (não investigado).
+
+## v0.13-fix349 (31/12/2026) — HDR no 50 MP (etapa 1)
+
+Em cena clara, o 50M passa a ser fotografado com menos exposição (1,5 EV; 1 EV com o aparelho quente, ISO desce antes do tempo) e a revelação devolve o brilho, levanta só as sombras (até x3) e comprime apenas o que passa do branco. O DNG recebe a diferença em BaselineExposure.
+Arquivos: Hdr50Calc.java (novo), Fx.java, Fusao50.java, Dev.smali (backup Dev.antes_hdr50.smali). Chaves: debug.clone.hdr50=0 desliga; hdr50ev; hdr50luz (luz mínima, padrão 2 ISO.s); hdr50sombra (-1 automático).
+
+Visto no aparelho (versões anteriores desta fix): a câmera obedece a exposição pedida (k 2,0 a 2,17), DNG com BaselineExposure +1 EV, sombras quase pretas de 65% para 50% (teto x2,5) e 32% (teto x4), com 41% no 12M.
+NÃO testado no aparelho: a versão final instalada (teto x3 e as duas correções da revisão: disparo manual herdando o k de um HDR; brancos acinzentados em cena de pouco contraste), cena com o céu estourando, 4 quadros com HDR (aparelho quente) e a abertura do DNG no Lightroom. Testes de PC passam.
+
+## v0.13-fix348 (31/12/2026) — correções da revisão e da rodada de testes
+
+Escrito, compilado e instalado. Testes de PC: Tele50, Chips50, PreviaCalc, BktCalc (117), DngFocalCalc, Fusao50 e Fusao50Junta passam.
+
+Correções:
+- Troca 50M/12M no 3x: a resolução anterior é guardada em "clone_tele50" (nas preferências do app virava texto e a leitura falhava); o app confere se o botão trocou e tenta de novo (até 4 vezes); espera 900 ms; não age durante disparo/timer nem na frontal; também reage à escolha manual de resolução e à reabertura. Visto no aparelho: 2 ciclos 1x→3x→1x trocando no 1º toque.
+- Junção de 4 quadros: número de sequência repetido (câmera reaberta) deixava de juntar ou misturava disparos. Só teste de PC.
+- Obturador acima de 1 s: 50M com um quadro só. Não testado no aparelho.
+- O recorte do JPG/HEIC de 50M usa o zoom do disparo (gancho em Quad.smali, backup Quad.antes_zoomfoto.smali).
+- AEB: o recorte escolhido não volta ao padrão ao reabrir no zoom nativo; pelo gesto sem RAW abre na lente do zoom. Só teste de PC.
+- Histograma/dados da lente seguem a altura real do preview ao trocar de modo/proporção. Não conferido no aparelho em Vídeo/9:16.
+
+Verificado no aparelho (fix346/347/348): AEB 18, 28 e 10x (DNG e HDR recortados); frontal só os botões; 50M nas 5 lentes salvando DNG + HEIC; passeio pelos modos.
+
+Aberto:
+- **50M perde alcance dinâmico**: mesma cena, 20,4% estourado em 50M contra 5,2% em 12M (12M usa o HDR da Samsung; 50M revela quadro(s) com a mesma exposição).
+- 1 queda ao trocar de modo saindo de Comida ("Zoom is not supported ... 2000..2000", pilha só da Samsung); não repetiu em 6 idas e voltas.
+- Junção de 4 quadros não reconferida (aparelho em nível térmico 2). Assistant não está instalado.
+
+## v0.13-fix347 (31/12/2026) — 50M com 2x e 3x; o 3x passa sozinho a 12M na tele
+
+**O que mudou**
+- Botões 2x e 3x no 50M (`Chips50.java`, novo; gancho em `sd/l.smali`, backup `PhotoZoomController_sd_l.antes_chips50.smali`). Chave `debug.clone.chips50=0`.
+- De 2,9x até antes do 5x o app toca o botão de resolução e passa a 12M (tele de 3x); ao sair, volta a 50M (`Tele50.java`, novo; `Fx.tele50`). Chave `debug.clone.tele50=0`.
+- Junção de 4 quadros só abaixo de 3x (`Fusao50.quadrosNaLente`).
+
+**Tentado e desfeito:** liberar a troca de lente dentro da sessão de 50 MP (a tele de 3x só preenche parte do quadro e a foto sai quebrada) e mudar a escolha do passo em `Quad.guess` (a imagem virava listras). `Caps.smali` e `Quad.smali` voltaram ao que eram.
+
+**Verificado no aparelho:** 2x no 50M sai em 4080x3060; 3x troca para 12M e sai em 4000x3000 pela tele (69 mm); voltar ao 1x devolve a sessão de 50 MP; 5x/10x em 50M saem limpos (12 MP, o aparelho não entrega 50 MP na tele por este caminho). Sem exceções fatais.
+
+**APK:** `04_apks_e_chave/camera_ultra_v013_fix347.apk`.
+
+---
+
+## v0.13-fix346 (31/12/2026) — 50M com 4 quadros, recorte de focal no DNG e no AEB, preview mais baixo
+
+**O que mudou**
+- 50M na principal: 4 quadros RAW pedidos e fundidos (`Fusao50.java`, novo). Aparelho quente (nível térmico >= 2): 1 quadro. Esperas da câmera e do obturador alongadas enquanto funde (`Fx.blockMs`, `q8/q0`). Chave `debug.clone.raw50q` (padrão 4; 1 desliga).
+- DNG respeita a focal escolhida (13/16/18 na UW, recortes da principal e da tele): `DngFocal.baseDaFoto`/`corteDaFoto`/`recorte`, ganchos em `Quad.smali` e `Dng.smali` (backups `*.antes_recorte.smali`). Chave `debug.clone.recorte50=0`.
+- DNG usa a data do nome do arquivo: a galeria passa a abrir o HEIC, com o DNG logo atrás.
+- AEB (bracketing): linha "Recorte" por lente, já marcada na focal da câmera (`Bkt`, `BktCalc`). Chave `debug.clone.bktcorte=0`.
+- Preview 3:4 e 1:1 do Foto desce 180 px para abrir espaço na barra de cima (`PreviaCalc.java`, novo; gancho em `vb/c.smali`, backup `PreviewManager_vb_c.antes_previadesce.smali`; histograma acompanha). Chave `debug.clone.previadesce` (px; 0 desliga).
+
+**Verificado no aparelho**
+- Dois disparos 50M de 4 quadros seguidos sem erro (fusão em 18 a 20 s; nível térmico 1 -> 2).
+- DNG de 4 quadros contra 1 quadro, mesma cena: ruído 1,7 a 2,4 vezes menor; a 100% o prédio mantém o detalhe.
+- Recorte no DNG: tele 10x e UW 18 mm. AEB em UW 16 mm: DNGs e HDR com `a405=16`.
+- Galeria abre o HEIC. Toque de foco no preview novo, chips de lente, frontal e Vídeo sem falha.
+
+**Falta verificar**
+- A espera longa com o aparelho quente (o erro antigo não voltou a ser provocado).
+- AEB em 18, 28, 10x e frontal 30/35.
+
+**APK:** `04_apks_e_chave/camera_ultra_v013_fix346.apk`. Testes no PC: `Fusao50Test`, `Fusao50JuntaTest`, `DngFocalCalcTest`, `BktCalcTest`, `PreviaCalcTest`.
+
+---
+
+## v0.13-fix345 (31/12/2026) — fusão: quadro longo não passa mais fantasma em textura fraca no escuro
+
+- Ponto 1 da revisão do Gemini (`FusaoCalc.regioes`): o ruído descontado da textura passa a ser o maior entre o da referência e a média dos dois quadros. Só muda quadros mais limpos que a referência; nos curtos fica como antes.
+- Teste novo `testes/FusaoTexturaTest.java`: quadro 4x deslocado 8 px era descartado em 3%, agora em 100%; cena parada continua sem descarte. 18 testes de fusão passam.
+- Na única rajada real disponível no PC, a variante só da referência quase não mudou nada (a combinada não foi medida nela).
+- Ponto 2 (mediana sem piso) não procede: o piso já existe. Ponto 3 (um só nível de preto) não mudado.
+- Aparelho: instalada; uma foto em cada uma das 5 lentes; rajada HDR de 5 quadros com 6 de 6 arquivos, sem queda; JPG fundido sem fantasma visível.
+
+## v0.13-fix344 (31/12/2026) — teste: pacote com nome Samsung não muda o processamento (sem mudança de código)
+
+- Sonda com 5 nomes (com.samsung.android.ultrateste.sonda, com.samsung.android.scan3d, com.samsung.android.ruler, com.sec.android.app.camera.ultra, com.sec.android.app.vtcamera): todos `isSamsungCamera=false` no UniHal. Sondas desinstaladas.
+- Cópia completa do app como `com.samsung.android.ultrateste.camera` ("Ultra SS teste"), instalada ao lado: abre, tira 12M, aceita 50M (RAW 8160x6120, modo 39), e o UniHal continua desligado (`isSamsungCamera=false`, `3RD_PARTY_BYPASS`), igual ao br.camera.ultra. Depois, em 1x: cópia 24M 4284x5712 e 50M 6120x8160; br.camera.ultra 50M 6120x8160. No recorte do prédio os dois 50M são praticamente iguais (`05_testes_e_evidencias/pacote_samsung/`).
+- 200 MP não foi refeito: a condição que o nome deveria mudar não mudou.
+- MGC 9.8.102 (`scan3d`): no dex e nas 5 libs nativas examinadas não há `samsungcamera`; as chaves `unihalMode`, `unihalEnableMode` e `unihal.plusMode` estão no catálogo `custom_request_keys` (campo digitado pelo usuário nas configurações). Parte do código é cifrada (PairIP) e não foi vista. AGC não examinado.
+
+## v0.13-fix344 (31/12/2026) — 50M revelado do RAW de 50 MP
+- Foto em 50M: a saída RAW10 8160x6120 leva a tag 0x140002 e a sessão leva shootingMode 39 (`Fx.hi50Stream`/`tlSess`; gancho em `CamDeviceImpl.m0`). O JPG/HEIC é a nossa revelação do RAW (`Quad.pass`) e um DNG 8160x6120 é salvo junto.
+- Ajustes só do 50M: ganho 2,4 (antes saía escuro: luz 86 contra 137 do 12M; agora 127 com 2,4), redutor de ruído 0,4 e nitidez 0,9 (o padrão 1,4/0,7 borrava; com redutor 0 aparecem quadrados verdes). Chaves: `debug.clone.raw50` (0 desliga), `raw50ganho`, `raw50nr`, `raw50nit`.
+- Conferido no aparelho: 0,6x e 1x saem 6120x8160; 5x sai 3000x4000; 12M e frontal fotografam; RAW ligado em 50M volta para 12M sem derrubar; sem FATAL/VerifyError. Não conferido: baixa luz, objeto em movimento, DNG no Lightroom, vídeo.
+- Backups: `smali_patches/*.antes_raw50*` (Fx, Raw, Quad, Dev, CamDeviceImpl, PhotoMakerBase — este voltou ao original).
+
+## v0.13-fix343 (31/12/2026) — diagnóstico do 50M sem detalhe (clone sem mudança de código)
+- App de teste, mesmo aparelho e cena, nos pacotes `com.samsung.*` e `br.teste.sonda`: **os dois ficam `isSamsungCamera=false`** (3rd party); trocar o nome do pacote não liga o processamento da Samsung.
+- JPEG do HAL, detalhe no mesmo trecho (nitidez): 12M ampliado 62, 50M com modo 39 na captura 46, com 39 também na sessão 34. O JPEG de 50M não traz detalhe a mais; o caminho com ganho medido a olho é o RAW de 50 MP revelado por nós.
+- Imagem: `05_testes_e_evidencias/zoom4x/50m_jpeg_sonda_12m_cap_sessao.png`. A sonda foi desinstalada.
+
+## v0.13-fix343 (31/12/2026) — botão 12M/50M volta ao Foto (ainda sem ganho de detalhe)
+- `Fx.java`: sem RAW, o menu nativo de resolução aparece e a escolha acima de 13 MP passa (`debug.clone.altares=0` volta ao 12 MP fixo; cópia em `smali_patches/Fx.java.antes_altares`). O menu alterna 12M e 50M; 200M não aparece.
+- No aparelho: o pedido sai como 8160x6120 (a 0,6x grava 6120x8160; a 35 mm, 4080x5440). Mesma cena a 35 mm: **a 50M saiu mais mole e mais escura que a 12M** (`05_testes_e_evidencias/zoom4x/50m_clone_vs_12m.png`).
+- Log: o HAL trata o clone como app de terceiros (`isSamsungCamera=false`, `UNI_SHOOTING_MODE_3RD_PARTY_BYPASS`) e a sessão vai com `shootingmode=1`, captura `SINGLE`.
+
+## v0.13-fix342 (31/12/2026) — sai o 4x/92 mm
+- Pedido do Ique: como o 4x não compensa, saiu o passo 4x/92 mm do botão 2x (código da fix338 e a chave `debug.clone.zoom4`). `Fx.java` voltou ao estado anterior; cópia com o 4x em `smali_patches/Fx.java.antes_sem4x`.
+- No aparelho: instalado (hash igual), botão 2x tocado duas vezes segue em 2x/46 mm, lentes tocadas, um disparo gravou foto, 0 erros no log.
+
+## v0.13-fix338 (31/12/2026) — RAW de 50 MP no app de teste (clone sem mudança)
+- RAW10 **8160x6120** real na principal: câmera 0, `semCreateOutputConfiguration(-1, surface, 0, 0x140002)` + `shootingMode=39` como **parâmetro de sessão** e na captura, prévia junto. O primeiro pedido de cada abertura do app saiu só com 12 MP (4080x3060, passo 5120, dentro do buffer grande); os seguintes, com 50 MP (passo 10240).
+- Revelado no PC (`02_codigo_fonte/teste_pacote_samsung/revela.js`): no 4x, o 50 MP fica um pouco acima do 12 MP e claramente abaixo da 3x. Imagem: `05_testes_e_evidencias/zoom4x/4x_raw_12mp_50mp_3x.png`.
+- Não medido: se o pacote `com.samsung.*` é necessário; 50 MP com quadros deslocados (super-resolução); baixa luz. App de teste desinstalado.
+
+## v0.13-fix338 (31/12/2026) — 50 e 200 MP no app de teste (clone sem mudança)
+- Câmera 0 com `semCreateOutputConfiguration(..., 2)` + `shootingMode=39`: **8160x6120** com prévia; **16320x12240** só com a sessão levando o JPEG (foco e exposição medidos numa sessão de prévia antes). A etiqueta 2050 falha; a câmera 56 recusa as duas.
+- Recorte 4x (mesma cena, medida de nitidez): 50 MP 17, 200 MP 18, 3x 70. O 200 MP sem o processamento da Samsung não mostrou mais detalhe que o 50 MP.
+- Imagem: `05_testes_e_evidencias/zoom4x/4x_50mp_200mp_3x.png`. Falta: comparar com um 200 MP da câmera original (nó `AiHighRes`, 5 quadros); saber se precisa do pacote Samsung.
+
+## v0.13-fix338 (31/12/2026) — teste do pacote `com.samsung.*` (app à parte, sem mudança no clone)
+- Sonda em `02_codigo_fonte/teste_pacote_samsung/`: com pacote `com.samsung.*` a **câmera 56 abre** (focal 6,3 mm, zoom até 8x) e faz 4x na principal. Modo de resolução máxima: só 1920x1080 (sessão recusada).
+- Mesma cena, mesmo app: 4x pela 3x (câmera 0) muito mais nítido que o 4x da 56 (Laplaciano 86 x 12). **Renomear não se justifica pelo 4x.**
+- Sonda desinstalada depois do teste. Não testado: 200 MP, noite, Retrato original de 2 lentes.
+
+## v0.13-fix341 (31/12/2026) — 4x pela principal: testado e descartado (aparelho voltou à fix338)
+- fix339/340: 4x com a sessão presa no sensor 5 — **"Erro na câmera"** ao abrir (10 saídas de vários quadros). Não usar esses APKs.
+- fix341: chave de fábrica `zoomLockTrigger=1` — em 4x o sensor ativo passou para o 6 (3x) do mesmo jeito. Não usar.
+- Câmera 56 (só principal) exige pacote `com.samsung.*`.
+- **Comparação** (dia, mesma cena): 4x pela 3x bem mais nítido que o recorte 2x da principal (variância do Laplaciano 11 x 3). Imagem em `05_testes_e_evidencias/zoom4x/`. 200 MP não testado.
+
+## v0.13-fix338 (31/12/2026) — 4x / 92 mm dentro do botão 2x (Foto, JPG/HEIF)
+- Tocar no 2x já escolhido alterna 46 ↔ 92 mm (só no Foto, sem RAW, com Fusion Cam ligado; `debug.clone.zoom4=0` volta).
+- **Conferido:** rótulo 2× → 4× → 2×; arquivo em 4x: 4000x3000, 92 mm, focal 7,9 mm (sensor do 3x) com zoom 1,33. Ou seja, **recorte da 3x**, não da principal como o aviso 140 sugeria.
+- **Não conferido:** nitidez comparada com um recorte da principal (200 MP).
+
+## v0.13-fix337 (31/12/2026) — Panorâmica lembra a focal de cada lente
+- Revisão: a focal escolhida (28 mm, 16 mm etc.) se perdia ao trocar de lente. Agora volta 1,5 s depois da troca. `debug.clone.frontpano=0` não desliga mais a correção da ultra.
+- **Conferido:** 1x em 28 mm, 3x, volta ao 1x em 28 mm; 0 erros. o Ique confirmou que os recortes da fix336 funcionam.
+- Teste de fumaça do Foto (0,6x a 5x, disparo, frontal) passou na fix336.
+
+## v0.13-fix336 (31/12/2026) — 16 e 18 mm na Panorâmica
+- A ultra da Panorâmica passa a abrir pela câmera lógica em qualquer caminho: gancho em `gd/h.D` (`Fx.panoLenteCamera`, só traseira; `debug.clone.panoultra=0` volta). O gancho em `rd/q` (fix335) saiu.
+- **Conferido:** na prévia a escala que melhor casa é 1,25 (16 mm) e 1,30 (18 mm), esperado 1,23 e 1,33 (celular em movimento, semelhança baixa); 1x, 2x, 3x, 5x, ultra, frontal e volta sem erro.
+- **Não conferido:** arquivo salvo com o recorte.
+
+## v0.13-fix335 (30/12/2026) — Panorâmica: ultra pela câmera lógica (**instalada, NÃO testada**)
+- A medição da prévia mostrou que 16/18 mm da fix334 **não mudavam o enquadramento** (o pedido mostrava o zoom, a imagem não). Recorte pelo sensor também não mudou.
+- Tentativa: a lente ultra da Panorâmica abre pela câmera lógica (`Fx.panoLenteCamera`, gancho em `rd/q.v`; `debug.clone.panoultra=0` volta).
+- Só conferido: compila, hash confere, abre na câmera 0. O celular desconectou antes da medição. **Se a ultra falhar, voltar para a fix334.**
+
+## v0.13-fix334 (30/12/2026) — 16 e 18 mm na Panorâmica; ótica no 5x
+- A ultra roda como câmera 2, onde o zoom do app não vale; o recorte vai direto no pedido (`panoFrontAe`). Ótica ligada na traseira principal/tele (`debug.clone.panoois=0` volta).
+- **Conferido:** ultra envia 1,0 / 1,23 / 1,33; 5x com ótica ligada; 0 erros. **Não conferido:** arquivo salvo com recorte.
+- Frontal: Camera2 declara só estabilização desligada e sem ótica; a chave Samsung `swVideoStabilization=1` chega ao pedido, efeito não comprovado.
+
+## v0.13-fix333 (30/12/2026) — Recortes Fusion na Panorâmica (fix332 e fix333)
+- Com o Fusion Cam ligado, tocar de novo na lente escolhida muda a focal também na Panorâmica; vindo de outra lente, o app troca de lente (`Fx.fusaoTap`). `debug.clone.panofusao=0` desliga.
+- **Conferido:** 1x envia 1,0 / 1,22 / 1,5; 5x alterna com 10x; trocas 1x, 3x, 0,6x sem erro. **Não conferido:** enquadramento do recorte na ultra-angular e o recorte no arquivo salvo.
+- **Estabilização na traseira: sem solução.** Eletrônica do Camera2 modos 1 e 2 derruba a lente principal (`debug.clone.panoeisr`, desligada por padrão). Ótica não conferida.
+
+## v0.13-fix331 (30/12/2026) — Panorâmica não congela mais ao trocar de lente
+- Sintoma (Ique): trocar a lente na Panorâmica congelava a imagem. Causa (log): a estabilização eletrônica posta pelo clone (fix221) na traseira fazia o HAL falhar (`eis3_init() failed`) e a câmera caía (erro 4).
+- Agora a eletrônica vale só na frontal (`panoFrontAe`). `debug.clone.panoeis=0` desliga tudo.
+- **Conferido no aparelho:** 7 trocas seguidas (0,6x, 1x, 2x, 3x, 5x), varredura em 1x salvou o arquivo, frontal abre; 0 erros de câmera.
+
+## v0.13-fix330 (30/12/2026) — Barra de foco/zoom do Macro com uma só regra
+- Revisão das mudanças do dia: dois laços disputavam a visibilidade da barra do Macro (podia piscar no disparo). Agora um laço só: some no disparo e com o painel TOM aberto.
+- **Conferido no aparelho:** some com o painel aberto e volta ao fechar; 0 FATAL. O disparo com temporizador não foi observado.
+
+## v0.13-fix329 (30/12/2026) — Toque na lente durante a gravação não reabre a câmera (RAW ligado)
+- Pelo código: `rawZoomTap` chegava a `rawPhysSelect` (que reabre) sem olhar `recBusy`, diferente dos outros pontos. Agora, gravando, o toque na lente não tem efeito (a câmera segura a lente atual).
+- Defeito **não reproduzido** no aparelho (a gravação rápida não inicia por adb). Conferido: fora da gravação, com RAW, a troca de lentes continua; 0 FATAL.
+
+## v0.13-fix328 (30/12/2026) — Remover LUT não apaga mais o backup de outro de mesmo nome
+- Revisão: ao remover um LUT, um guardado antes em `luts/removidos` com o mesmo nome era apagado. Agora ganha número (`MeusLuts.livre`).
+- PC: `LutGuardaTest` 3/0 (novo, falhou antes). Aparelho: hash confere, abre sem erro; remover não foi exercitado lá.
+- Revisão do Timelapse sem achado.
+
+## v0.13-fix327 (30/12/2026) — Voz "gravar" nos outros modos de vídeo; 3ª lente avisa quando parou
+- Revisão: "gravar" não fazia nada na gravação dupla, câmera lenta e vídeo retrato (a lista de modos de vídeo da voz estava incompleta; agora usa `Caps.videoMode`, sem o 36).
+- Revisão: depois de um erro do codificador da 3ª lente, a gravação seguinte avisava que estava gravando nela; agora avisa que parou (`Simul3.estado`).
+- **Só compilado e instalado** (hash confere, abre sem erro). Não testado: exige falar os comandos e provocar erro de codificador. Sem teste de PC (classes Android).
+- Achado não comprovado, não mexido: disco cheio durante a Simultânea poderia descartar o temporário da 3ª lente.
+
+## v0.13-fix326 (30/12/2026) — TOM também no Macro
+- O Macro roda na sessão Comida (motor 5), que (1) não deixava o motor de cor ser montado e (2) logo depois gravava o filtro dela e `FOOD=0` por cima. `Fx.tomMotor` monta o motor 4 no Macro (sempre, para mudar ao vivo); `Fx.macroComTom` barra `p8/e0.p0` e `hd/d.J1`/`U1` (backups `smali_patches/*antes_tommacro*`). A barra de foco/zoom some enquanto o painel TOM está aberto (`Macro.vigiarPainel`).
+- **Conferido no aparelho:** prévia sem tom com o ajuste zerado; muda ao vivo; foto salva com a cor; barra some e volta; Foto normal depois de zerar; 0 FATAL. Sem teste de PC (classes Android). `debug.clone.tommacro=0` tira.
+- Depois: toque para focar no Macro mostra o anel, sem erro; TOM na frontal do Foto conferido na prévia (contraste), sem foto.
+
+## v0.13-fix325 (30/12/2026) — Menu TOM: corrigido no Foto, no Vídeo (frontal) e no Timelapse (builds fix322–325)
+- Pedido do Ique: TOM em todos os modos. **Achado:** no Foto o ícone e o painel abriam, mas a cor não chegava à prévia (o motor de filtros não era ligado no caminho da prévia). Gancho `Fx.tomMotor` em `androidx/work/impl/e.smali` (backup `smali_patches/androidx_work_impl_e.antes_tomfoto.smali`).
+- Vídeo: TOM também não é apagado na frontal. Timelapse: botão novo (`debug.clone.tomtl=0` tira).
+- **Conferido no aparelho:** Foto (prévia e HEIC com a cor, zerar volta), Vídeo (prévia e MP4; brilho médio do MP4 igual com e sem TOM), Vídeo frontal (botão aparece), Timelapse (MP4 com a cor); lentes da Foto trocadas sem erro; 0 FATAL. Sem teste de PC (classes Android).
+- **Ressalva:** em 4K HDR a prévia fica bem mais clara enquanto o TOM está ligado (na captura de tela); o arquivo não estoura. Vale o Ique olhar na tela.
+- **Ficaram sem TOM:** Macro (foto sairia colorida, mas a prévia não mostra e as barras de foco/zoom cobrem o painel; `debug.clone.tommacro=1` só para estudo); Noturno e Panorâmica (o processamento ignora o filtro); Retrato (o filtro de retrato ocupa o mesmo motor); Gravação simultânea e câmera lenta (pipeline próprio/alta taxa, inferido do código, não testado).
+- Pro e Vídeo Pro já tinham o TOM da Samsung (não retestados). Não conferido: Foto frontal, 50 MP, Vídeo SDR.
+
+## v0.13-fix321 (30/12/2026) — Vídeo manual respeita o ISO escolhido
+- Achado em revisão: só com o ISO manual, o tempo automático passava de um quadro e o app compensava subindo o ISO escolhido (pedia 100, gravava 300). `Limites.isoCortado`: no Vídeo com ISO manual o ISO fica e só o tempo é limitado (a imagem escurece, como no Pro). A prévia da foto continua compensando.
+- PC: `IsoVideoTest` 5/0 (novo, falhou antes). Aparelho: hash confere; Vídeo com ISO forçado no piso gravou 1/30 com ISO 12; 0 FATAL.
+
+## v0.13-fix320 (30/12/2026) — "Manter ligada ao reabrir" (Foto em movimento) passa a valer
+- Achado em revisão (leitura do código): com o ajuste desligado, a Foto em movimento era desligada ao abrir e religada 0,6 s depois. `Fx.manterAoAbrir` marca que o padrão não deve religar nesta abertura.
+- Compilado; sem teste no PC. Conferida na fix321 com a foto em movimento ligada: com o ajuste desligado ficou desligada ao reabrir; com ele ligado voltou a ligar.
+
+## v0.13-fix319 (30/12/2026) — revelação do Noturno não reacende sobre a prévia
+- Achado em revisão (leitura do código, não reproduzido): se a camada já tinha sido limpa (erro, vigia), o último quadro a reacendia e ela ficava presa. `Revela.quadro` só congela se o efeito ainda está ativo.
+- Sem teste no PC (classe Android). Aparelho: hash confere, um disparo Noturno, revelação rodou e saiu da tela, 0 FATAL. O caso de erro em si não foi provocado.
+
+## v0.13-fix318 (30/12/2026) — "Só JPG" vale mesmo saindo da tela durante a junção
+- Achado em revisão: trocar de lente ou sair do painel enquanto o HDR era juntado apagava a escolha "Só JPG" e os DNG ficavam. Nenhuma foto se perdia. `BktFila.desiste` só limpa a série que ainda está copiando.
+- PC: `BktFilaTest` 25/0 (4 novos, falharam antes). Aparelho: hash confere; disparo com "Só JPG" e saída 2,5 s depois deixou só o `_HDR.jpg` (4 DNG apagados), 0 FATAL.
+
+## v0.13-fix317 (30/12/2026) — AEB no Pro abre na lente escolhida
+- Defeito da fix315 achado em revisão: no Pro o AEB abria sempre na 1x. `Fx.bktLente` passa a usar o comando da câmera (`BktCalc.lenteDoPro`).
+- PC: `BktCalcTest` 92/0 (4 novos, falharam antes). Aparelho: hash confere; no Pro o ícone AEB está na barra e o painel abre em 3x, 5x e 0,6x conforme a lente escolhida; 0 FATAL. Teste de fumaça (30/12, 09h): 0,6x, 1x, 3x, 5x e frontal disparam com RAW (DNG+JPG) e sem RAW (HEIC), 0 FATAL/VerifyError/ANR.
+- fix316 conferida no aparelho: disparos em 46 mm (DNG, HDR e JPG 2032×1522, focal 46) e 35 mm (2670×2000, focal 35).
+
+## v0.13-fix316 (30/12/2026) — recorte 23/35/46 mm no painel AEB (lente 1x)
+- `Bkt.java`: linha "Recorte" (só na lente 1x) e moldura na prévia; o DNG sai com DefaultCrop centrado e focal 35 mm de 35/46; o mosaico continua inteiro. `DngPos.recorta` novo; `FusaoDng` recorta a prévia embutida do HDR. Chave `debug.clone.bktcorte` (0 esconde).
+- PC: suíte passou (inclui `RecorteDngTest` 6/6, novo, que falhou antes). Aparelho: instalado (hash confere), painel abre com a linha "Recorte", 0 FATAL/VerifyError. **Falta:** disparar em 35/46 mm (USB desconectou).
+
+## v0.13-fix315 (30/12/2026) — bracketing solto só no Pro
+- Vindo do Foto o bracketing sempre junta o HDR e a linha "Juntar HDR" some; no Pro dá para escolher, e o atalho AEB (barra e arrasto) aparece também lá. Chave `debug.clone.bktsolto` (1 = como antes).
+- PC: `BktCalcTest` 88/0. Aparelho: foi junto na fix316; **falta** conferir o ícone na barra do Pro.
+
+## v0.13-fix314 (30/12/2026) — Anti-fantasma: cena com muita sombra não derruba mais o meio-tom parado (instalada)
+
+- **Defeito (da fix312, apontado pelo Gemini e reproduzido no PC):** com muita área quase preta, o erro global de exposição era viciado pelo ruído e o meio-tom parado do quadro longo saía descartado (18,8% do quadro no teste).
+- **Correção** (`FusaoCalc.regioes`): só célula com sinal acima de max(2%, 3× ruído de leitura) entra na mediana. Antes: `smali_patches/FusaoCalc.java.antes_somapiso`.
+- **PC:** `FusaoFantasmaFracoTest` 8/8 (o novo falhava antes); suíte de fusão e bracketing sem falhas. **Aparelho:** hash conferido, abre sem erro fatal; sem disparo novo.
+- **Não confirmadas:** as outras duas falhas apontadas (ruído em `text` nos quadros longos; objeto estreito no escuro) não se reproduziram como efeito da fix312. Fica o limite antigo: mudança fraca com ruído alto passa.
+
+## v0.13-fix313 (30/12/2026) — ZSL não aproveita quadro da prévia acima do teto de ISO analógico (instalada)
+
+- **Defeito:** na frontal no escuro (29/12 21:25) a prévia ia a ISO 1599 com teto analógico 406. O RAW só recebe o ganho até o teto, então o quadro valia cerca de −2 EV; a ZSL o tratava como "0 EV" e dispensava os quadros longos (contas conferem: 41 ms × 1599 contra referência de ~38 ms × 404 = +2,1 EV nominal, RAW 1,12x).
+- **Correção:** `Bkt.capturar` pula quadro do anel com ISO acima do teto (`BktCalc.anelVale`). Chave: a mesma `debug.clone.zsl`. Antes: `smali_patches/Bkt.java.antes_zslteto`, `BktCalc.java.antes_zslteto`.
+- **PC:** `BktCalcTest` 82/0 (3 novos). **Aparelho:** hash conferido, abre, AEB 1x 4/4 + HDR + JPG, ZSL segue entrando de dia, sem erro fatal. A cena escura na frontal **não** foi repetida.
+- **fix312 em movimento:** no mesmo disparo havia mão balançando uma garrafa; saíram uma vez só, sem cópias.
+
+## v0.13-fix312 (30/12/2026) — HDR: menos fantasma em coisa de pouco contraste que se move (instalada)
+
+- **Defeito:** a mão em movimento saía em cópias sobrepostas (frontal, 29/12 21:25). Os quadros longos entravam no miolo da mão como se ela estivesse parada: a diferença por ponto ficava abaixo do ruído.
+- **Correção** (`FusaoCalc.regioes`): além do teste por ponto, compara a média com sinal de uma vizinhança 48x48 (folga de 5%) e avança a rejeição uma célula. Desconta o erro global de exposição (mediana das células) e tolera textura fina desalinhada; as duas salvaguardas vieram de revisão por dois subagentes, que mostraram até 2,6x mais grão em cena escura parada sem elas. Chave: a mesma `debug.clone.hdrfantasma`. Antes: `smali_patches/FusaoCalc.java.antes_mao`.
+- **PC:** `FusaoFantasmaFracoTest` (novo) 7/7 (falhava antes); demais testes de fusão e bracketing sem falhas. Disparos 21:25 refundidos: afastamento da referência na mão 5,0/3,2/4,1% -> 2,9/2,7/2,7%; grão na parede igual. Duas cenas paradas: parte descartada 1,7 -> 1,7% e 3,6 -> 3,9%.
+- **Aparelho:** hash conferido; um AEB 1x de dia gravou 4/4 + `_HDR.dng` + JPG, sem erro fatal. Mão em movimento ainda não foi fotografada com a fix312.
+- **Limite:** o borrão que já vem no quadro de referência (38 ms na frontal à noite) não é da fusão e continua.
+- **Não integrado:** anti-moiré proposto pelo Gemini criou xadrez de pontos claros em área clara de um disparo real.
+
+## v0.13-fix311 (30/12/2026) — Lua do Foto não trava mais fora da câmera principal (fix308 a fix311, instalada e testada)
+
+- Defeito: no escuro, com o ícone de lua aceso, a 0,6x não gravava a foto e o app travava. Sem o desvio de quadro único (fix308, testada e retirada) o **driver de câmera** caía (SIGSEGV).
+- Correção: abaixo de 1x e de 3x para cima, o Super Noite vai desligado ao HAL e a lua não aparece; a foto sai normal. Gancho em `yc/q.d(Z)` e `yc/q.A(Z)` (`Fx.noite`, `Fx.superNoite`, `Fx.semLua`; `smali_patches/q.smali`, anterior em `q.antes_lualente.smali`). `debug.clone.lua=1` força o comportamento antigo.
+- Teste no S25, cena escura: 1x, 0,6x, 2x, 3x, 5x, 1x e frontal salvaram (7/7), 0 quedas.
+- Também testado: sair do AEB durante o disparo (0 s e 0,7 s) mantém os quadros já gravados e o disparo seguinte funciona (4/4).
+
+## v0.13-fix307 (29/12/2026) — Ajustes da revisão do Gemini (fix306 e fix307, instalada e testada)
+
+- `Fx.voltarMacro`: confere se há tela válida antes de sair do estado Macro; sem tela, nada muda.
+- `Fx.nightPatch`: a exceção do ícone de lua no Foto fica só para a frontal; as traseiras voltam ao comportamento anterior (a lua não apareceu nelas na cena de teste).
+- Teste no S25: gesto e botão saem do Macro para o Foto; traseiras 0,6x/1x/3x/5x salvaram (fix306); frontal 3/3 e traseira 1/1 (fix307); 0 quedas.
+
+## v0.13-fix305 (29/12/2026) — Macro volta ao Foto de verdade; frontal salva com a lua (fix303 a fix305, instalada e testada)
+
+- Sair do Macro (gesto de voltar ou botão `<`): antes o gesto saía do app e o botão deixava a câmera ultrawide com os controles do Macro. Agora a tela reabre limpa no Foto (`Fx.teclaVoltar`, `Fx.voltarMacro`, gancho em `Camera.onKeyUp`; cópia anterior em `smali_patches/Camera.antes_macrovoltar.smali`).
+- Frontal com o ícone de lua não salvava foto (desvio para quadro único em `Fx.nightPatch`). A exceção do Noturno agora vale também para o Foto.
+- Teste no S25: frontal 2/2, traseiras 0,6x/1x/3x/5x, 0 quedas. `Noite (soma)` (fix296): 5/5 quadros, fusão 3,6 s, JPG 2,8 s.
+- Visto uma vez: painel AEB com prévia preta em "Medindo…"; reabrir resolveu. Não reproduzido.
+
+## v0.13-fix302 (29/12/2026) — Revelação do Noturno perto da foto final (fix299 a fix302, instalada)
+
+- Curva de brilho/contraste (`RevelaCalc.paraFinal`, `debug.clone.revelacurva=0` desliga), medida na camada opaca contra a foto da mesma cena; teste `RevelaCurvaTest`.
+- No último quadro a camada fica opaca e congela; some 1,2 s depois, sem ficar sobre a prévia. Opacidade sobe até 100% junto com os quadros.
+- Medição no S25 (fix301, depois da captura): pretos p5 2 x 3, meios-tons p50 81 x 79, claros p75 96 x 95 (revelação x foto). Calibrada em UMA cena; a matriz de cor do sensor ainda não é usada.
+
+## v0.13-fix298 (29/12/2026) — Revelação para no fim da captura (compilada, AINDA NÃO instalada)
+
+- `Revela.java`: no último quadro da rajada o efeito congela; quadros atrasados são descartados. Falta conferir no aparelho.
+
+## v0.13-fix297 (29/12/2026) — Revelação no Noturno ligada por padrão; ícone de lua de volta
+
+- `debug.clone.revela` passa a valer 1 por padrão. No aparelho, `debug.clone.lua` estava forçada em 0 (por isso o Noturno automático sumiu do Foto) e foi limpa.
+- Instalada (hash igual). Lua e revelação ainda sem conferência visual.
+
+## v0.13-fix296 (29/12/2026) — Opção Noite (soma) no bracketing
+
+- Passo EV `Noite (soma)`: todos os quadros na mesma exposição longa (até 0,3 s), somados.
+- Revisão: borda repetida no alinhamento e medição que errava 18% entre quadros iguais, corrigidas com testes.
+- Instalada; **sem disparo no aparelho ainda**.
+
+## v0.13-fix295 (29/12/2026) — Redução de ruído no _HDR.jpg
+
+- `FusaoSuave`: cor limpa em meia resolução sem atravessar borda de luz ou cor; luminância leve, menor onde há luz. Só no `_HDR.jpg`; o DNG não muda. `debug.clone.hdrsuave=0` desliga.
+- Revisão por 2 agentes: detalhe colorido pequeno saía cinza, textura fina alisada e uma só thread; os três corrigidos, com testes.
+- 13 testes no PC sem erro. Instalada (hash igual); **sem teste no aparelho** (em uso em outro app).
+
+## v0.13-fix294 (29/12/2026) — Pontos coloridos nas sombras do HDR
+
+- Defeito em um HDR da frontal: pontos coloridos em sombras (também com a curva anterior). Causa: `NoiseProfile` do aparelho traz ruído de leitura 0; o real passava de 8 DN e o anti-fantasma o tomava por movimento, trocando pontos do quadro claro pelo escuro.
+- `FusaoCalc.leitura`: mede o ruído nos pontos escuros de cada quadro (limitado pelo que aparece abaixo do preto, para textura não contar).
+- No PC, sobre os mesmos quadros: descarte do quadro claro 16,7% → 1,4%, zeros no trecho conferido 261 → 0, pontos sumiram nos recortes. Novo `FusaoSombraTest`; 12 testes sem erro. Revisão por 2 agentes: textura escura contando como ruído e amostragem só de colunas pares, corrigidas.
+- Instalada (hash igual). No aparelho (HDR das 21:25, frontal, 4 quadros): sem pontos isolados nas sombras, só grão. Mão em movimento sai em cópias sobrepostas; igual com o código anterior (defeito antigo, pendente).
+
+## v0.13-fix293 (29/12/2026) — Contraste forte no JPG do HDR
+
+- Escolha do Ique sobre o HDR das 21:09 (a curva anterior levantava demais as sombras). `FusaoPrevia`: `sombra` 1.5 → 0.5, `preto` 0 → 0.35. Voltar ao anterior: `debug.clone.hdrsombra=1.5` e `debug.clone.hdrpreto=0`.
+- Efeito medido nos testes: pele média 165/134/117 → 153/124/108; pele clara sem mudança; sombra muito escura deixa de ser levantada. Expectativas de `FusaoCorTest`, `FusaoJpgTest` e `FusaoMapaTest` atualizadas.
+- 11 testes no PC sem erro. Instalada (hash igual); **sem teste no aparelho** (celular em uso no Lightroom).
+
+## v0.13-fix292 (29/12/2026) — AEB ao arrastar o obturador, NR no XMP e correções da revisão
+
+- Ajuste **Deslizar para baixo** ganhou `Bracketing AEB` (só no Foto; `Gesto.java`, `arrays.xml`). No aparelho: abriu o painel, sem foto; ajuste devolvido a Rajada (ou GIF).
+- DNG do HDR leva `ColorNoiseReduction`/`LuminanceSmoothing` no XMP, do perfil de ruído (`FusaoXmp`; `debug.clone.hdrnr=0` desliga). Visto no DNG do aparelho; o efeito no Lightroom não foi conferido.
+- Revisão: "Só JPG" passa a valer pelo ajuste do disparo (antes podia apagar DNG de série já na fila); espelho do vídeo só na frontal.
+- Lâmpada (aviso 125): ombro logarítmico acima do branco, **desligado** (`debug.clone.hdrlampada=1`): segura a luz, mas muda a cor de laranja estourado (2 testes de cor).
+- Testes no PC sem erro; um HDR 4/4 e uma foto por lente sem FATAL.
+
+## v0.13-fix291 (29/12/2026) — DNG da frontal em pé no modo Foto
+
+- Relato (aviso_app_126): RAW da frontal de cabeça para baixo. Causa: `br.clone.Dng` usa `JPEG_ORIENTATION`, que na selfie espelhada vem 90 onde o sensor pede 270 (o AEB calcula sozinho e já gravava 270).
+- `DngFocal.orientacao` + `DngFocalCalc.giroDng` (troca 6 por 8 só na frontal com `SAVE_AS_FLIPPED`=1); gancho em `Dng.smali` (backup em `smali_patches`). `GiroDngTest` falhou antes e passa.
+- No aparelho: DNG frontal Orientation=8, traseiro=6. Não testado: deitado, selfie sem espelho. Não conferido no Lightroom.
+
+## v0.13-fix290 (29/12/2026) — HDR pode salvar só o JPG
+
+- Painel do AEB: linha **Salvar HDR** (DNG + JPG / Só JPG; vale com Juntar HDR). Só JPG apaga os DNG da série depois do JPG salvo; se o JPG falhar, ficam os DNG.
+- No aparelho: um disparo, 4/4, `so JPG, 4 DNG apagados`, único arquivo novo `_HDR.jpg`. Não testado: falha do JPG.
+- Noite Max no Foto: `SUPPORT_PHOTO_MAX_NIGHT_SHOT=true` no flags.txt muda a flag (log), mas o botão não apareceu em cena clara; chave removida depois do teste.
+
+## v0.13-fix289 (29/12/2026) — foto em movimento na frontal em pé
+
+- Na fix288 o vídeo da frontal era anexado, mas saía de cabeça para baixo: a selfie salva espelhada mantém o giro de 90° e o vídeo não era espelhado.
+- `Espelho.java`/`EspelhoPlano.java` espelham o quadro antes de codificar (só na frontal e com `SAVE_AS_FLIPPED`=1); ganchos em `BeautyPhotoMaker.smali` e `Motion.smali` (backups em `smali_patches`). `EspelhoTest` ok.
+- No aparelho: frontal retrato, foto e 1º quadro do vídeo na mesma orientação e lado; traseira anexa vídeo (testada na fix288). Não testado: deitado e selfie sem espelho.
+
+## v0.13-fix288 (29/12/2026) — mapa de tons no DNG (desligado) e foto em movimento na frontal (compilada, NÃO instalada)
+
+- `FusaoMapa.java`: `ProfileGainTableMap` 24x32x513 com o mesmo tom local do JPG; curva de perfil reta, DNG 1.6, XMP sem sombras/realces. `debug.clone.hdrmapa=1` liga (padrão 0: ainda não visto no Lightroom).
+- `FusaoMapaTest` 6/0 (DNG e JPG diferem no máximo 0,6 nível no modelo do leitor); `FusaoRawTest` 32/32; demais testes de fusão sem erro.
+- `BeautyPhotoMaker.smali`: `Motion.feed` no quadro da prévia da frontal (causa lida no código; a chamar no aparelho). Backup em `smali_patches`.
+- No aparelho, para comparar: `DCIM/Camera/MAPA_A_atual.dng`, `MAPA_B_mapa.dng`, `MAPA_C_mapa_curva_proraw.dng` (disparo das 18h31).
+
+## v0.13-fix287 (29/12/2026) — ZSL ligada no HDR; TOM sem barra por cima
+
+- ZSL padrão 2 quadros quando Juntar HDR está ligado (`debug.clone.zsl=-1` desliga; `zslluz=1` volta a exigir o mesmo tempo; `zslmede=1` registra fps). Ruído fica para depois (pedido do Ique).
+- Revisão do código: com a fila cheia o `ImageReader` estouraria (`IllegalStateException`) e um quadro do leitor antigo podia entrar no anel. Corrigidos; reserva de espaço soma os quadros do anel.
+- `Fx.java`: a barra Pro some com a roda TOM aberta (`debug.clone.tomesconde=0` volta).
+- `Fx.java`: LOG com Superestável/Trava de horizonte em teste, `debug.clone.logsuper=1` (desligado; aceitação do HAL desconhecida).
+- Aparelho (instalada, hash igual): 3 HDR seguidos e 1 disparo em cada uma das 5 lentes, todos 4/4, sem erro; barra Pro some com o TOM aberto e volta ao fechar. LOG+Superestável: teste não concluído (o LOG estava desligado no Vídeo).
+
+## v0.13-fix286 (29/12/2026) — Captura instantânea (ZSL), desligada por padrão
+
+- `debug.clone.zsl`: -1/ausente desligado (padrão); 0 só mede; N usa até N RAW da prévia no clique. Só com obturador e ISO automáticos.
+- Sonda no aparelho: prévia 30 q/s e RAW 12 MP 30 q/s juntos, anel de 4 e 6, térmico 0 em 35 s. RAM dos buffers não aparece no PSS (estimativa: 25 MB por quadro).
+- Um quadro da prévia só substitui um disparo se o EV for parecido **e** os guardados somarem pelo menos o mesmo tempo (`BktCalc.semAnel`). Sem isso o grão dobrava (medido: parede 1,0 → 2,0; cadeira 3,3 → 7,7).
+- Antes dessa regra: clique livre em 0,30 s contra 0,55 s (3 quadros). Com a regra, na luz desta noite ela não substitui nada: captura normal. Falta medir de dia.
+- `BktCalcTest` 77/0. Aparelho: 7/7 salvos com zsl=6; 5 lentes trocadas com zsl=4 sem erro (frontal ~24 q/s).
+
+## v0.13-fix285 (29/12/2026) — HDR no brilho da medição
+
+- Quando o quadro de referência é mais escuro que a medição (3 quadros: −3 EV), `FusaoDng` soma a diferença ao `BaselineExposure` (DNG, prévia e JPG). Os dados fundidos não mudam; referência mais clara não é escurecida. `debug.clone.hdrbrilho=0` volta.
+- `FusaoRawTest` 31/31 (1 falha antes); demais testes de fusão sem erro. Aparelho: disparo de 3 quadros com `brilho +2.8 EV`, 3/3 salvos, fusão 3,2 s.
+- Atenção: sombras de movimento ficam com grão (vêm do quadro de −3 EV); conferir faixas no Lightroom (BaselineExposure perto de 6).
+
+## v0.13-fix284 (29/12/2026) — sair da tela no meio do disparo avisa o que foi salvo
+
+- `Bkt.fechar()` encerra a série antes de fechar a câmera: aviso de quantos quadros foram salvos, desiste do HDR incompleto e não deixa quadro preso.
+- Aparelho: na fix283, HOME no meio de 7 quadros não registrava o fim; na fix284 registrou `fim: salvos 3/7`. Disparo seguinte 7/7 com HDR; sem FATAL. Os quadros que a câmera ainda não entregou continuam perdidos.
+
+## v0.13-fix283 (29/12/2026) — fusão em 4 threads
+
+- `FusaoCalc` (proposta do Gemini, conferida e ajustada): faixas em paralelo, saída bit a bit igual à em série, inclusive o perfil de ruído (`FusaoThreadsTest` 24/0). `debug.clone.hdrthreads=1` volta à série.
+- Aparelho, 7 quadros: HDR em 9,4 s com 4 threads e 15,5 s com 1; 7/7 salvos, sem FATAL.
+
+## v0.13-fix282 (29/12/2026) — ventilador rosa e franja verde
+
+- `FusaoCalc`: o peso usa uma claridade única por ponto (a da referência) em vez do valor do próprio ponto. Antes, coisa em movimento sobre céu estourado misturava os quadros em proporção diferente por cor (pás rosadas). `FusaoMovCorTest` 3/0 (2 falhas antes).
+- `FusaoJpg`: demosaico com balanço de branco e lente (`debug.clone.hdrfranja=0` volta). Franja verde na borda diagonal do teste: 107 para 31 níveis.
+- Todos os testes de fusão sem erro. Aparelho 19h00: instalada (hash igual), 7/7 salvos, HDR em 14,6 s, JPG em 2,3 s, sem FATAL. Lentes não repetidas nesta versão.
+
+## v0.13-fix281 (29/12/2026) — JPG HDR sem halo
+
+- `FusaoJpg`: a vizinhança usa filtro guiado e acompanha os contornos (nuvem, telhado). `debug.clone.hdrhalo=0` volta à média borrada.
+- `FusaoPrevia.curvaTratada`: recuo opcional dos realces, `debug.clone.hdrrealce=0.8`. **Desligado**: muda pele clara e nuvem neutra (4 casos do `FusaoCorTest`).
+- Testes no PC: `FusaoHaloTest` 5/0 (3 falhas antes), Cor 18, Jpg 22, Raw 29, Ruido 24, Alinha 9, Fantasma 7, Paralelo 10, todos sem erro.
+- Ique escolheu a opção 2 (sem halo, realces como antes). Instalada às 18h30, hash igual; disparo de 7 quadros salvo 7/7 (fusão 19,5 s, JPG 1,8 s), 5 lentes no painel sem fechar, sem FATAL.
+
+## v0.13-fix280 (29/12/2026) — JPG e prévia do HDR: matriz de cor da luz certa (pele laranja)
+
+- Causa: `FusaoDng` usava sempre a ForwardMatrix2, que no S25U é a de lâmpada (CalibrationIlluminant2 = 17); na luz do dia o azul da pele quase zerava. O DNG não era afetado (o Lightroom escolhe a matriz).
+- `FusaoPrevia.matrizFrente`: mistura as duas pelo inverso da temperatura do AsShotNeutral (norma DNG). `debug.clone.hdrcor=0` volta ao antigo.
+- Testes: `FusaoCorTest` 18/0 (2 erros com a regra antiga); Raw 29, Ruido 24, Alinha 9, Fantasma 7, Jpg 22, Paralelo 10. No disparo 162451 refundido no PC a pele foi de RGB 108,63,18 para 110,70,52.
+- Aparelho 16h55: 7 quadros, JPG com céu azul e verde naturais. Visto: halo em volta de nuvens/telhado; pico 32 nesta cena.
+
+## v0.13-fix279 (29/12/2026) — DNG HDR: pico por área (faixas resolvidas: Ique conferiu no computador e no celular)
+
+- Defeito (Ique, print do Lightroom no celular, disparo de 7 quadros): faixas magenta e verde nas sombras. Causa provável, reproduzida por simulação em inteiros de 14 bits: pico 64 (reflexos em menos de 0,3% do quadro) gravado como BaselineExposure +6.
+- `FusaoCalc`: acima de 8x, só luz que ocupa 0,1% do quadro puxa o pico (`debug.clone.hdrarea`, 0 = antes); reflexos menores estouram.
+- PC: `FusaoRuidoTest` +2 casos (falharam antes), 24/24; Raw 29/29, Alinha 9/9, Fantasma 7/7, Jpg 22/0, Cor 14/0, Paralelo 10/0. No disparo real o pico caiu de 64 para 8 e as faixas sumiram na simulação.
+- Instalada (SHA-256 conferido). Disparo de 7 quadros no aparelho (16h24): pico 8, HDR DNG+JPG, sem queda. **Falta: o Ique abrir `20261229_HORA_HDR_corrigido.dng` no Lightroom.**
+- 29/12 16h30: `br.camera.ultraassistant` desinstalado (usuário 0, dados mantidos; pedido do Ique). Câmera e Configurações abrem sem queda, sem chave alterada; a linha "Abrir o Camera Ultra Assistant" sumiu. Volta: `adb install camera_ultra_assistant_v013_fix109.apk`.
+
+## v0.13-fix278 (29/12/2026) — bracketing: botão livre ao fim da captura, fusão em fila
+
+- `Bkt` + `BktFila` (novo): o botão volta quando os quadros chegam (~0,5 s); DNG, fusão e JPG seguem em segundo plano, uma fusão por vez, até 3 HDR na fila; nomes únicos no mesmo segundo; falha vai também por aviso flutuante. `debug.clone.bktfila=0` volta ao anterior.
+- Testes: `BktFilaTest` 21/0. Aparelho (antes das 4 correções da revisão): botão livre em ~0,46 s, 4º toque recusado com 3 na fila, troca de lente no meio sem perda, 4 HDR, sem queda. Versão final, 29/12 16h10: 6 disparos (1x, 3x, um de 7 quadros) = 6 HDR DNG+JPG, botão livre em ~0,2 s, sem queda.
+
+## v0.13-fix277 (29/12/2026) — quadro longo até 0,3 s, +3 EV de verdade e fim das manchas em quem se mexe
+
+- `BktCalc`: obturador automático nunca passa de 0,3 s (o ISO sobe). ISO automático só até o ganho analógico do sensor (acima disso o RAW não muda); o que faltar para o +3 vira tempo, até 0,3 s. Antes, com movimento, 3x e frontal gravavam o "+3" com o mesmo brilho do 0 EV (medido 1,0x) e a 5x com 2,1x.
+- `FusaoCalc`: além do pixel a pixel, o quadro sai inteiro da região de 48x48 px em movimento (acaba com os remendos no rosto, reproduzidos no PC com os DNG do disparo).
+- Testes: `BktCalcTest` 72/0, `FusaoFantasmaTest` 7/7, fusão/JPG/cor/paralelo sem falhas. Aparelho: 5 lentes, +3 medido 7,8 a 8,1x, sem queda. APK conferido por SHA-256.
+
+## v0.13-fix276 (29/12/2026) — cor do JPG do HDR e primeira aceleração
+
+- **Diretriz (Ique, 29/12):** cor nunca estranha nem forçada (pele, altas luzes, sombras) e acelerações progressivas a cada build.
+- **Nuvem creme:** o azul chegava 3% abaixo do neutro, a matriz ampliava e a compressão dos realces deixava creme (243 243 234). Realce quase branco e quase sem cor agora sai neutro (242 242 242).
+- **Outros três riscos corrigidos no JPG:** vermelho vivo com R no limite virava branco; alta luz de pele sem estourar chapava; rosto contra o céu ganhava faixa escura (vizinhança agora conta no máximo 2×). A prévia de dentro do DNG não mudou.
+- **Velocidade:** JPG revelado em várias threads e Deflate do DNG em 2 threads de fundo. No S25, com 3 quadros sintéticos de 12 MP e rodadas aquecidas: revelação ~1,75 → ~0,8 s; fusão ~5,3 → ~4,4 s.
+- **PC:** `FusaoCorTest` 14/14 (novo), `FusaoParaleloTest` 10/10 iguais à versão serial (novo), `FusaoJpgTest` 22/22, fusão 29/29, alinhamento 9/9, fantasma 5/5, ruído 22/22; 21/21 DNG de teste byte a byte iguais aos de antes.
+- **Aparelho:** instalada, 5 lentes sem quedas. **Não disparado pelo app** depois da mudança (havia gente no quadro): conferir o `_HDR.jpg` num próximo bracketing.
+- Backups `smali_patches/*.antes_cornuvem` e `*.antes_paralelo`. APK `camera_ultra_v013_fix276.apk` (74962822 bytes, SHA-256 `115f02c89b7529c0cb62e54fef08698cba61a3f48bcd7149ace554b51f1461b9`).
+
+---
+## v0.13-fix275 (29/12/2026) — "Superestável" passa a ser mantida ao reabrir
+
+- **Defeito:** com "Manter definições > Superestável" ligada, a câmera voltava em estabilização Suave: o `bootStab` forçava Suave em toda abertura.
+- **Correção:** `EstabAbre.java` (novo) decide o estado de abertura; com a opção ligada, mantém Superestável ou trava de horizonte; desligada (padrão), nada muda. Backup `smali_patches/Fx.java.antes_estabmanter`.
+- **PC:** `EstabAbreTest` 6/6 (antes da correção, 3 falhas).
+- **Aparelho:** Superestável mantida após encerrar e reabrir; com a opção desligada abre em Suave; 5 lentes sem quedas. Trava de horizonte só no teste do PC.
+- **Também conferido:** "Manter definições > Filtros" mantém o filtro ao reabrir. Ângulo de selfie e zoom em retrato seguem sem teste. "Fotos de alta resolução" não deve ter efeito na Foto, que este app fixa em 12 MP (lido no código, não testado).
+- APK `camera_ultra_v013_fix275.apk` (74962822 bytes, SHA-256 `10222ab08aa3c10df97fb51c54703f263dd42aea0e12342a687288cf06a33090`).
+
+---
+## v0.13-fix274 (29/12/2026) — JPG do HDR, já com sombras e realces tratados
+
+- **Pedido (Ique):** junto do `_HDR.dng` do bracketing, um JPG pronto para uso.
+- **O que faz:** `_HDR.jpg` em tamanho cheio (4064x3044), cores recriadas do mosaico fundido (`FusaoJpg`), sombras levantadas e realces recuados com ganho pela vizinhança, estouro do sensor levado para o branco; EXIF com data, focal, autor e direitos. `debug.clone.hdrjpg=0` desliga. A prévia de dentro do DNG não mudou (mesma assinatura antes e depois).
+- **PC:** `FusaoJpgTest` 22/22; fusão 29/29, alinhamento 9/9, fantasma 5/5, ruído 22/22.
+- **Aparelho:** 3 quadros, JPG em 1,5 a 2,4 s, 0 quedas; EXIF com tempo, abertura, ISO, focal (e em 35 mm), data, autor e direitos. Na cena externa, 5% mais escuros 21 → 29, meios-tons 66 → 81, área estourada 3,8% → 0,19% (prévia → JPG).
+- **Nuvem creme com contorno:** os valores do mosaico mostram que não está saturada (verde 0,29 a 0,41 do máximo); é detalhe que a prévia deixava branco.
+- **Não disparado no aparelho:** a última mudança (área realmente saturada sobe até o branco) passou nos testes do PC; a versão instalada abriu e trocou as 5 lentes sem queda.
+- **Não é igual** ao render do Lightroom com o ajuste que o DNG leva; não comparei lado a lado.
+- APK `camera_ultra_v013_fix274.apk` (74962822 bytes, SHA-256 `0d2f59ce7df4b2044dc5cc4ea3d759e813714b1b6f0e2e1c4129dd06361cce62`).
+---
+## v0.13-fix273 (29/12/2026) — JPG do RAW também leva autor e direitos
+
+- **Sintoma:** com RAW ligado, o DNG saía com autor e direitos e o JPG do mesmo disparo sem nada (7 de 7 fotos de hoje).
+- **Causa:** esse JPG é gravado por `q8/v.run()`, e a chamada da autoria estava só no `PostSavingModuleImageWrite` (foto sem RAW, HEIC).
+- **Correção:** `Autor.jpgGravado` chamado em `q8/v.smali` logo depois da gravação, antes de entrar na galeria. Antes: `smali_patches/q8_v.smali.antes_autorraw.smali` e `Autor.java.antes_autorraw`.
+- **Aparelho:** RAW ligado, 0,6x, 1x, 3x, 5x e frontal: JPG e DNG com autor e direitos, mapa de ganho do HDR no lugar; galeria com o tamanho certo; HEIC sem RAW continua com autoria; nenhum arquivo `.autor` sobrando; 0 quedas.
+- **Também conferido na fix272, sem mudança:** menu TOM no Vídeo, lanterna amarela quando ligada, seletor da Simultânea com "Escolha 2 ou 3 lentes".
+- **Conferido depois, sem mudança:** o bracketing só grava DNG (quadros e `_HDR.dng` com autor e direitos); a máscara da cópia em pé/deitada aparece na tela.
+- APK `camera_ultra_v013_fix273.apk` (74946438 bytes, SHA-256 `20606b8529aa212085f76be30d7c14f26f09d7645a1fe91e7d2e18cffeb8e393`).
+
+---
+## v0.13-fix272 (29/12/2026) — DNG da 0,6x grava 13 mm (dizia 23)
+
+- **Sintoma:** com RAW, a 0,6x gravava `FocalLengthIn35mmFilm = 23` no DNG (focal real 2,2 mm; o JPG dizia 13). No RAW a ultrawide é aberta direto e o zoom 1,0 é o dela; a conta lia como o da principal.
+- **Correção:** `DngFocalCalc.zoomNaPrincipal` converte o zoom quando a câmera é a ultrawide física; `DngFocal.captura` usa. Antes: `smali_patches/DngFocal*.java.antes_f35uw`.
+- **Teste:** caso de 7 lentes em Java no PC (falhava com 23 e 46; passa com 13 e 26). No aparelho, DNG x JPG: 0,6x 13/13, 1x 23/23, 3x 69/69, 5x 115/115, frontal 35/35; 0 quedas.
+- **Também conferido (sem mudança):** guias `Cinema 2,39:1` e `Área segura` (fix169) aparecem na tela; escolha voltou para "Nenhuma".
+- **Em aberto:** DNG da frontal diz 35 como o JPG, mas não conferi se o mosaico dela vem recortado.
+- APK `camera_ultra_v013_fix272.apk` (74946438 bytes, SHA-256 `52a9ee4e60744b2681e4544591cf9f113a73d4fb2c006b7e7dcf14a7762d874a`).
+
+---
+## Medições de 29/12 à tarde na fix270 (sem APK novo)
+
+- **HDR por hardware no Vídeo (aviso_app_108):** o 4K30 HDR **já grava com ganho duplo do sensor** (registro da câmera: `sensorModeIndex 11 Sensor:IDCG_DSG_ADC usecase:Video`; a prévia usa `AEB_IDCG`), sem chave nenhuma.
+  `EnableHDRDCGMode`, `EnableSHDR`, `EnableQHDR` e `EnableMFHDR` = 1 nos parâmetros de sessão: aceitas, sem quedas, e **sem ganho mensurável** (sombras, altas luzes e ruído dentro da variação entre as duas referências). Com `EnableSHDR` o modo do sensor foi o mesmo.
+  Limites: 1 gravação por chave, cena sem estouro forte; que a HAL tenha lido as chaves não foi confirmado.
+- A chave de teste (`debug.clone.hdrhw`, build fix271) foi retirada do código; cópia em `smali_patches/Fx.java.teste_hdrhw`. `camera_ultra_v013_fix271.apk` é só de teste; o instalado é a fix270.
+- **Brecha "mudar o obturador e gravar em seguida":** não reproduziu. Toque em 0,2 s e 0,35 s: vídeo inteiro (o app adia o tempo lento). Toque em 0,55 s, durante a reabertura: o toque é ignorado, sem perda. Sem mudança no código.
+  A correção sugerida na revisão (tratar tudo fora de `IDLE` como ocupado) não serve: o gravador parado fica em `PREPARED`.
+
+---
+## v0.13-fix270 (29/12/2026) — Vídeo com obturador lento não perde mais o final
+
+- **Sintoma:** com a estabilização digital e 1/4 s, faltavam ~5 s de imagem no fim (8 s gravados = 9 quadros; 16 s = 41); o áudio ficava inteiro. Causa provável (análise do Gemini, hipótese): fila de antecipação da estabilização descartada ao parar.
+- **Correção:** com obturador manual mais lento que o quadro, a sessão é montada **sem a estabilização digital** (a ótica continua e o ajuste salvo não muda); volta sozinha no automático ou num tempo mais rápido. Trocado durante uma gravação com a digital, o tempo lento só vale depois de parar (aviso na tela), e a diferença vai no ISO. `debug.clone.slowsemestab 0` volta ao anterior.
+- **Arquivos:** `Fx.java` (`vdisSessao`, `estabLenta`, `estabLentaConfere`, `estabSegura`; antes: `smali_patches/Fx.java.antes_eislento`) e `x8/r.smali` (gancho logo após `te/c0.x`; antes: `x8_r.smali.antes_eislento.smali`). Também os 2 ajustes da revisão do OpenCode na fix269 (`travaModo`, `tetoObturador`).
+- **Revisões:** OpenCode (`conversa_pickle/resposta_04.txt`) e revisores Claude. A primeira versão punha a regra no teste geral, que também alimenta os bloqueios da tela (podia forçar a estabilização para desligada); corrigido antes de fechar.
+- **No aparelho:** a 1/4 s com a digital escolhida, 29 quadros em 8 s (4K) e 30 (1080p), até o fim do áudio; automático 242-245 quadros; troca no meio da gravação, 308 quadros em 10,4 s; troca de frontal/traseira, de tamanho e de estabilização com obturador lento; fotos nas 5 câmeras e no 2x; 0 quedas.
+- **Não testado:** 120/240 fps, PRO VÍDEO, super estável, e gravação iniciada menos de 1 s depois de mudar o obturador.
+- APK `camera_ultra_v013_fix270.apk` (74946438 bytes, SHA-256 `9d037a15c87cbd59429e07ab5d6cf106803bc9bebcb3b8973c7481ca563df112`).
+
+---
+## Medições de 29/12 na fix269 (sem APK novo)
+
+- **Vídeo lento x estabilização digital:** com `CLONE_STAB_DIG` e 1/4 s faltam ~5 s de imagem no fim (8 s gravados = 9 quadros; 16 s = 41); com a estabilização desligada saem inteiros (30 e 61). Causa provável (análise do Gemini, hipótese): fila de antecipação do EIS descartada ao parar. **Corrigido na fix270.**
+- **RAW a 35 e 46 mm** (só com `debug.clone.rawphys=0`, temporário e já apagado; no padrão o RAW oferece só lentes óticas): o DNG traz o **quadro inteiro de 23 mm** (só o EXIF diz 35/46); o JPG sai recortado. Não há recorte no sensor no RAW.
+- **Juntar HDR** com luz forte, 7 quadros, passo 3 EV: 7/7, `_HDR.dng` de 17,5 MB em 11,4 s, 0 quedas. A prévia embutida abre as sombras, mas o céu sai claro demais e o verde amarelado; falta conferir a recuperação no Lightroom.
+- Arquivos em `05_testes_e_evidencias/luz_forte_29-12/`.
+- Revisão do OpenCode (`conversa_pickle/resposta_03.txt`): sem risco de VerifyError; os 2 ajustes pequenos entraram na fix270.
+
+---
+## v0.13-fix269 (29/12/2026) — Vídeo pode ficar à esquerda de Foto (aviso 58)
+
+- **Causa:** o editor de modos da Samsung não dá toque longo em Foto nem em Vídeo (`ld/a.smali`).
+- **Mudança:** gancho `Fx.travaModo` libera só o Vídeo; `debug.clone.videomovel=0` trava de novo. Backups `ld_a.smali.antes_videomovel.smali` e `Fx.java.antes_videomovel`.
+- **Conferido no aparelho:** Vídeo arrastado para a esquerda de Foto, salvo, mantido ao fechar o app; abre em Foto, o deslizar segue a nova ordem e o botão de gravar aparece no Vídeo. Também dá para tirar o Vídeo da barra: ele abre pela grade do MAIS. Ordem original devolvida. Foto nas 5 câmeras, 0 quedas; SHA-256 `8f88ecd870f8a5bf…dc845d29f` igual no aparelho.
+- **Não testado:** gravar um vídeo com a ordem trocada.
+
+---
+## v0.13-fix268 (29/12/2026) — Vídeo com obturador lento: o app fechava
+
+APK: `04_apks_e_chave/camera_ultra_v013_fix268.apk` (= `camera_ultra_atual_instalado.apk`, SHA-256 `4628a60404d6d16458034d6bfd745f95773e6164f6e9188a1e87f4b8ee7842b8`). Backups: `smali_patches/i1.smali.antes_slowlista.smali`, `d.smali.antes_slowlista.smali`, `Fx.java.antes_slowlista`.
+
+- **Defeito:** no Vídeo, arrastar o obturador abaixo de 1/30 fechava o app (`IndexOutOfBoundsException`, índice 20 em 20). O dial era montado com a lista longa do Pro, mas vários pontos (inclusive `xd/i.z`) liam a lista curta do Pro Vídeo: o gancho da fix224 cobria só parte deles.
+- **Correção:** `te/i1` (`a`, `c`, `d`, `e`) entrega sempre a lista longa com o obturador lento ativo (`Fx.listaLonga`).
+- **Dial:** no Vídeo, passa a terminar em 0,5 s (`ge/d.a` → `Fx.tetoObturador`, limite de `debug.clone.slowmaxms`). Antes ia até 50 s, sem entregar.
+- **Desligar:** `debug.clone.slowshutter=0`.
+
+**Conferido no aparelho:** arrasto até o fim sem queda; intervalo entre quadros de 500 ms (0,5 s), 250, 125 e 67 ms (1/4, 1/8, 1/15) na 1×, e 125 ms (1/8) na 0,6×, 3×, 5× e frontal, todos em 4K; 1/60 = 33 ms. Fotos em 0,6×, 1×, 3×, 5× e frontal e o dial do Pro de foto (até 50 s) sem queda.
+
+**Observado, não investigado:** em obturador lento a imagem termina antes do áudio (cerca de 5 s a 1/4, 2 s a 1/8, 0,4 s a 1/15). Não testado: velocidades lentas em 4K60 e 1080p.
+
+**Conferências no aparelho na fix268 (sem APK novo):**
+- Simultânea: com 1 ou 0 lentes aparece "Escolha 2 ou 3 lentes" e "Pronto" não aplica; com a cópia em pé/deitada a faixa recortada aparece escurecida e sai o arquivo `_B_horizontal` (1920×1080).
+- Indicadores na barra: desligar Temporizador, Filtros e Lanterna tira os botões; religados, voltam.
+- Predefinições do Pro: salvar, aplicar, renomear e apagar uma predefinição de teste; o botão no Pro depende de "Mostrar predefinições no modo Pro" (desligado, mantido assim).
+- Vibrações: com os tipos desligados, 0 vibrações em foto, menu, barra do Pro e gravação (`dumpsys vibrator_manager`); ligados, foto 1, troca de lente 1, barra 2, gravação 2. Não testados: nível e QR. A chave geral ficou desligada, como estava.
+- Otimizar zoom digital (fix164): o submenu abre, liga e desliga as duas chaves e guarda ao reabrir. O reforço agiu em HEIF sem RAW a 5× (0,22) e a 10× (0,52; 70–175 ms). Ligar/desligar o RAW devolve o zoom a 1×, e aí o reforço não age (correto). As duas chaves ficaram desligadas, como estavam. Não comparado visualmente; "Processamento da câmera no zoom (IA)" sem teste de efeito.
+
+---
+
+## v0.13-fix267 (29/12/2026) — HDR: ruído informado no DNG e altas luzes muito fortes
+
+APK: `04_apks_e_chave/camera_ultra_v013_fix267.apk` (= `camera_ultra_atual_instalado.apk`). Backups: `smali_patches/FusaoCalc.java.antes_ruido`, `FusaoDng.java.antes_ruido`.
+
+- **`NoiseProfile`:** agora é o ruído medido na fusão (pesos realmente usados), não o do quadro do meio dividido pelo pico, que informava 5 a 7 vezes mais ruído que o real nos testes.
+- **Altas luzes:** o teto subiu de 32 para 128 vezes o branco do quadro do meio (`debug.clone.hdrteto`). Cada quadro só registra até onde o seu tempo permite (5 quadros: 64).
+- **Escolha do pico refeita:** cada pixel é confirmado pelo quadro seguinte na mesma posição; vale o maior entre os quadros. Corrige: luz na borda descartada, série preta com pico alto, ruído do quadro escuro inflando o pico, reflexo movido escondendo a alta luz. A margem do alinhamento agora é separada em horizontal e vertical.
+- **No PC:** `FusaoRuidoTest` 22/22, `FusaoRawTest` 29/29, `FusaoFantasmaTest` 5/5, `FusaoAlinhaTest` 9/9. Três rodadas de revisão independente.
+- **No S25 Ultra:** HDR de 7 quadros em 8,1 s e de 3 em 3,5 s; foto em 0,6x, 1x, 3x, 5x e frontal; 0 quedas.
+- **Limites conhecidos:** o DNG aceita uma só reta de ruído, ajustada pelas sombras: nas altas luzes informa menos que o real. Em série na mão informa cerca de 2x (o realinhamento suaviza o grão). Padrões finos (persiana) podem ser lidos como movimento no anti-fantasma, com efeito pequeno.
+- **Não testado:** Lightroom, inclusive com `BaselineExposure` alto; lâmpada real.
+- **Conferido na tela:** a opção das lentes ao vivo (fix265) aparece em Configurações > Modos, desligada.
+## v0.13-fix266 (29/12/2026) — HDR: anti-fantasma
+
+APK: `04_apks_e_chave/camera_ultra_v013_fix266.apk` (= `camera_ultra_atual_instalado.apk`).
+
+- **Onde a cena mudou** em relação ao quadro do meio, os outros quadros não entram (`FusaoCalc.java`, máscara 7x7 sobre a diferença em desvios do ruído medido). `debug.clone.hdrfantasma=0` desliga. Backup: `smali_patches/FusaoCalc.java.antes_fantasma`.
+- **No PC:** `FusaoFantasmaTest` 5/5 (falhava 2 sem a correção), `FusaoRawTest` 29/29, `FusaoAlinhaTest` 9/9. Na série real de 7 quadros com pessoa se mexendo, o contorno duplo sumiu e o texto do cordão ficou legível; **sobram manchas pequenas no cabelo**.
+- **Custo:** cerca de 1 s a mais em 7 quadros; em cena parada muito ruidosa, ruído até 4% maior.
+- **No S25 Ultra:** série de 3 quadros juntada em 5,8 s; foto em 0,6x, 1x, 3x, 5x e frontal; 0 quedas.
+- **Não testado:** série nova com movimento feita no celular; resultado no Lightroom.
+## v0.13-fix265 (29/12/2026) — Lentes ao vivo na Simultânea: ressalvas da revisão
+
+APK: `04_apks_e_chave/camera_ultra_v013_fix265.apk` (= `camera_ultra_atual_instalado.apk`). A `fix264` intermediária barrava em `a9/k.P` (só prepara o gravador, lugar errado, apontado na revisão): **não usar**.
+
+- **Gravar com o par do teste:** barrado no início da gravação (`wc/e.X1` e `id/d.X1`, backups `smali_patches/*.antes_lentesprova.smali`); fecha o seletor e o par volta. `debug.clone.lentesbarra=1` força a barragem (só para teste).
+- **Falha na reabertura:** o par volta ao de antes. **Temporizador antigo:** não mexe na troca seguinte.
+- **Sair do app com o seletor aberto:** não era defeito; conferido no aparelho, na volta a câmera abre com o par certo.
+- **No S25 Ultra, 0 quedas:** barragem forçada (nenhum arquivo, botão continua); gravação normal depois dela (3 arquivos na Simultânea) e no Vídeo (1); seletor abre e fecha voltando ao par; fechar e reabrir em 1 s.
+- **Não testado:** o gatilho real com o seletor aberto (voz); o caminho de falha na reabertura; timelapse/câmera lenta com o gancho.
+## v0.13-fix263 (29/12/2026) — HDR alinhado e com prévia própria, LUT e microfone no vídeo, lentes ao vivo na Simultânea (teste)
+
+APK: `04_apks_e_chave/camera_ultra_v013_fix263.apk` (= `camera_ultra_atual_instalado.apk`).
+
+- **HDR alinha os quadros** (`FusaoAlinha.java` novo; deslocamento + giro; `debug.clone.hdralinha=0` desliga). Não trata o que se mexe na cena (sai com rastro).
+- **Pico pelo topo real da cena** (`FusaoCalc.java`): antes os 5/7 quadros saíam com BaselineExposure até 9. Nos arquivos reais: 3 quadros pico 2, 7 quadros pico 4.
+- **DNG com prévia própria** (`FusaoPrevia.java` novo, `FusaoDng.java`, `Bkt.java`): prévia JPEG no IFD0, mosaico em SubIFD, perfil "Camera Ultra HDR" e XMP com sombras +40 e realces −60 (`debug.clone.hdrprevia=0`, `debug.clone.hdrxmp=0`).
+- **LUT do menu de formatos** (`Fx.java`, reabre a sessão; `debug.clone.lutreabre`). **Microfone** (`s9/h1.smali`, backup `smali_patches/s9_h1.smali.antes_micdeitado.smali`: ordem do `equals`, que dava NPE).
+- **Lentes ao vivo no seletor da Simultânea**, desligado por padrão (Configurações > Modos; `debug.clone.lentesdual`): com o seletor aberto a sessão vira 0,6x + frontal e volta ao fechar. Backups `smali_patches/*.antes_lentesdual`.
+- **Testes no PC:** `FusaoRawTest` 29/29, `FusaoAlinhaTest` 9/9.
+- **No S25 Ultra, 0 quedas:** HDR de 3 quadros (4,9 s, prévia com cor natural); LUT ligou em LOG; menu do microfone abriu em retrato após mexer no ISO; seletor ao vivo abriu e voltou ao par de antes; foto em 0,6x, 1x, 3x, 5x e frontal.
+- **Não testado:** microfone com o aparelho deitado; HDR na mão; HDR de 5/7 no aparelho com o pico novo; perfil no Lightroom; gravar com o LUT; interruptor novo na tela de Configurações.
+
+## v0.13-fix262 (29/12/2026) — Bracketing automático: quadro mais longo pelo movimento
+
+APK: `04_apks_e_chave/camera_ultra_v013_fix262.apk`.
+
+- `BktCalc.java`/`Bkt.java` (backups `smali_patches/*.antes_movimento`): giroscópio + aceleração definem o teto do quadro mais longo (no máximo 1 s; manual acima de 1 s continua valendo); mexendo, sobe o ISO. `debug.clone.tetomov` > 0 fixa o teto em ms.
+- `BktCalcTest` 67/67. Aparelho: parado deu teto 1 s; forçado 30 ms subiu o ISO (12/96/768).
+## v0.13-fix261 (29/12/2026) — Juntar HDR: casos de borda corrigidos e testados
+
+APK: `04_apks_e_chave/camera_ultra_v013_fix261.apk` (= `camera_ultra_atual_instalado.apk`, hash conferido no aparelho).
+
+- **`Bkt.java`** (backup `smali_patches/Bkt.java.antes_hdrbordas`), depois de revisão de um subagente (4 achados):
+  a junção é decidida e roda na thread de gravação (conclui mesmo com o app fora da tela); séries pendentes ficam registradas (disparo novo espera; reabrir não apaga cópias em uso); série abandonada limpa as cópias; contadores ignoram série antiga; a cópia só é feita depois do original salvo; sem espaço, a série sai sem HDR.
+- **Testes no S25 Ultra (29/12, 08h07→08h13), 0 quedas:** 1x com 5 quadros (4,2 s; HDR do celular idêntico ao do PC, diferença 0,0) e 7 quadros (5,0 s; pico 513x; 265 MB de PSS depois); sair durante a gravação (HDR saiu); sair no meio da captura (sem HDR, série seguinte ok); 0,6x, 3x, 5x e frontal com 3 quadros (1,4 a 1,7 s).
+- **Não testado:** fechar no ✕ e reabrir durante a junção, pouco espaço, aparência dos HDR novos no Lightroom.
+
+## v0.13-fix260 (29/12/2026) — Juntar HDR no bracketing: DNG único de 16 bits em ponto flutuante (instalada; 1 teste)
+
+APK: `04_apks_e_chave/camera_ultra_v013_fix260.apk` (= `camera_ultra_atual_instalado.apk`).
+
+- **`Bkt.java`:** opção `Juntar HDR` (`Não` por padrão, `Sim (tripé)`; `debug.clone.juntahdr` 1 força, 0 desliga). Guarda cópias DNG sem compressão no cache, junta depois de salvar os originais e publica `<série>_HDR.dng`; falha só perde o HDR.
+- **`FusaoCalc.java`/`FusaoDng.java`:** movidos de `fusao_raw/` para `jv/cam/src/br/clone/` (teste no PC: 23 de 23). Inclui o peso por ISO e a medida de exposição confiável.
+- **Backup:** `02_codigo_fonte/smali_patches/Bkt.java.antes_juntahdr`.
+- **Teste no S25 Ultra (29/12 06h37, 1x, 3 quadros, escada automática):** 3 originais + `20261229_HORA_HDR.dng` (14.079.542 bytes) em 3262 ms; exposições medidas 0,123 / 1 / 8,10 (EXIF 0,125 / 1 / 8); 0 quedas.
+- **Não testado:** abrir o HDR no Lightroom, comparar com a fusão no PC, 5 e 7 quadros, frontal e outras lentes, sair do app durante a junção. Revisão de código pendente.
+
+## v0.13-fix259 (29/12/2026) — Revisão `fix255–258` (`recado_claude_39`): 2 defeitos corrigidos em `Fx.manterAoAbrir` (instalada e testada)
+
+APK: `04_apks_e_chave/camera_ultra_v013_fix259.apk` = `camera_ultra_atual_instalado.apk` (`74.897.286` bytes, `503 smali`, SHA-256: `A690751732766693A237B3295CDA23B4569C2C205CC3A09E7BE4278CCE0C35F7`, 0 erros).
+
+- **`Fx.java` (1):** em `manterAoAbrir`, antes de desligar `MOTION_PHOTO`, grava `clone_mp_visto="raw"` (não toca `clone_mp_quer`) e chama `qsUpdate("MOTION_PHOTO_SELECT_MENU", 0, false)` na UI, evitando travar `movimentoPadrao` em `"0"`.
+- **`Fx.java` (2):** removida a chamada de `proOwner` (que rodava só no 1º pedido Foto/Vídeo e repetia se `proOwner=null`). Agora usa `WeakReference` própria (`manterOwner`) e é chamada em `onActivityCreated` (`savedInstanceState==null`) **e** em `keepSt(st)` (porque `regLife()` é registrado depois da 1ª Activity já criada).
+- **Backup:** `02_codigo_fonte/smali_patches/Fx.java.antes_fix259`.
+- **Verificação no S25 Ultra (29/12 05h40–05h41, 0 quedas):**
+  - Com os 3 switches em `false`: abertura a frio imprimiu **exatamente 3 linhas** (`perfil Noturno -> Padrao`, `RAW -> desligado`, `foto em movimento -> desligada (clone_mp_visto=raw)`); após trocar `VÍDEO → FOTO`, **total continuou `3`** (zero repetições).
+  - Devolvidos os 3 switches para `true`: abertura a frio imprimiu **`0` linhas `manter:`**.
+  - **Props finais:** `revela=0 | noitetom=0 | noitenitidez=0.3 | dngcomp=1 | reqlog=0`.
+
+## v0.13-fix258 (29/12/2026) — Aviso 65: `"Manter definições"` passo B (3 switches locais: Noite, RAW, Foto em movimento) (instalada e testada)
+
+APK: `04_apks_e_chave/camera_ultra_v013_fix258.apk` (74.897.286 bytes, `build_agy.ps1`, `502 smali`, 0 erros).
+
+- **`UmaTela.java` + `Fx.java` (`manterAoAbrir`, `debug.clone.manter`, padrão `1`):** adicionados 3 switches locais na categoria `"Manter definições"`, todos com padrão **`true`** (preservando 100% do comportamento atual):
+  - `clone_manter_noite` (se `false`, volta `clone_noite_perfil` para `"0"` ao abrir nova Activity)
+  - `clone_manter_raw` (se `false`, desliga `PICTURE_FORMAT_INDICATOR` ao abrir; **padrão `true` confirmado no cold launch**)
+  - `clone_manter_movimento` (se `false`, desliga `MOTION_PHOTO` ao abrir)
+- **Backups:** `02_codigo_fonte/smali_patches/{Fx,UmaTela}.java.antes_fix258`.
+- **Verificação das 7 chaves nativas (`recado_claude_37`):**
+  - `keep_camera_mode`: **testada** (`true` → reabriu em `VÍDEO`; devolvida `false`)
+  - `keep_exposure_value`: **testada** (`false` → `EV -0.6` resetou para `±0.0` ao reabrir)
+  - `keep_selfie_angle` (`true`), `keep_high_picture_resolution` (`false`), `keep_filters` (`false`), `keep_super_steady` (`false`), `keep_portrait_zoom` (`false`): **não testadas individualmente** (chaves nativas presentes na tela oficial `"Configurações a serem mantidas"`).
+- **Verificação `fix258` no S25 Ultra (29/12 05h28, 0 quedas):** `umatela: pronta (101 itens, 59 chaves do provider)`, `revela=0 | noitetom=0 | noitenitidez=0.3 | dngcomp=1`.
+
+## v0.13-fix257 (29/12/2026) — Aviso 65: categoria `"Manter definições"` em `UmaTela.java` (7 chaves nativas Samsung) (instalada e testada)
+
+APK: `04_apks_e_chave/camera_ultra_v013_fix257.apk` (74.897.286 bytes, `build_agy.ps1`, `502 smali`, 0 erros).
+
+- **`UmaTela.java` (`debug.clone.manter`, padrão `1`):** adicionada categoria `"Manter definições"` (`order=775`) expondo as 7 chaves nativas de `settings_to_keep.xml` (`keep_camera_mode`, `keep_exposure_value`, `keep_filters`, `keep_high_picture_resolution`, `keep_selfie_angle`, `keep_portrait_zoom`, `keep_super_steady`).
+- **Backup:** `02_codigo_fonte/smali_patches/UmaTela.java.antes_fix257`.
+- **Verificação no S25 Ultra (29/12 05h19–05h23, 0 quedas):**
+  - `umatela: pronta (98 itens, 59 chaves do provider)`.
+  - Valores originais do dono (lidos na tela nativa `"Configurações a serem mantidas"`): `keep_selfie_angle=true`, demais 6 `false`.
+  - Efeito real testado: `keep_camera_mode=true` → mudou para `VÍDEO` → `force-stop` → reabriu direto em **`VÍDEO`**; devolvido para **`false`**.
+  - **Descoberta para `fix258`:** no cold launch, **`RAW` já vem mantido ligado** (`AEB, bracketing de exposição` apareceu imediatamente) → padrão de `clone_manter_raw` deverá ser **`true`**.
+  - `debug.clone.revela=0` mantida.
+
+## v0.13-fix256 (29/12/2026) — Aviso 65: 2 toques no `FOCUS` em `AF` alternam `AF centro ↔ AF múltiplo` + fumaça 5 câmeras + `revela=0` (instalada e testada)
+
+APK: `04_apks_e_chave/camera_ultra_v013_fix256.apk` (74.897.286 bytes, `build_agy.ps1`, `502 smali`, 0 erros).
+
+- **`Fx.java` (`proHookFocusTap`, `debug.clone.foco2t`, padrão `1`):** em `AF` (`manualFocus < 0`), 2 toques no `FOCUS` alternam `AF centro ↔ AF múltiplo` (`focusMenu`/`focusType` + `focusTitle`). Em `MF`, mantém retorno para `AF` via `autoItem(4, root)`. *(Nota: `SUPPORT_OBJECT_TRACKING_AF` está explicitamente `FALSE` em `Fix.smali:593`, então o rastreamento de objeto nativo não foi forçado.)*
+- **Backup:** `02_codigo_fonte/smali_patches/Fx.java.antes_fix256`.
+- **Verificação no S25 Ultra (29/12 05h10–05h11, 0 quedas):**
+  - Double-tap `FOCUS`: `toque duplo no item 4 → foco2t: AF multiplo` → `toque duplo no item 4 → foco2t: AF centro`.
+  - **Fumaça nas 5 câmeras:** 4 lentes traseiras (`540, 660, 780, 900` em `y=2292`) + `Frontal` (`1208, 2616`) — **`0 crashes` (`AndroidRuntime:E` vazio)**.
+  - **Chaves finais devolvidas:** `debug.clone.revela=0 | noitetom=0 | noitenitidez=0.3 | dngcomp=1`.
+
+## v0.13-fix255 (29/12/2026) — Aviso 65: botão `A` (`left_button`) em MF volta para AF sem fechar o slider + log diagnóstico `travawb` (instalada e testada)
+
+APK: `04_apks_e_chave/camera_ultra_v013_fix255.apk` (74.897.286 bytes, `build_agy.ps1`, `500 smali`, 0 erros).
+
+- **`Fx.java` (`hookFocusAutoBtn`, `debug.clone.focoauto`, padrão `1`):** intercepta o toque em `left_button` do `focus_slider` quando `manualFocus >= 0`, chamando `autoItem(4, root)` sem fechar o slider e atualizando `selected=true` + rótulo (`AF centro` / `AF múltiplo`). Em AF, delega ao listener nativo original.
+- **`Fx.java` (`travaBranco`):** 1 linha de log diagnóstica (throttled `2 s`) em `CONTROL_CAPTURE_INTENT_VIDEO_RECORD` (`i=3`).
+- **Backup:** `02_codigo_fonte/smali_patches/Fx.java.antes_fix255`.
+- **Verificação no S25 Ultra (29/12 04h51–04h52, 0 quedas):**
+  - **Traseira (Foto → Pro → FOCUS → MF → toque `A`):** voltou de `MF` (`0.57`, `Manual Foco`, `selected=false`) para **`AF`** (`AF centro`, `Autom. Foco`, `selected=true`), **slider permaneceu aberto**.
+  - **Frontal (Foto → Pro → FOCUS → MF → toque `A`):** mesmo resultado perfeito (`AF`, `Autom. Foco`, `selected=true`, `AF centro`, slider aberto).
+  - **Vídeo (`travawb`):** `travawb: i=3 prop=1.0 pref=false antes=false -> ignorado` — **sem defeito no código**: a preferência `clone_trava_wb` está `false` no aparelho (por escolha do usuário ou restauração), e `travaBranco` respeitou corretamente.
+
+## v0.13-fix254 (29/12/2026) — Curvas mais flat no Noturno (`aviso_app_88` / `recado_claude_24`) (instalada e medida)
+
+APK: `04_apks_e_chave/camera_ultra_v013_fix254.apk` (74.897.286 bytes, `build_agy.ps1`, `498 smali`, 0 erros).
+
+- **Mudança (`Fx.java`, `noiteTomLut`):**
+  - `Noite clara (1)`: `sombra +0,35 → +0,45`, `realce -0,10 → -0,20`, `contraste -0,15 → -0,20`.
+  - `Natural (3)`: `sombra +0,25 → +0,35`, `realce -0,10 → -0,18`, `contraste -0,15 → -0,18`.
+  - `Contrastado (2)` e `Padrão (0)` inalterados.
+- **TDD (`NoiteTomTest.java`):** **`16/16 ok`** (4 tabelas monotônicas, faixa `0..1`, sem inversão de tom):
+  - `Padrão`: `0→0,000 · 0,10→0,100 · 0,25→0,250 · 0,50→0,500 · 0,90→0,900 · 1→1,000`
+  - `Noite clara`: `0→0,000 · 0,10→0,184 · 0,25→0,349 · 0,50→0,505 · 0,90→0,849 · 1→0,993`
+  - `Contrastado`: `0→0,000 · 0,10→0,089 · 0,25→0,231 · 0,50→0,500 · 0,90→0,911 · 1→1,000`
+  - `Natural`: `0→0,000 · 0,10→0,167 · 0,25→0,331 · 0,50→0,503 · 0,90→0,855 · 1→0,994`
+- **Backups:** `02_codigo_fonte/smali_patches/{Fx,NoiteTomTest}.java.antes_fix254`.
+- **Verificação numérica no S25 Ultra (29/12 04h37–04h38, Noturno `1x`, mesma cena, `iso=250`, `t=1/60`, `nitidez=0.3`, 0 quedas):**
+  - `Padrão (0)` (`20261229_HORA.heic`): `mean=44,8 | P10=7 P25=15 P50=29 P95=147 P99=221 | c0=1,67% c255=0,16% | σ5/σ10=0,42/0,50 | halo=48,55 (3,06px)`
+  - `Natural (3)` (`20261229_HORA.heic`, `162+154 ms`): `mean=57,2 | P10=13 P25=26 P50=47 P95=141 P99=205 | c0=1,18% c255=0,11% | σ5/σ10=0,48/0,58 | halo=40,15 (3,08px)`
+  - `Noite clara (1)` (`20261229_HORA.heic`, `143+71 ms`): `mean=60,6 | P10=14 P25=29 P50=52 P95=140 P99=203 | c0=1,31% c255=0,11% | σ5/σ10=0,47/0,58 | halo=39,75 (3,06px)`
+  - `debug.clone.noitetom=0` devolvida como padrão.
+
+## v0.13-fix253 (29/12/2026) — Padrão de `debug.clone.noitenitidez` reduzido de `1.2f → 0.3f` (instalada e testada)
+
+APK: `04_apks_e_chave/camera_ultra_v013_fix253.apk` (74.897.286 bytes, `build_agy.ps1`, `498 smali`, 0 erros).
+
+- **Mudança (`Fx.java`, `noiteNitidez`):** padrão de `debug.clone.noitenitidez` reduzido de `1.2f` (padrão antigo) para **`0.3f`** em todos os perfis do Noturno (feedback do dono em `aviso_app_87`).
+- **Backup:** `02_codigo_fonte/smali_patches/Fx.java.antes_fix253`.
+- **Par comparativo no S25 Ultra (29/12 04h33, Noturno `1x`, 0 quedas):**
+  - `nitidez=0.3`: `20261229_HORA.heic` (`1.399.304` bytes, `121 ms`).
+  - `nitidez=0`: `20261229_HORA.heic` (`1.328.327` bytes, sem nitidez).
+  - Novo padrão `0.3` ativo no aparelho.
+
+## v0.13-fix252 (29/12/2026) — Revisão da `fix246–250` (`recado_claude_20.txt`): `Revela` escala `active/RAW` com zoom + troca segura de `bmpA`/`bmpB` (instalada e testada)
+
+APK: `04_apks_e_chave/camera_ultra_v013_fix252.apk` (74.897.286 bytes, `build_agy.ps1`, `498 smali`, 0 erros).
+
+- **`Revela.java` (a):** removida a trava `cropScale <= 1.001f`, aplicando `min(rawW/actW, rawH/actH)` sempre que `active > RAW` (inclusive com zoom).
+- **`Revela.java` (b):** `usarA = !paraA` movido para `mostrar()` (só alterna quando a UI realmente exibe o quadro, nunca sobrescrevendo o bitmap visível durante crossfade).
+- **Backup:** `02_codigo_fonte/smali_patches/Revela.java.antes_fix252`.
+- **Verificação:** instalada no S25 Ultra sem quedas (`04h30`).
+
+## v0.13-fix251 (29/12/2026) — Seletor nativo **Perfil do Noturno** (`[Padrão | Noite clara | Contrastado | Natural]`) (instalada e testada)
+
+APK: `04_apks_e_chave/camera_ultra_v013_fix251.apk` (74.897.286 bytes, `build_agy.ps1`, `498 smali`, 0 erros).
+
+- **Menu nativo (`UmaTela.java`):** adicionada lista `Perfil do Noturno` (`Fx.CHAVE_NOITE_PERFIL`, padrão `0 = Padrão`) na seção *Fotos*, logo abaixo de `Noturno automático no Foto`.
+- **Tabela única (`Fx.java` + `Revela.java`):** compartilhada entre o Y final (`Fx.noiteNitidez`) e a prévia (`RevelaCalc.paraArgb`). `0=Padrão`, `1=Noite clara` (`sombra +0,35, realce -0,10, contraste -0,15`), `2=Contrastado` (`contraste +0,15`), `3=Natural` (`sombra +0,25, realce -0,10, contraste -0,15`). `debug.clone.noitetom` (`1..3`) sobrescreve para teste rápido.
+- **TDD (`NoiteTomTest.java`):** **`9/9 ok`**.
+- **Backups:** `02_codigo_fonte/smali_patches/{Fx,Revela,UmaTela,NoiteTomTest}.java.antes_fix251`.
+- **Verificação no S25 Ultra (29/12 04h27–04h28, Noturno `1x`, 0 quedas):**
+  - `Noite clara` (`perfil=1`): `tom perfil=1 (160 ms)` → `nitidez 1.2 (112 ms)`.
+  - `Contrastado` (`perfil=2`): `tom perfil=2 (140 ms)` → `nitidez 1.2 (129 ms)`.
+  - `Natural` (`perfil=3`): `tom perfil=3 (128 ms)` → `nitidez 1.2 (58 ms)`.
+  - `debug.clone.noitetom=0` devolvida como padrão.
+
+## v0.13-fix250 (29/12/2026) — `Revela`: `cSc=0,980` (`4000/4080`) + tabela única `Tom.curva` compartilhada entre Y final e prévia (instalada e testada)
+
+APK: `04_apks_e_chave/camera_ultra_v013_fix250.apk` (74.897.286 bytes, `build_agy.ps1`, `498 smali`, 0 erros).
+
+- **`Revela.java` + `RevelaCalc.java`:** quando `cropScale <= 1,001` e `active > RAW12`, escala por `min(rawW/activeW, rawH/activeH)` = **`4000/4080 = 0,980`** para casar 1:1 com o campo de visão da `SurfaceView`.
+- **Tabela única (`Fx.noiteTomLut` / `noiteTomBytes`):** `Tom.curva(x, 0.25f*tf, -0.10f*tf, -0.15f*tf)` (levanta sombras, baixa altas luzes, suaviza contraste) compartilhada entre o Y final (`Fx.noiteNitidez`) e a prévia (`RevelaCalc.paraArgb`) sob a chave única `debug.clone.noitetom` (`0` = Padrão, `1` = Natural; padrão `0`).
+- **TDD:** `RevelaCalcTest` **`18/18 ok`**.
+- **Backups:** `02_codigo_fonte/smali_patches/{Fx,Revela,RevelaCalc}.java.antes_fix250`.
+- **Verificação no S25 Ultra (29/12 04h24, Noturno `1x`, `revela=1`, `noitetom=1`, 0 quedas):**
+  - **`cSc=0,980`** (`crop=act=4080×3060`, `sv=0,240 1440×1920 ori=90`).
+  - Rajada `20` quadros: pulou ultracurtos `idx=1 (medG=4)` e `idx=2 (medG=12)` vs `base=139`; `q=1→18/20 (alpha=0,19→0,88)`; `wb: src=neutral gR=1,89 gG=1,00 gB=2,23`; vigia escondeu camada; **`noite: tom 1.0 em 4000x3000 (166 ms)`** → **`noite: nitidez 1.2 (97 ms)`**.
+  - Dono já aprovou o `noitetom=1` da `fix249` (`"20261229_HORA.heic ficou melhor"`). Chave devolvida para `0` por padrão até definirmos o toggle.
+
+## v0.13-fix249 (29/12/2026) — Curva suave opcional no Noturno (`debug.clone.noitetom`, padrão `0`) + `debug.clone.revelazoom` (instalada e testada)
+
+APK: `04_apks_e_chave/camera_ultra_v013_fix249.apk` (74.897.286 bytes, `build_agy.ps1`, `498 smali`, 0 erros).
+
+- **`Fx.java` (`noiteNitidez`):** adicionada curva LUT só no plano Y (`Tom.curva(i/255f, 0.25f*tf, 0f, -0.15f*tf)`) controlada por `debug.clone.noitetom` (padrão `0`), executada **antes** da nitidez `5×5` e ignorada em `P010`.
+- **`Revela.java`:** adicionado multiplicador opcional `debug.clone.revelazoom` (padrão `1.0f`) para ajuste fino do `activeArray/RAW12`.
+- **TDD (`NoiteTomTest.java`):** **`5/5 ok`** (`0,10→0,149` · `0,25→0,311` · `0,50→0,506` · `0,90→0,889`).
+- **Backups:** `02_codigo_fonte/smali_patches/{Fx,Revela}.java.antes_fix249`.
+- **Par comparativo no S25 Ultra (29/12 04h21, Noturno `1x`, 0 quedas):**
+  - `noitetom=0`: `20261229_HORA.heic`
+  - `noitetom=1`: `20261229_HORA.heic` — logou **`noite: tom 1.0 em 4000x3000 (137 ms)`** seguido de **`noite: nitidez 1.2 em 4000x3000 (84 ms)`**.
+  - `debug.clone.noitetom=0` devolvida como padrão.
+
+## v0.13-fix247 (29/12/2026) — `Revela`: suporte a `SCALER_CROP_REGION` relativo a `SENSOR_INFO_ACTIVE_ARRAY_SIZE` (instalada e testada)
+
+APK: `04_apks_e_chave/camera_ultra_v013_fix247.apk` (74.897.286 bytes, `build_agy.ps1`, `498 smali`, 0 erros).
+
+- **Mudança (`Revela.java`):** lê `SCALER_CROP_REGION` do `CaptureResult` e `SENSOR_INFO_ACTIVE_ARRAY_SIZE` da `CameraCharacteristics`, aplicando centro normalizado e `cropScale` na `Matrix` da camada sobreposta. Log inclui `crop`, `act` e `cSc`.
+- **Backup:** `02_codigo_fonte/smali_patches/Revela.java.antes_fix247`.
+- **Verificação no S25 Ultra (29/12 04h17, Noturno `1x`, `debug.clone.revela=1`, 0 quedas):**
+  - `crop=Rect(0, 0 - 4080, 3060) act=Rect(0, 0 - 4080, 3060) cSc=1,000` (atenção: `RAW12` é `4000×3000` dentro do sensor `4080×3060` — diferença de `2%`, explica leve desalinhamento).
+  - `idx=1`/`idx=2` ultracurtos pulados, `wb: src=neutral gR=1,88 gG=1,00 gB=2,22`, `q=1→9/11 (alpha=0,23→0,84)`.
+
+## v0.13-fix246 (29/12/2026) — Regressão da `fix243` corrigida (`dispatchTouchEvent`) + melhorias `Revela` (`recado_claude_11.txt`) (instalada e testada)
+
+APK: `04_apks_e_chave/camera_ultra_v013_fix246.apk` (74.897.286 bytes, `build_agy.ps1`, `498 smali`, 0 erros).
+
+- **1. ALTA (`Fx.java` + `ShootingModeListView.smali`) — deslize horizontal restaurado + gesto vertical funcionando:**
+  - Removido `setOnTouchListener` (que substituía o `m9/f` da Samsung na `fix243`).
+  - Adicionado `dispatchTouchEvent(MotionEvent)Z` em `ShootingModeListView.smali` → `Fx.gestoModoDispatch(View, MotionEvent)` (retorna `0` para repassar horizontal/toque, `1` para cancelar `super` + `requestDisallowIntercept` + consumir ao virar vertical, `2` para consumir; trata `POINTER_DOWN`/`CANCEL` e `debug.clone.gestomodo=0`).
+- **2. MÉDIA (`Revela.java`):** reset de `soma`/`quadros` agora usa `idx <= ultimoIdx` (em vez de `idx <= 1`), não descartando o quadro `0`.
+- **3. BAIXA (`Revela.java`):** `animando` + `withEndAction` guarda apenas o último quadro pendente durante um crossfade de `650 ms`.
+- **Backups:** `02_codigo_fonte/smali_patches/{Fx.java,Revela.java,ShootingModeListView.smali}.antes_fix246`.
+- **Verificação no S25 Ultra (29/12 04h08–04h09, 0 quedas):**
+  - Horizontal `FOTO → VÍDEO` (`modo 0 → 1`) e `VÍDEO → FOTO` (`modo 1 → 0`) **OK**.
+  - Vertical para baixo (`2800 → 2915`): **`gesto modo: barraPro -> false dy=115`**.
+  - Vertical para cima (`2915 → 2800`): **`gesto modo: barraPro -> true dy=-115`**.
+
+## v0.13-fix245 (29/12/2026) — `Revela`: brilho fiel (`1.3f`), compressão suave de altas luzes (`> 0,8`) e filtro de quadro ultracurto (instalada e testada)
+
+APK: `04_apks_e_chave/camera_ultra_v013_fix245.apk` (74.897.286 bytes, `build_agy.ps1`, `498 smali`, 0 erros).
+
+- **Mudanças (`RevelaCalc.java` + `Revela.java`, deep-dive dos estudos + feedback visual do dono):**
+  - `debug.clone.revelaganho` padrão reduzido de `3.5f → 1.3f` (evita clarear além da foto final).
+  - Compressão soft-knee de altas luzes (`comprimirAltas`, curva tipo Bulb do ProShot acima de `0,8`).
+  - `ehUltracurto`: ignora quadros ultracurtos (`medG < baseMedG * 0,25`) na média da prévia para não escurecer/piscar o acumulado.
+- **TDD (`RevelaCalcTest.java`):** **`18/18 ok`**.
+- **Backups:** `02_codigo_fonte/smali_patches/{RevelaCalc,Revela,RevelaCalcTest}.java.antes_fix245`.
+- **Verificação no S25 Ultra (29/12 04h05, Noturno `1x`, `debug.clone.revela=1`, 0 quedas):**
+  - **`revela: pulou ultracurto idx=1 medG=4 base=142`** e **`idx=2 medG=11 base=142`**!
+  - `wb: src=neutral gR=1,92 gG=1,00 gB=2,23 maxRaw=4092` → `gR=1,88 gG=1,00 gB=2,21`.
+  - `idx=0 (q=1/11, alpha=0,23)` → `idx=4 (3/11, 0,38)` → `idx=7 (6/11, 0,61)` → `idx=10 (9/11, 0,84)`.
+
+## v0.13-fix244 (29/12/2026) — `Revela`: crossfade suave de dupla camada (`650 ms`) + alinhamento 1:1 com `SurfaceView` e `SENSOR_ORIENTATION` (instalada e testada)
+
+APK: `04_apks_e_chave/camera_ultra_v013_fix244.apk` (74.897.286 bytes, `build_agy.ps1`, `498 smali`, 0 erros).
+
+- **Mudanças (`Revela.java`, feedback visual do dono):**
+  - Dupla camada alternada (`bmpA`/`bmpB` em `ivA`/`ivB`) com crossfade de `650 ms` (curva One UI) a cada novo quadro, subindo opacidade continuamente de `0,15 → 0,92` (sem `bringToFront`, mantendo controles sempre por cima).
+  - Alinhamento 1:1 com a `SurfaceView` (`iv.setX/Y` + `w/h` idênticos ao `sv`) e uso de `SENSOR_ORIENTATION` real via `CameraCharacteristics`.
+- **Backup:** `02_codigo_fonte/smali_patches/Revela.java.antes_fix244`.
+- **Verificação no S25 Ultra (29/12 04h01, Noturno `1x`, `debug.clone.revela=1`, 0 quedas):**
+  - `revela: cam=0 cfa=2 ori=90 preto=64 branco=1023 faixa=959`
+  - `revela wb: src=neutral gR=1,92 gG=1,00 gB=2,23 maxRaw=4092`
+  - `idx=0 q=1/12 alpha=0,22 sv=0,240 1440x1920 ori=90` → `idx=3 (0,36)` → `idx=6 (0,57)` → `idx=9 (0,78)`.
+
+## v0.13-fix243 (29/12/2026) — Aviso 65 item 2: gesto vertical na barra de modos para abrir/fechar barra Pro (instalada; refinamento pendente)
+
+APK: `04_apks_e_chave/camera_ultra_v013_fix243.apk` (74.880.902 bytes, `build_agy.ps1`, `498 smali`, 0 erros).
+
+- **Mudança (`Fx.java`, `instalarGestoModo`):** chamada em `proPlace`; anexa `OnTouchListener` (sempre retornando `false` para não bloquear scroll horizontal nem toques) em `shooting_mode_list`. Deslizar para cima abre e para baixo fecha a barra Pro (`debug.clone.gestomodo=0` volta).
+- **Backup:** `02_codigo_fonte/smali_patches/Fx.java.antes_fix243`.
+- **Verificação no S25 Ultra (29/12 03h59, 0 quedas):** `Success`, `gesto modo: instalado em shooting_mode_list`. No swipe vertical sobre o item `FOTO`, o filho consome o toque antes do `OnTouchListener` do `RecyclerView` — migrar para `OnItemTouchListener` / `dispatchTouchEvent` numa build futura.
+
+## v0.13-fix242 (29/12/2026) — `Revela`: balanço de branco por canal (`SENSOR_NEUTRAL_COLOR_POINT` → `COLOR_CORRECTION_GAINS` → mundo cinza) (instalada e testada)
+
+APK: `04_apks_e_chave/camera_ultra_v013_fix242.apk` (74.880.902 bytes, `build_agy.ps1`, `497 smali`, 0 erros).
+
+- **Balanço de branco por canal (`RevelaCalc.java` + `Revela.java`):** aplicado antes da gama sRGB na ordem: `SENSOR_NEUTRAL_COLOR_POINT` (`g = G/N`) → `COLOR_CORRECTION_GAINS` → fallback `ganhosMundoCinza` (`[1..3]`).
+- **TDD (`RevelaCalcTest.java`):** **`15/15 ok`** (inclui `0,53/1/0,67 → R=G=B` e mundo cinza `(86,142,65) → R=G=B`).
+- **Backups:** `02_codigo_fonte/smali_patches/{RevelaCalc,Revela,RevelaCalcTest}.java.antes_fix242`.
+- **Verificação no S25 Ultra (29/12 03h56, Noturno `1x`, `debug.clone.revela=1`, 0 quedas):**
+  - `revela stats: cam=0 esc4=true preto=256 faixa=3836 maxRaw=4092 medRGB=84,141,64`
+  - **`revela wb: src=neutral gR=1,91 gG=1,00 gB=2,23`** (→ `160, 141, 143` — neutro, sem esverdeado nem magenta!) e nos quadros seguintes `src=neutral gR=1,88 gG=1,00 gB=2,21`.
+  - `idx=0..9`, `q=1→9/12`, `alpha=0.31→0.80`. Chave devolvida para `0` (padrão) até conferência visual do dono.
+
+## v0.13-fix241 (29/12/2026) — `Revela.java`: escala condicional `10→12 bits` em `RAW12` + stats `maxRaw`/`medRGB` (instalada e testada)
+
+APK: `04_apks_e_chave/camera_ultra_v013_fix241.apk` (74.880.902 bytes, `build_agy.ps1`, `497 smali`, 0 erros).
+
+- **Escala condicional (`Revela.java`):** não multiplica fixo — apenas quando `SENSOR_INFO_WHITE_LEVEL <= 1023` no stream `RAW12`, escala `preto *= 4` e `faixa *= 4` (`64/959 → 256/3836`). Loga `maxRaw` e `medRGB` no início da rajada (`requestIndex <= 1`).
+- **Backup:** `02_codigo_fonte/smali_patches/Revela.java.antes_fix241`.
+- **Verificação no S25 Ultra (29/12 03h52, Noturno `1x`, `debug.clone.revela=1`, 0 quedas):**
+  - `revela: cam=0 cfa=2 preto=64 branco=1023 faixa=959`
+  - `idx=0`: `esc4=true preto=256 faixa=3836 maxRaw=4092 medRGB=86,142,65` (**confirma exatamente `1023 × 4 = 4092`** e proporção Bayer natural, sem magenta!)
+  - `idx=1`: `esc4=true preto=256 faixa=3836 maxRaw=4092 medRGB=2,3,1` (quadro ultracurto de altas luzes)
+  - `idx=0..9` (`q=1→9/12`, `alpha=0.31→0.80`). Chave devolvida para `0` (padrão).
+
+## v0.13-fix240 (29/12/2026) — Revisão da `fix238` (`recado_claude_07.txt`): CFA real, camada acima da `SurfaceView`, vigia 3 s, `encerrado` e alocação segura (instalada e testada)
+
+APK: `04_apks_e_chave/camera_ultra_v013_fix240.apk` (74.880.902 bytes, `build_agy.ps1`, `497 smali`, 0 erros).
+
+- **1. ALTA (`RevelaCalc.java` + `Revela.java` + `RevelaCalcTest.java`):** `cfaParaRgb` suportando `RGGB`/`GRBG`/`GBRG`/`BGGR` e leitura de `SENSOR_INFO_COLOR_FILTER_ARRANGEMENT`, `SENSOR_BLACK_LEVEL_PATTERN` e `SENSOR_INFO_WHITE_LEVEL` via `CameraCharacteristics`. **`RevelaCalcTest` `13/13 ok`** (inclui `GBRG`/`GRBG` e cinza neutro).
+- **2. MÉDIA (`Revela.java`):** `ImageView` inserida logo acima da `SurfaceView` no pai dela (sem cobrir controles).
+- **3. MÉDIA (`Revela.java`):** vigia `postDelayed` de `3 s` rearmado a cada quadro para garantir limpeza mesmo em pausa/cancelamento.
+- **4. MÉDIA (`Revela.java`):** flag `encerrado` bloqueia quadros atrasados após `limpar()` até `requestIndex <= 1`; log agora inclui `idx`, `q/tot` e `alpha`.
+- **5. BAIXA (`Revela.java`):** `amostra` alocada **antes** de `rentByteBuffer()`, com `try/finally` logo após.
+- **Backups:** `02_codigo_fonte/smali_patches/{RevelaCalc,Revela,RevelaCalcTest}.java.antes_fix240`.
+- **Verificação no S25 Ultra (29/12 03h47, Noturno `1x`, `debug.clone.revela=1`, 0 quedas):**
+  - **Achado importante do sensor:** `revela: cam=0 cfa=2 preto=64 faixa=959` (`cfa=2` = `GBRG`; `CameraCharacteristics` da lógica `0` reporta **10 bits** `64..1023` mesmo com stream `RAW12` — escalar `×4` na `fix241` para não estourar brilho).
+  - Quadros: `idx=0 q=1/12` → `idx=1 q=1/12` → `idx=3 q=3/12` → `idx=6 q=6/12` → `idx=9 q=9/12 (alpha=0.80)`.
+  - `TOTAL PSS`: `367 MB → 684 MB` (`+317 MB`, mesmo patamar do HAL). Chave devolvida para `0`.
+
+## v0.13-fix239 (29/12/2026) — Lua do Foto (`photo_night_button`) acima do `WB` da barra Pro (instalada e testada)
+
+APK: `04_apks_e_chave/camera_ultra_v013_fix239.apk` (74.880.902 bytes, `build_agy.ps1`, `496 smali`, 0 erros).
+
+- **Correção (`Fx.java`, `posicionarLua`):** chamada em `proPlace`; quando `photo_night_button` (`[1208,1951][1400,2143]`) e `pro_collapsed_item` (`[955,1995][1260,2091]`) estão ambos visíveis em retrato, desloca a lua com `setTranslationY` para `8dp` (`30 px`) acima do topo da barra Pro (`1995 - 30 = 1965`). Chave de desligamento: `debug.clone.luapos=0`.
+- **Backup:** `02_codigo_fonte/smali_patches/Fx.java.antes_fix239`.
+- **Verificação no S25 Ultra (29/12 03h40, `debug.clone.lua=1`, 0 quedas):**
+  - Log: `lua: pos ty=-178.0 proTop=1995 rawBot=2143` (base da lua em `1965`, **30 px** acima do `WB` em `1995`, 0 sobreposição).
+  - `debug.clone.lua=0` e `debug.clone.revela=0` mantidas desligadas por padrão.
+
+## v0.13-fix238 (29/12/2026) — Aviso 67: revelação ao vivo no Noturno (`RevelaCalc` + `Revela`, chave `debug.clone.revela=0` padrão) (instalada e testada)
+
+APK: `04_apks_e_chave/camera_ultra_v013_fix238.apk` (74.880.902 bytes, `build_agy.ps1`, `496 smali`, 0 erros).
+
+- **`RevelaCalc.java` (nova, pura) + `RevelaCalcTest.java` (PC TDD `8/8 ok`):** desempacota pares MIPI `RAW12`, subtrai nível de preto (`256`), acumula média RGB (quadrado Bayer `2×2`, `step=8` → `500×375`) e converte para `ARGB_8888` com ganho e gama `1/2,2`.
+- **`Revela.java` (nova):** gancho em `ProcessingPhotoMakerBase$MultiPictureCallback` (`onPictureTaken`, `onCaptureAvailable`, `onError`) e `Fx.java` (`limpar()` na troca de modo/Activity nova).
+  - Usa `DirectBuffer.rentByteBuffer()` + `duplicate()` + **`finally { returnByteBuffer(orig); }`** (não retém buffer nem altera `position`/`limit`).
+  - Acumulação e `Bitmap.setPixels` na `HandlerThread("CloneRevela")`; thread de UI apenas atualiza `ImageView` sem toque (`clickable=false`, `focusable=false`), com rotação traseira/frontal.
+  - Desligada por padrão (`debug.clone.revela=0`); qualquer exceção é engolida e registrada.
+- **Backups:** `02_codigo_fonte/smali_patches/ProcessingPhotoMakerBase_MultiPictureCallback.smali.antes_fix238` e `Fx.java.antes_fix238`.
+- **Verificação no S25 Ultra (29/12 03h37, Noturno `1x`, `debug.clone.revela=1`, 0 quedas):**
+  - `noite: tempo 10458 ms, sensor 56`.
+  - `revela: quadro 1/12 alpha=0.3109091` → `quadro 4/12 alpha=0.49363637` → `quadro 8/12 alpha=0.73727274`.
+  - Memória (`dumpsys meminfo TOTAL PSS`): `372 MB → 617 MB` (`+245 MB` durante o empilhamento HAL; sem `revela` ativo antes: `393 MB → 698 MB`, `+305 MB`).
+  - *Achado menor:* `quadro 1/12` apareceu duas vezes (provável `idx <= 1` resetando em `idx=0` e `idx=1`). Falta conferência visual da orientação frontal e comparar HEIC com/sem a chave. Chave devolvida para `0` (padrão).
+
+## v0.13-fix237 (29/12/2026) — Corrida `lentesDentro` × `NoiteSeletor` no Noturno frontal + Etapa 0 no escuro (instalada e testada)
+
+APK: `04_apks_e_evidencias` → `04_apks_e_chave/camera_ultra_v013_fix237.apk` (74.880.902 bytes, `build_agy.ps1`, `490 smali`, 0 erros; mantém `rodaPos`/`rodaZoomNa` da `fix236`).
+
+- **Correção (`Fx.java`, `lentesDentro`):** removido `Caps.appMode == 18` da condição de `ligar` (o Noturno já usa `NoiteSeletor` na borda inferior da prévia, então `zoom_button_list_layout` não deve subir ali).
+- **Backup:** `02_codigo_fonte/smali_patches/Fx.java.antes_fix237`.
+- **Verificação no S25 Ultra (29/12 03h24, 0 quedas):**
+  - Noturno traseira (`modo 18`): `noitesel: pos ty=-290.0 limite=2160 rawBot=2412` (0 `lentes dentro`).
+  - Noturno frontal (`cam=1`): `noite: barra cam=1 rotulo=3 fusao=true botoes=1000 1400` (0 `lentes dentro`).
+- **Etapa 0 do `PLANO_NOTURNO_2026-12-29.md` (sem build, no escuro, 03h30–03h31):**
+  - **Lua no Foto (`debug.clone.lua=1`):** `photo_night_button [1208,1951][1400,2143]` aparece nas 4 lentes (`0,6x=16 mm`, `1x=23 mm`, `3x=69 mm`, `5x/10x=230 mm`), **porém sobrepõe 52 px** a direita do `WB` na barra Pro (`[955,1995][1260,2091]`). Chave devolvida para `0`.
+  - **Chegada dos quadros no Noturno `1x` (`SUPER_NIGHT_TRIPOD_MAX` `0x55`, `HEIC_ULTRAHDR`, `4000x3000`, `totalProcessCount=12`):**
+    - Anunciado: `10741 ms` (`dynamicShotCaptureDuration`) · Real até `onCaptureAvailable`: **`10227 ms`** (`03:31:22.667 → 03:31:32.894`, erro **0,51 s**).
+    - **Os quadros `RAW12` (`stride=6000`) chegam um a um e espaçados** em `MultiPictureCallback.onPictureTaken`: `req 0` (JPEG) `+1,56 s`, `req 1` `+1,56 s`, `req 2` `+0,52 s`, `req 3` `+0,53 s`, `req 4..10` a cada **`1,06 s`**. **Viável para o item #6/#7 (revelação ao vivo, aviso 67)!**
+  - **Longa exposição `> 1 s` sem RAW (pós-`fix235`):** após relaunch limpo, arrastar `SPEED` para `30s` disparou `longa sem raw: sessao -> padrao (>1s)`; `SPEED` devolvido para `Autom.`.
+  - **ISO no escuro:** Auto já atingiu `ISO 8000` (`1/30s`) na barra Pro.
+
+## v0.13-fix236 (29/12/2026) — Roda de zoom sem degrau de velocidade nos traços grossos (instalada e medida)
+
+A fix235 deixou `y9/g.c` e `d` inversas, mas curvando os **pixels** e não o zoom; o degrau continuava (teste: meio do trecho
+1x..2x dava 1,585x, o certo é 1,414x). Agora cada pixel multiplica o zoom pela mesma razão dentro de cada trecho
+(`ZoomCalc.posicao`/`zoomNa`, ganchos `Fx.rodaPos`/`rodaZoomNa`, `y9/g.smali`). `ZoomCalcTest` 23/23. Backups `.antes_fix236`.
+Chaves: `debug.clone.zoomgeo=0` volta ao linear; `debug.clone.rodalog=1` registra pixel e zoom.
+Medido no aparelho (traseira, Foto), % de zoom por pixel: 0,6-1x 0,36 · 1-2x 0,48 · 2-3x 0,57 · 3-5x 0,47 · 5-10x 0,48 ·
+10-30x 0,51 · 30-100x 0,45. Lentes traseiras tocadas sem queda; frontal não testada. Sobra a diferença entre trechos (a largura
+em pixels de cada um é da tabela da Samsung). APK `04_apks_e_chave/camera_ultra_v013_fix236.apk`.
+- **Fumaça completa pós-fix236 (Gemini, 29/12 03h21–03h22, 0 quedas):**
+  - **Foto frontal:** `35 mm` → arraste → `25 mm`, `zoom_button_list_layout [0,2172][1440,2412]`, barra Pro `1995..2091` (0 sobreposição).
+  - **Vídeo traseira:** `zoom_button_list_layout [0,2172][1440,2412]`, barra Pro `1995..2091` (0 sobreposição).
+  - **Noturno traseira:** `noitesel: pos ty=-290.0 limite=2160 rawBot=2412`.
+  - **Noturno frontal:** `cam=1`, `botoes=1000 1400`, **achado:** `lentes dentro: ty=-238.0` rodou antes do `NoiteSeletor` aparecer (corrigir na `fix237`: não subir `zoom_button_list_layout` em `Caps.appMode == 18`).
+  - **Simultânea (`modo 42`):** `simul3: 3a saida 3840x2160 30 fps HLG -> p6`, `id0`/`id1` ativos, prévia retrato `960x853`, 0 quedas.
+
+## v0.13-fix235 (29/12/2026) — Revisão do Claude (`recado_claude_01.txt`): `y9/g.c` e `d` inversas geométricas, `longaSemRawAtiva`, `UmaTela` leak, `1200→1220` (instalada e testada)
+
+APK: `04_apks_e_chave/camera_ultra_v013_fix235.apk` (74.880.902 bytes, `build_agy.ps1`, `490 smali`, 0 erros).
+
+- **1. ALTA (`y9/g.smali`, `ZoomCalc.java`, `Fx.java`, `ZoomCalcTest.java`) — `c`/`d` exatamente inversas:**
+  - Conferido no smali: `y9/g.c(I)I` (`pos → zoom`) já chamava `Fx.rodaTrilho`, mas `y9/g.d(I)I` (`zoom → pos`) ainda era linear.
+  - Adicionado `ZoomCalc.trilhoInv(z, z0, z1, span, geo)` e `Fx.rodaTrilhoInv(z, z0, z1, span)`, e ligado em `y9/g.d(I)I` (com `debug.clone.zoomgeo=0` voltando ao linear nas **duas**).
+  - TDD: `ZoomCalcTest` `20/20 ok` (round-trip `trilhoInv(trilho(pos))` ±1 em todos os 6 trechos, `geo=true` e `geo=false`).
+- **2. MÉDIA (`Fx.java`, `longaSemRawAtiva`):** adicionada limpeza `longaSemRawAtiva = false;` junto de `manualNs = 0;` na troca de modo (`~342`) e em `Activity` nova (`~7138`).
+- **3. MÉDIA (`UmaTela.java`, leak):** `INST` alterado de `WeakHashMap<PreferenceScreen, UmaTela>` para `WeakHashMap<PreferenceScreen, WeakReference<UmaTela>>`.
+- **4. BAIXA (`Fx.java`, `lerFocal`):** migra `1200 → 1220` automaticamente ao ler (e persiste `"1220"` nas prefs).
+- **5. BAIXA (`02_codigo_fonte/smali_patches/`):** sincronizados `p8_p.smali`, `smali_timelapse/a9_k.smali`, `smali_dualrec/fd_k.smali` (e `y9_g.smali`) a partir da `ultra_src`.
+- **Backups:** `02_codigo_fonte/smali_patches/{ZoomCalc,Fx,UmaTela,ZoomCalcTest}.java.antes_fix235` e `y9_g.smali.antes_fix235`.
+- **Verificação no S25 Ultra (29/12 03h14, 0 quedas):** `Success`, `AndroidRuntime:E`/`FATAL` vazios, `gfxinfo` no arraste `420,2292 → 1150,2292` (`1200 ms`, `geo=1`, `0,27×`): `90` frames, jank `1 (1,11%)`, legacy `5 (5,56%)`, `P50=5 ms`, `P90=9 ms`, `P95=10 ms`, `P99=17 ms`. `lentes dentro` ok (`ty=-238.0` → `ty=0 (barra Pro apareceu)`). *Falta medir zoom passo a passo por pixel arrastado no logcat.*
+
+## v0.13-fix234 (29/12/2026) — `lentesDentro` move container inteiro + protege barra Pro/Noturno; medição A1 (instalada e testada)
+
+APK: `04_apks_e_chave/camera_ultra_v013_fix234.apk` (74.880.902 bytes, `build_agy.ps1`, `490 smali`, 0 erros).
+
+- **Correção (`Fx.java`, `lentesDentro` + `lentesDentroResetSePro`):**
+  - Passa a deslocar o container `zoom_button_list_layout` (`#7f0a09cb`) inteiro (fundo `zoom_button_list_background_view` + botões `zoom_button_list` juntos) e reseta qualquer `translationY` antigo na `ZoomLensListView`.
+  - Mantém `ty=0` sempre que a barra Pro (`pro_collapsed_item`) ou o seletor `Auto | Máx` do Noturno (`night_select_time_indicator`) estiver visível.
+  - Como na abertura a barra Pro apareceu **14 ms depois** de `lentesDentro` (`03:06:54.667` vs `03:06:54.681`), adicionado `lentesDentroResetSePro(decor)` em `proPlace` para devolver imediatamente a pílula a `ty=0`.
+- **Backup:** `02_codigo_fonte/smali_patches/Fx.java.antes_fix234`.
+- **Verificação no S25 Ultra (29/12 03h08–03h09, `debug.clone.lentesdentro=1`, 0 quedas):**
+  - **Traseira:** `zoom_button_list_layout [0,2172][1440,2412]`, `background [413,2224][1028,2360]`, `zoom_button_list [420,2172][1020,2412]`, `pro_collapsed_item [...,1995][...,2091]` — **0 sobreposição**.
+  - **Frontal:** `zoom_button_list_layout [0,2172][1440,2412]`, `background [653,2224][788,2360]`, `zoom_button_list [652,2172][788,2412]`, `pro_collapsed_item [...,1995][...,2091]` — **0 sobreposição**.
+  - Log: `lentes dentro: ty=-238.0 rawPillBot=2360 target=2122` → `lentes dentro: ty=0 (barra Pro apareceu)`.
+  - `debug.clone.lentesdentro=1` mantida ligada no aparelho.
+- **Medição A1 (`dumpsys gfxinfo`, arraste `420,2292 → 1150,2292`, `1200 ms`, `trilho=1109`, `tela=1440`, Foto traseira):** registrada em `lista_prioridades_camera_app.md` (item A1). Melhor UI: `zoomgeo=1` + `0,27×` (`2,852×`): `92` frames, jank `1 (1,09%)`, `P50=5 ms`, `P90=8 ms`, `P95=9 ms`, `P99=23 ms`.
+
+## v0.13-fix233 (29/12/2026) — Noturno: `Auto | Máx` (`NoiteSeletor`) reposicionado acima da barra de lentes (instalada e testada)
+
+APK: `04_apks_e_chave/camera_ultra_v013_fix233.apk` (74.880.902 bytes, `build_agy.ps1`, `490 smali`, 0 erros).
+
+- **Causa raiz:** em `shooting_mode_night.xml`, `night_select_time_indicator` é ancorado em `shutter_area_guideline` (`y=2412`), na mesma faixa de `zoom_button_list_layout` (`2172..2412`). Além disso, `NoiteSeletor.java` encolhia a largura do host para `WRAP_CONTENT` e não definia `Gravity.CENTER` para `FrameLayout`.
+- **Correção (`NoiteSeletor.java`):** removido o encolhimento de largura do host, adicionado `FrameLayout.LayoutParams(..., Gravity.CENTER)` e criado `posicionar(host)` que aplica `setTranslationY` para posicionar a base da pílula `10dp` acima de `min(zoom_button_list_layout.top, camera_preview.bottom)` em retrato (em paisagem ou com `debug.clone.noitesel=0`, restaura `translationY = 0f`).
+- **Backup:** `02_codigo_fonte/smali_patches/NoiteSeletor.java.antes_fix233`.
+- **Verificação no S25 Ultra (29/12 02h59, 0 quedas):**
+  - `adb install -r camera_ultra_v013_fix233.apk` → `Success`; `AndroidRuntime:E` / `FATAL` vazios.
+  - Log real no modo Noturno (`modo do app 18`): `noitesel: pos ty=-290.0 limite=2160 rawBot=2412` (pílula com base em `2122`, `50 px` livre acima de `zoom_button_list_layout` em `2172`).
+  - Toques reais confirmados: `noitesel: modo -> AUTO (cam=0)` e `noitesel: modo -> MAX (cam=0)`.
+
+## v0.13-fix232 (29/12/2026) — Aviso 66: pílula de lentes dentro da borda inferior da prévia (instalada e testada — `lentesDentro` desligada por bug de layout)
+
+APK: `04_apks_e_chave/camera_ultra_v013_fix232.apk` (74.880.902 bytes, `build_agy.ps1`, `489 smali`, 0 erros). Inclui `fix230` (`FUSAO[0]` = `{600, 740, 800}`) e `fix231` (`Anim.java`).
+
+- **Pílula das lentes sobre a borda inferior da prévia (`Fx.java`, `lentesDentro`):** alteração 100% em Java, sem tocar em IDs nem na hierarquia dos XMLs Samsung. Em `lenteSelecionada` (`v.post(...)`), desloca a `ZoomLensListView` para cima com `setTranslationY(-shift)` (até `180dp`) para que a base fique `10dp` acima da borda inferior da `SurfaceView` da prévia quando em retrato, fora do Macro, em `Foto` (`0`) ou `Noturno` (`18`) (ou `Vídeo` (`1`) se `debug.clone.lentesdentrovideo=1`). Nos demais casos, restaura `translationY = 0f`.
+- **Chave de desligamento:** `debug.clone.lentesdentro=0` volta à posição original da Samsung.
+- **Backup:** `02_codigo_fonte/smali_patches/Fx.java.antes_fix232`.
+- **Verificação no S25 Ultra (29/12 02h50–02h54, T4, 0 quedas):**
+  - `adb install -r camera_ultra_v013_fix232.apk` → `Success`; `AndroidRuntime:E` / `FATAL` vazios em todo o teste.
+  - **Bug encontrado em `lentesDentro` (`fix232`):** ela desloca apenas `ZoomLensListView` (`#7f0a09c9`), deixando o fundo da pílula (`zoom_button_list_background_view`, `#7f0a09ca`) parado em `[413,2224][1028,2360]` dentro de `zoom_button_list_layout` (`#7f0a09cb`), e faz os botões subirem para cima da barra Pro (`1995..2091`). Por causa disso, toques em `y=2292` não acertavam os botões. Próxima correção (`fix233`): deslocar o container `zoom_button_list_layout` inteiro (ou respeitar a barra Pro visível). Deixado `debug.clone.lentesdentro=0` no aparelho.
+  - **Teste de fumaça da tela Foto (com `debug.clone.lentesdentro=0`) — `fix230` confirmada ao vivo:**
+    - `0,6x` (tap 1): `F1.9 · 13 mm | ÓTICO NATIVO`
+    - **`0,7x` (tap 2, `740` — `fix230`): `F1.9 · 16 mm | RECORTE ÓTICO`** ✅
+    - **`0,8x` (tap 3, `800`): `F1.9 · 18 mm | RECORTE ÓTICO`** ✅
+    - `1x`: `F1.7 · 23 mm | ÓTICO NATIVO`
+    - `2x`: `F1.7 · 46 mm | RECORTE ÓTICO`
+    - `3x`: `F2.4 · 69 mm | ÓTICO NATIVO`
+    - `5x` (`x=900`): `F3.4 · 230 mm | RECORTE ÓTICO` (a conferência de `115 mm` no `5x` fica pendente — possível 2º passo/posição)
+    - Frontal (abertura inicial): `F2.2 · 35 mm | RECORTE ÓTICO` (`zoom ao abrir: 1400`)
+  - **`Anim.java` (`fix231`):** sem erros no logcat durante o teste da Foto (falta conferir visualmente abertura de `SimulSeletor`/`NoiteSeletor`/`Ajustes`).
+  - Não publicada no GitHub (conforme pedido).
+
+## v0.13-fix231 (28/12/2026) — Aviso 61: animações suaves (`180–200 ms`, curva One UI) em painéis e menus (compilada, não instalada — `adb offline`)
+
+APK: `04_apks_e_chave/camera_ultra_v013_fix231.apk` (74.864.518 bytes, `build_agy.ps1`, `489 smali`, 0 erros). Inclui a `fix230` (`FUSAO[0]` = `{600, 740, 800}`).
+
+- **Novo `br.clone.Anim` (`Anim.java`):** curva `PathInterpolator(0.22, 0.25, 0, 1)` com `painel()` (`200 ms`, fade + deslocamento `14dp → 0`) e `layout()` (`LayoutTransition` `180 ms` incluindo `CHANGING`). Chave de desligamento: `debug.clone.animsuave=0`.
+- **Aplicado em:** `SimulSeletor.java` (`Anim.layout(raiz)` + `Anim.painel(raiz)`), `NoiteSeletor.java` (`Anim.painel(pilula)`) e `Ajustes.java` (`Anim.layout(box)` + `Anim.painel(box)`).
+- **Backups:** `02_codigo_fonte/smali_patches/{SimulSeletor,NoiteSeletor,Ajustes}.java.antes_fix231`.
+- **Verificação:** compilação e assinatura concluídas. **Não instalada nem testada no aparelho** (`adb devices` continuou `(no serial number) offline`). Não publicada no GitHub (conforme pedido).
+
+## v0.13-fix230 (28/12/2026) — Fusion Cam UW: passo `0,7x` ajustado de `700` para `740` (16 mm) (compilada e assinada; pendente instalar/conferir — `adb offline`)
+
+APK: `04_apks_e_chave/camera_ultra_v013_fix230.apk` (74.864.518 bytes, `build_agy.ps1`, `488 smali`, sem erros).
+
+- **Fusion Cam UW (`Fx.java`):** `FUSAO[0]` alterado de `{600, 700, 800}` para `{600, 740, 800}` (`0,6 × 16/13 = 0,738 → 740`), mirando `16 mm` reais no `LenteInfo` e no EXIF (antes `700` entregava `15 mm`).
+- **Backup:** `02_codigo_fonte/smali_patches/Fx.java.antes_fix230`.
+- **Verificação:** compilação e assinatura concluídas. **Não instalada nem conferida no aparelho** (incluindo checagem se `0,8x`/`800` dá `18 mm`), pois `adb devices` retornou `(no serial number) offline` (e vazio após `adb reconnect offline`). Não publicada no GitHub (conforme pedido).
 
 ## v0.13-fix229 (28/12/2026) — Restauração dos smali `fix214–fix224` (`UmaTela` tudo numa página), `Disparo silencioso` e `28 mm / 30 mm` (`1,22×`) (compilada e instalada)
 

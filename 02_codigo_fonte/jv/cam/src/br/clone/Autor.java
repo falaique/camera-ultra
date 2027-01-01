@@ -71,6 +71,11 @@ public final class Autor {
     finally { if (novo != null) novo.delete(); }
   }
 
+  /** q8/v: o JPG que acompanha o DNG e gravado fora do PostSaving. */
+  public static void jpgGravado(String pasta, String nome) {
+    if (pasta != null && nome != null) jpg(new java.io.File(pasta, nome), null);
+  }
+
   static boolean ehHeic(java.io.File arquivo) throws java.io.IOException {
     java.io.FileInputStream in = new java.io.FileInputStream(arquivo);
     try {

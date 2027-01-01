@@ -31,8 +31,44 @@ public final class LenteInfo {
   private static final LenteCalc.Alternancia alternancia = new LenteCalc.Alternancia();
   private static final java.util.HashMap<String, Boolean> frente = new java.util.HashMap<String, Boolean>();
 
+  static volatile int mm100Agora;   // lente que esta entregando a previa (o estilingue espera a troca)
+  static volatile int mmReal;       // focal equivalente do quadro (o CONTROL_ZOOM_RATIO vem sempre 1,0 no S25)
+  static volatile long exposicaoMudouEm;
+  private static double exposicaoBase;
+
+  private static volatile String formatoAgora = "";
+  private static volatile int estado;   // painel do Video: 0 completo, 1 so tamanho e fps, 2 desligado (alvo discreto)
+  private static final String ESTADO = "clone_visor_estado";
+
+  private static boolean video() { return Caps.appMode == 1; }
+
+  private static void lerEstado() {
+    android.content.SharedPreferences p = Fx.prefs();
+    Object g = p == null ? null : p.getAll().get(ESTADO);
+    try { estado = g == null ? 0 : Integer.parseInt(String.valueOf(g)) % 3; } catch (NumberFormatException x) { estado = 0; }
+  }
+
+  /** Toque no painel do Video: completo, simplificado, desligado; lembrado. */
+  private static void proximo() {
+    estado = (estado + 1) % 3;
+    android.content.SharedPreferences p = Fx.prefs();
+    if (p != null) p.edit().putString(ESTADO, String.valueOf(estado)).apply();
+    log("painel do video: " + estado);
+    modo();
+    escrever();
+  }
+
   /** Thread da camera, a cada quadro da previa. */
   static synchronized void quadro(TotalCaptureResult r) {
+    try { Float lf = r.get(CaptureResult.LENS_FOCAL_LENGTH); if (lf != null) mm100Agora = Math.round(lf * 100f); } catch (Throwable t) {}
+    try {
+      int eq = informado(r); mmReal = eq > 0 ? Limites.equivalente35(mm100Agora, eq) : 0;
+      Long te = r.get(CaptureResult.SENSOR_EXPOSURE_TIME); Integer iso = r.get(CaptureResult.SENSOR_SENSITIVITY);
+      if (te != null && iso != null) {
+        double ev = (double) te * iso;
+        if (Math.abs(ev - exposicaoBase) > 0.08 * exposicaoBase) { exposicaoBase = ev; exposicaoMudouEm = android.os.SystemClock.uptimeMillis(); }
+      }
+    } catch (Throwable t) {}
     if (vista == null) return;
     long agora = android.os.SystemClock.uptimeMillis();
     try {
@@ -66,6 +102,7 @@ public final class LenteInfo {
             + " fisica=" + r.get(CaptureResult.LOGICAL_MULTI_CAMERA_ACTIVE_PHYSICAL_ID) + " -> " + t.replace('\n', ' ');
         if (!s.equals(visto)) { visto = s; log(s); }
       }
+      formatoAgora = f;
       if (t.equals(texto)) return;
       texto = t;
       ui.post(new Runnable() { public void run() { escrever(); } });
@@ -130,6 +167,7 @@ public final class LenteInfo {
         View x = area.findViewById(lista);
         float quer = x != null && x.isShown() ? 0f : 1f;
         if (v.getAlpha() != quer) v.setAlpha(quer);
+        if (v.isClickable() != (quer == 1f && video())) v.setClickable(quer == 1f && video());
         return true;
       }
     };
@@ -173,7 +211,10 @@ public final class LenteInfo {
   static void modo() {
     TextView v = vista;
     if (v == null) return;
-    boolean quer = Caps.appMode == 1 && Fx.prop("debug.clone.visoraudio", 1f) != 0f;
+    lerEstado();
+    if (video()) v.setOnClickListener(new View.OnClickListener() { public void onClick(View x) { proximo(); } });
+    else { v.setOnClickListener(null); v.setClickable(false); }
+    boolean quer = video() && estado == 0 && Fx.prop("debug.clone.visoraudio", 1f) != 0f;
     if (quer && audio == null) {
       float d = v.getResources().getDisplayMetrics().density;
       audio = new VisorAudio(d);
@@ -213,13 +254,17 @@ public final class LenteInfo {
     TextView v = vista;
     if (v == null) return;
     String t = texto;
+    int ve = video() ? estado : 0;
+    if (ve == 1) t = VisorCalc.curto(formatoAgora);
+    if (ve == 2 || ve == 1 && t.isEmpty()) t = "\u24d8";   // desligado: so um alvo discreto para religar
+    v.setTextColor(ve == 2 ? 0x80FCFCFC : 0xFFFCFCFC);
     android.text.SpannableString s = new android.text.SpannableString(t);
     int i = t.indexOf(LenteCalc.DIGITAL), tipo = i;
     for (String x : new String[] {"ÓTICO NATIVO", "RECORTE ÓTICO"}) if (tipo < 0) tipo = t.indexOf(x);
     if (tipo >= 0) s.setSpan(new android.text.style.RelativeSizeSpan(0.82f), tipo, t.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);   // o tipo de zoom em letra menor
     if (i >= 0) s.setSpan(new android.text.style.ForegroundColorSpan(0xFFFFC800), i, t.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);   // digital em amarelo, para saltar aos olhos
     v.setText(s);
-    v.setVisibility(texto.isEmpty() ? View.INVISIBLE : View.VISIBLE);
+    v.setVisibility(t.isEmpty() || texto.isEmpty() && ve == 0 ? View.INVISIBLE : View.VISIBLE);
     posicionar();
   }
 

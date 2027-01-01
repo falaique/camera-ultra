@@ -292,7 +292,7 @@ public final class FaixaLut {
     try {
       lista.getClass().getMethod("scrollToPosition", int.class).invoke(lista, 0);
       lista.setAlpha(0.15f);
-      lista.animate().alpha(1f).setDuration(320).start();
+      lista.animate().alpha(1f).setDuration(200).start();
     } catch (Throwable t) { Fx.log("lut: saltar " + t); }   // sem o salto, rola normalmente
   }
 
@@ -308,7 +308,7 @@ public final class FaixaLut {
     v.setAlpha(0.15f);
     v.setScaleX(0.6f);
     v.setScaleY(0.6f);
-    v.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(420).setInterpolator(new OvershootInterpolator(2.2f)).start();
+    v.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(260).setInterpolator(new OvershootInterpolator(1.2f)).start();
   }
 
   // ---- o aviso sobre a camera ----

@@ -85,6 +85,8 @@ public class Ajustes extends Activity {
     rolagem = new ScrollView(this);
     rolagem.addView(box);
     setContentView(rolagem);
+    Anim.layout(box);
+    Anim.painel(box);
     if (cartoes()) {   // mesmo fundo das Configuracoes, sem faixa na barra
       android.graphics.drawable.ColorDrawable f = new android.graphics.drawable.ColorDrawable(cor(FUNDO));
       getWindow().setBackgroundDrawable(f);
@@ -298,13 +300,19 @@ public class Ajustes extends Activity {
     rotuloZoomAntigo();
     listaLocal("clone_zoom_rotulo", "Rótulos da barra de zoom", new int[] { 1, 2, 3 },
         new String[] { "X (0,6x, 1x, 3x)", "Milímetros (13, 23, 69 mm)", "Híbrido (X; mm ao tocar)" });
-    listaLocal(Fx.CHAVE_ZOOM_ABRIR, "Distância focal padrão (Foto)", new int[] { 0, 600, 1000, 1220, 1500, 2000, 3000, 5000, 10000 },
+    listaLocal(Fx.CHAVE_ZOOM_ABRIR, "Distância focal padrão (Foto)", new int[] { 0, 600, 1000, 1220, 1530, 2000, 3000, 5000, 10000 },
         new String[] { "Como ficou", "13 mm (0,6x)", "23 mm (1x)", "28 mm (1,2x)", "35 mm (1,5x)", "46 mm (2x)", "69 mm (3x)", "115 mm (5x)", "230 mm (10x)" });
-    listaLocal(Fx.CHAVE_ZOOM_ABRIR_VIDEO, "Distância focal padrão (Vídeo)", new int[] { 0, 600, 1000, 1220, 1500, 2000, 3000, 5000, 10000 },
+    listaLocal(Fx.CHAVE_ZOOM_ABRIR_VIDEO, "Distância focal padrão (Vídeo)", new int[] { 0, 600, 1000, 1220, 1530, 2000, 3000, 5000, 10000 },
         new String[] { "Como ficou", "13 mm (0,6x)", "23 mm (1x)", "28 mm (1,2x)", "35 mm (1,5x)", "46 mm (2x)", "69 mm (3x)", "115 mm (5x)", "230 mm (10x)" });
     listaLocal(Fx.CHAVE_ZOOM_ABRIR_FRENTE, "Distância focal padrão (Frontal)", new int[] { 0, 1000, 1220, 1400 },
         new String[] { "Como ficou", "25 mm (1x)", "30 mm (1,2x)", "35 mm (1,4x)" });
     swLocal("clone_fusion_cam", "Fusion Cam", "Um botão para várias focais: tocar de novo no escolhido alterna 23, 28 e 35 mm (13/16/18, 115/230 e, na frontal, 25/30/35)", false);
+    swLocal("clone_estilingue", "Camera UltraFusion", "Um botão de zoom no lugar da barra: arraste, veja a moldura e solte (sem RAW)", false);
+    {
+      View escolha = linha("Distâncias focais do UltraFusion", "Ligar, desligar ou acrescentar milimetragens", null);
+      escolha.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { Focais.escolher(Ajustes.this); } });
+      poe((LinearLayout) escolha);
+    }
     if (Fx.prop("debug.clone.menuzoom", 1f) != 0f) tela("Otimizar zoom digital", "Reforço do app e processamento da câmera", "br.clone.Ajustes", "zoom");
     else linhasZoomDigital();
     sw("auto_lens_switching", "Troca automática de lentes");
@@ -356,6 +364,7 @@ public class Ajustes extends Activity {
 
     secao("Modos");
     tela("Ícones e modos visíveis", "br.clone.Ocultos", null);
+    swLocal(Fx.CHAVE_LENTES_DUAL, "Simultânea: lentes ao vivo no seletor (teste)", "Usa a 0,6x e a frontal enquanto o seletor está aberto; a tela pisca ao abrir e fechar", false);
     if (Fx.prop("debug.clone.indicadores", 1f) != 0f) {
       tela("Indicadores na barra", "Quais botões ficam sempre na barra superior", "br.clone.Ajustes", "indicadores");
       tela("Predefinições do Pro", "Salvar, renomear e apagar", "br.clone.Ajustes", "predefinicoes");
@@ -549,13 +558,19 @@ public class Ajustes extends Activity {
     if (Fx.prop("debug.clone.cap3d", 0f) != 0f) sw("stereo_capture", "Captura 3D");
 
     secao("Lentes, zoom e foco");
-    listaLocal(Fx.CHAVE_ZOOM_ABRIR, "Distância focal padrão (Foto)", new int[] { 0, 600, 1000, 1220, 1500, 2000, 3000, 5000, 10000 },
+    listaLocal(Fx.CHAVE_ZOOM_ABRIR, "Distância focal padrão (Foto)", new int[] { 0, 600, 1000, 1220, 1530, 2000, 3000, 5000, 10000 },
         new String[] { "Como ficou", "13 mm (0,6x)", "23 mm (1x)", "28 mm (1,2x)", "35 mm (1,5x)", "46 mm (2x)", "69 mm (3x)", "115 mm (5x)", "230 mm (10x)" });
-    listaLocal(Fx.CHAVE_ZOOM_ABRIR_VIDEO, "Distância focal padrão (Vídeo)", new int[] { 0, 600, 1000, 1220, 1500, 2000, 3000, 5000, 10000 },
+    listaLocal(Fx.CHAVE_ZOOM_ABRIR_VIDEO, "Distância focal padrão (Vídeo)", new int[] { 0, 600, 1000, 1220, 1530, 2000, 3000, 5000, 10000 },
         new String[] { "Como ficou", "13 mm (0,6x)", "23 mm (1x)", "28 mm (1,2x)", "35 mm (1,5x)", "46 mm (2x)", "69 mm (3x)", "115 mm (5x)", "230 mm (10x)" });
     listaLocal(Fx.CHAVE_ZOOM_ABRIR_FRENTE, "Distância focal padrão (Frontal)", new int[] { 0, 1000, 1220, 1400 },
         new String[] { "Como ficou", "25 mm (1x)", "30 mm (1,2x)", "35 mm (1,4x)" });
     swLocal("clone_fusion_cam", "Fusion Cam", "Um botão para várias focais: tocar de novo no escolhido alterna 23, 28 e 35 mm (13/16/18, 115/230 e, na frontal, 25/30/35)", false);
+    swLocal("clone_estilingue", "Camera UltraFusion", "Um botão de zoom no lugar da barra: arraste, veja a moldura e solte (sem RAW)", false);
+    {
+      View escolha = linha("Distâncias focais do UltraFusion", "Ligar, desligar ou acrescentar milimetragens", null);
+      escolha.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { Focais.escolher(Ajustes.this); } });
+      poe((LinearLayout) escolha);
+    }
     sw("zoom_x1_5", "Atalho de zoom 1,5x");
     sw("zoom_x2", "Atalho de zoom 2x");
     sw("ai_zoom_x2", "Atalho de zoom 2x com IA");

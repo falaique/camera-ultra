@@ -27,7 +27,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 /** Histograma do Pro no modo Foto: a mesma view (HistogramView) e o mesmo motor (HistogramPreviewCallback).
  *  Fica no canto de cima a direita, a 7,7% da altura como no Pro. Tocar abre e fecha o quadro; a escolha e salva.
- *  Com o quadro aberto, o toque alterna histograma e waveform (lembrado) e segurar fecha.
+ *  Com o quadro aberto, o toque percorre histograma, waveform e desligado (lembrado); segurar fecha.
  *  debug.clone.histo=0 desliga; debug.clone.waveform=0 volta ao toque de antes. */
 public final class Histo {
   private Histo() {}
@@ -70,11 +70,21 @@ public final class Histo {
       Fx.zoomAbrirAplicar(a);
       Macro.conferir(a);
       Fx.movimentoPadrao(a);
-      ui.post(new Runnable() { public void run() { Activity x = alvo.get(); if (x != null) { Guias.conferir(x); Esconde.conferir(x); Perfis.vigia(x); Gravando.sobrou(); } } });   // depois do histograma posto
+      // um post por conferencia: o quadro da tela consegue entrar entre uma e outra
+      ui.post(new Runnable() { public void run() { Activity x = alvo.get(); if (x != null) Estilingue.conferir(x); } });
+      ui.post(new Runnable() { public void run() { Activity x = alvo.get(); if (x != null) Guias.conferir(x); } });
+      ui.post(new Runnable() { public void run() { Activity x = alvo.get(); if (x != null) Esconde.conferir(x); } });
+      ui.post(new Runnable() { public void run() { Activity x = alvo.get(); if (x != null) Topo.conferir(x); } });
+      ui.post(new Runnable() { public void run() { Activity x = alvo.get(); if (x != null) { Perfis.vigia(x); Gravando.sobrou(); } } });   // depois do histograma posto
       desligado = Fx.prop("debug.clone.histo", 1f) == 0f;
       if (desligado || !vale()) { tirar(); return; }
       LenteInfo.modo();
       if (vista == null || !vista.isAttachedToWindow() || dono.get() != a) por(a);
+      if (vista != null && vista.getParent() instanceof ViewGroup) {   // troca de modo ou de proporcao
+        FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) vista.getLayoutParams();
+        int topo = altura(a, (ViewGroup) vista.getParent());
+        if (lp.topMargin != topo) { lp.topMargin = topo; vista.setLayoutParams(lp); }
+      }
       if (vista != null) motor(a, aberto && Caps.appMode == 0);
       ui.removeCallbacks(AMOSTRA);
       if (vista != null && amostra()) ui.postDelayed(AMOSTRA, 300);
@@ -84,7 +94,8 @@ public final class Histo {
   /** Precisa de copia da previa: no Video para o histograma; no Foto so para o waveform. */
   private static boolean amostra() { return Caps.appMode != 0 || onda; }
 
-  /** O toque no quadro aberto passa a alternar histograma e waveform; segurar fecha (o toque de antes). */
+  /** O toque no quadro aberto percorre histograma, waveform e desligado (fica o icone pequeno, que religa); segurar
+   *  fecha direto. A escolha e lembrada. Vale no Foto e no Video. */
   private static void waveform(final Activity a, final View h) {
     onda = false;
     desenhoOnda = null;
@@ -94,22 +105,28 @@ public final class Histo {
     onda = a.getSharedPreferences("clone_histo", 0).getBoolean("onda", false);
     desenhoOnda = new Onda(a.getResources().getDisplayMetrics().density);
     hist.setOnClickListener(new View.OnClickListener() { public void onClick(View v) {
+      boolean desligar = onda;   // depois do waveform, fecha; o proximo que abrir e o histograma
       onda = !onda;
       SharedPreferences p = a.getSharedPreferences("clone_histo", 0);
       p.edit().putBoolean("onda", onda).apply();
-      if (onda && !p.getBoolean("onda_dica", false)) {
-        p.edit().putBoolean("onda_dica", true).apply();
-        Toast.makeText(a, "Waveform. Segure o quadro para fechar.", Toast.LENGTH_LONG).show();
+      if (onda && !p.getBoolean("onda_dica2", false)) {
+        p.edit().putBoolean("onda_dica2", true).apply();
+        Toast.makeText(a, "Waveform. Toque de novo para desligar.", Toast.LENGTH_LONG).show();
       }
       aplicarOnda(hist);
       ui.removeCallbacks(AMOSTRA);
-      if (amostra()) ui.post(AMOSTRA);
+      if (desligar) fechar(h, v);
+      else if (amostra()) ui.post(AMOSTRA);
     } });
     hist.setOnLongClickListener(new View.OnLongClickListener() { public boolean onLongClick(View v) {
-      try { h.getClass().getMethod("onClick", View.class).invoke(h, v); } catch (Throwable t) { log("fechar " + t); }
+      fechar(h, v);
       return true;
     } });
     aplicarOnda(hist);
+  }
+
+  private static void fechar(View h, View v) {
+    try { h.getClass().getMethod("onClick", View.class).invoke(h, v); } catch (Throwable t) { log("fechar " + t); }
   }
 
   private static void aplicarOnda(View hist) {
@@ -121,6 +138,13 @@ public final class Histo {
   private static int id(Activity a, String nome) { return a.getResources().getIdentifier(nome, "id", a.getPackageName()); }
   private static int medida(Activity a, String nome) {
     return a.getResources().getDimensionPixelSize(a.getResources().getIdentifier(nome, "dimen", a.getPackageName()));
+  }
+
+  /** Margem do topo: desce junto com o preview, pela altura real dele (em 9:16 e Cheia ele nao desce). */
+  private static int altura(Activity a, ViewGroup camada) {
+    SurfaceView s = previa(a.getWindow().getDecorView());
+    int w = camada.getWidth(), h = s != null && s.getHeight() > 0 ? s.getHeight() : w * 4 / 3;
+    return Fx.previaY(Math.round(camada.getHeight() * 0.077f), h, w);
   }
 
   private static void por(Activity a) throws Exception {
@@ -148,7 +172,7 @@ public final class Histo {
     }
     FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT,
         FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.END);
-    lp.topMargin = Math.round(camada.getHeight() * 0.077f);
+    lp.topMargin = altura(a, camada);
     camada.addView(h, lp);
     vista = h;
     dono = new WeakReference<Activity>(a);
@@ -163,6 +187,7 @@ public final class Histo {
   private static Handler fundo;
   private static final int[] pixels = new int[160 * 90];
   private static volatile boolean copiando;
+  private static volatile int falhaCopia;
   private static final Runnable AMOSTRA = new Runnable() { public void run() {
     Activity a = dono.get();
     if (vista == null || !aberto || !amostra() || a == null || a.isFinishing()) return;
@@ -179,14 +204,14 @@ public final class Histo {
   }
   private static void amostrar(Activity a) {
     if (copiando || !a.hasWindowFocus()) return;
-    SurfaceView s = previa(a.getWindow().getDecorView());
+    SurfaceView s = Monitor.previa(a.getWindow().getDecorView(), null);   // a maior: no Video pode haver mais de uma
     if (s == null || !s.getHolder().getSurface().isValid()) return;
     if (fundo == null) { HandlerThread th = new HandlerThread("clone-histo"); th.start(); fundo = new Handler(th.getLooper()); }
     if (copia == null) copia = Bitmap.createBitmap(160, 90, Bitmap.Config.ARGB_8888);
     copiando = true;
     PixelCopy.request(s, copia, new PixelCopy.OnPixelCopyFinishedListener() { public void onPixelCopyFinished(int r) {
       try {
-        if (r != PixelCopy.SUCCESS) return;
+        if (r != PixelCopy.SUCCESS) { if (r != falhaCopia) log("copia da previa falhou: " + (falhaCopia = r)); return; }
         copia.getPixels(pixels, 0, 160, 0, 0, 160, 90);
         if (onda) {
           if (OndaCalc.imagem(pixels, 160, 90, giro, ondaCores, ondaConta)) {

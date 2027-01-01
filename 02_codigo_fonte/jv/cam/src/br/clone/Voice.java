@@ -26,8 +26,6 @@ import android.widget.Toast;
 import java.io.FileInputStream;
 import java.io.OutputStream;
 import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.List;
 
 /**
  * Disparo por voz (substitui o SemSpeechRecognizer da Samsung, que exige captura de audio privilegiada).
@@ -42,7 +40,6 @@ public final class Voice implements RecognitionListener, Application.ActivityLif
   /** Frases do usuario, escritas na tela "Icones e modos" (Ocultos). */
   static final String PREFS = "clone_voz", FRASES_FOTO = "frases_foto", FRASES_VIDEO = "frases_video";
   private static Voice current;
-  private static final List<Integer> VIDEO_MODES = Arrays.asList(3, 13, 16, 35);
   private static final ComponentName GOOGLE = new ComponentName("com.google.android.tts",
       "com.google.android.apps.speech.tts.googletts.service.GoogleTTSRecognitionService");
   private static final ComponentName ASI = new ComponentName("com.google.android.as",
@@ -352,7 +349,8 @@ public final class Voice implements RecognitionListener, Application.ActivityLif
     if (acao == 0) return;
     long now = SystemClock.uptimeMillis();
     if (now - firedAt < 2500) return;
-    boolean video = VIDEO_MODES.contains(Caps.lastMode);
+    // a lista de modos de video e a do app (Caps.videoMode); 36 e o video rapido, usado a partir do Foto
+    boolean video = Caps.videoMode(Caps.lastMode) && Caps.lastMode != 36;
     int key = 0;
     if (video) { if ((acao & VozFrases.VIDEO) != 0) key = KeyEvent.KEYCODE_MEDIA_RECORD; }
     else if (acao == VozFrases.FOTO) key = KeyEvent.KEYCODE_CAMERA;

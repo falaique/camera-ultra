@@ -38,6 +38,9 @@ final class Gravando {
     catch (Throwable t) { return 0; }
   }
 
+  /** Ha uma gravacao em curso (ou em pausa). */
+  static boolean ativa() { return desde != 0 || soma != 0; }
+
   /** Estado do gravador do app (z8/i1). */
   static synchronized void estado(String n) {
     long agora = SystemClock.elapsedRealtime();
@@ -58,7 +61,7 @@ final class Gravando {
       silencia(false);
     }
     final int cor = grava || n.equals("RESUMING") ? 0xFFC4161C : pausa ? 0xFFFFB300 : 0;
-    new Handler(Looper.getMainLooper()).post(() -> borda(cor));
+    new Handler(Looper.getMainLooper()).post(() -> { borda(cor); Topo.gravando(); });
   }
 
   static NotificationManager avisos(Context c) {

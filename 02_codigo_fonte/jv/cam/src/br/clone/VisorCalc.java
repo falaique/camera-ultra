@@ -15,6 +15,16 @@ public final class VisorCalc {
     return menor >= 700 ? "720" : String.valueOf(menor);
   }
 
+  /** Visor simplificado: so tamanho e fps da primeira linha ("4K 30" = "4K30", "1080 60" = "FHD60"); "" sem tamanho. */
+  public static String curto(String formato) {
+    if (formato == null) return "";
+    String l = formato.split("\n", 2)[0].trim();
+    if (l.equals("SDR") || l.equals("HDR") || l.equals("LOG")) return "";
+    int e = l.indexOf(' ');
+    String t = e < 0 ? l : l.substring(0, e), fps = e < 0 ? "" : l.substring(e + 1);
+    return (t.equals("1080") ? "FHD" : t.equals("720") ? "HD" : t) + fps;
+  }
+
   public static String cor(int estado) { return estado == LogHdr.LOG ? "LOG" : estado == LogHdr.HDR ? "HDR" : "SDR"; }
 
   /** "16:9", "4:3", "1:1", "21:9" (deitado) ou o inverso (em pe); vazio se nao for nenhuma delas. */

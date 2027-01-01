@@ -285,7 +285,8 @@ public final class Simul3 {
 
   /** Estado da gravacao do app (RecordingManager.changeRecordingState). */
   static synchronized void estado(String n) {
-    if (enc != null) enc.estado(n);
+    if (enc != null && !enc.morto) enc.estado(n);
+    else if (enc != null) { if (Caps.appMode == 42 && n.equals("STARTING")) avisar("3ª lente parou por um erro: gravando as outras duas"); }
     else if (foraPorFps && Caps.appMode == 42 && n.equals("STARTING")) avisar("3ª lente só em 24 ou 30 fps: gravando as outras duas");
   }
 

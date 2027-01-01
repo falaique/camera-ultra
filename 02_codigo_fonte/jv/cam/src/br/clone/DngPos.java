@@ -100,6 +100,54 @@ public final class DngPos {
         }
     }
 
+    // ---------------------------------------------------------------- recorte (35/46 mm do AEB)
+
+    /** Recorte centrado pelo fator (>1): muda so o DefaultCrop do mosaico, que continua inteiro. null = nao mexeu. */
+    public static byte[] recorta(byte[] dng, double fator) {
+        try {
+            if (!(fator > 1) || dng == null || dng.length < 16 || dng[0] != 'I' || dng[1] != 'I' || u16(dng, 2) != 42) return null;
+            List<Ifd> todos = new ArrayList<Ifd>();
+            Ifd raiz = ler(dng, u32(dng, 4), 0, new ArrayList<Integer>(), todos);
+            for (Ifd i : todos) {
+                if (um(i, 262, 0) != 32803) continue;
+                long[] base = {um(i, 256, 0), um(i, 257, 0)}, origem = {0, 0};
+                if (i.entradas.containsKey(50719) && i.entradas.containsKey(50720)) {
+                    origem = medidas(i.entradas.get(50719));
+                    base = medidas(i.entradas.get(50720));
+                }
+                byte[] o = new byte[8], t = new byte[8];
+                for (int k = 0; k < 2; k++) {
+                    long novo = 2 * Math.round(base[k] / fator / 2);
+                    exige(novo >= 16 && novo <= base[k]);
+                    le32(t, k * 4, (int) novo);
+                    le32(o, k * 4, (int) (origem[k] + (base[k] - novo) / 4 * 2));
+                }
+                i.entradas.put(50719, new Valor(4, 2, o));
+                i.entradas.put(50720, new Valor(4, 2, t));
+                return montar(raiz, todos);
+            }
+            return null;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    /** SHORT, LONG ou RATIONAL (par). */
+    private static long[] medidas(Valor v) throws IOException {
+        exige(v.n == 2);
+        if (v.tipo != 5) return numeros(v);
+        long[] r = new long[2];
+        for (int k = 0; k < 2; k++) r[k] = Math.round((u32(v.d, k * 8) & 0xFFFFFFFFL) / (double) Math.max(1, u32(v.d, k * 8 + 4)));
+        return r;
+    }
+
+    /** Janela cw x ch a partir de (x, y) de uma imagem de largura w. */
+    public static int[] recortaPixels(int[] px, int w, int x, int y, int cw, int ch) {
+        int[] r = new int[cw * ch];
+        for (int l = 0; l < ch; l++) System.arraycopy(px, (y + l) * w + x, r, l * cw, cw);
+        return r;
+    }
+
     // ---------------------------------------------------------------- leitura
 
     static Ifd ler(byte[] d, int em, int nivel, List<Integer> vistos, List<Ifd> todos) throws IOException {
